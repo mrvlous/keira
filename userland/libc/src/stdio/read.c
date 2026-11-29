@@ -66,7 +66,7 @@ size_t fread(void *ptr, size_t size, size_t nmemb, FILE *stream) {
                 break;
             }
             bytes_read += (size_t)n;
-            break;
+            continue;
         }
 
         ssize_t n = sys_read(stream->fd, stream->buf, stream->buf_size);

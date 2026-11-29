@@ -22,8 +22,8 @@
 #define MMAP_THRESHOLD 131072U /* 128 KiB threshold for mmap tier */
 #define HEAP_CHUNK_MIN 65536U  /* 64 KiB min expansion for sbrk */
 
-#define ALIGN16(x) (((x) + 15U) & ~15U)
-#define ALIGN4K(x) (((x) + 4095U) & ~4095U)
+#define ALIGN16(x) (((size_t)(x) + (size_t)15) & ~(size_t)15)
+#define ALIGN4K(x) (((size_t)(x) + (size_t)4095) & ~(size_t)4095)
 
 typedef struct BlockHeader {
     size_t size;      /* Payload capacity in bytes */

@@ -19,7 +19,7 @@
 #include <unistd.h>
 
 void *malloc(size_t size) {
-    if (size == 0)
+    if (size == 0 || size > SIZE_MAX - BLOCK_HEADER_SIZE - 4096)
         return NULL;
 
     size = ALIGN16(size);

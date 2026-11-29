@@ -19,7 +19,13 @@
 #include <unistd.h>
 
 int brk(void *addr) {
-    int64_t ret = syscall1(SYS_BRK, (uint64_t)(uintptr_t)addr);
+    int64_t cur = syscall1(SYS_BRK, 0);
+    if (cur < 0) {
+        errno = (int)-cur;
+        return -1;
+    }
+    intptr_t delta = (intptr_t)(uintptr_t)addr - (intptr_t)(uintptr_t)cur;
+    int64_t ret = syscall1(SYS_BRK, (uint64_t)delta);
     if (ret < 0) {
         errno = (int)-ret;
         return -1;

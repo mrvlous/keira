@@ -40,6 +40,9 @@ void *realloc(void *ptr, size_t size) {
         return NULL;
     }
 
+    if (size > SIZE_MAX - BLOCK_HEADER_SIZE - 4096)
+        return NULL;
+
     size = ALIGN16(size);
     BlockHeader *block = (BlockHeader *)ptr - 1;
     if (block->magic != HEAP_MAGIC)
@@ -78,6 +81,14 @@ void *realloc(void *ptr, size_t size) {
 
                     insert_into_free_list(split);
                     block->size = size;
+                } else {
+                    BlockHeader *after =
+                        (BlockHeader *)((uintptr_t)block + BLOCK_HEADER_SIZE + block->size);
+                    if ((uintptr_t)after < (uintptr_t)heap_break && after->magic == HEAP_MAGIC &&
+                        !after->is_mmap) {
+                        after->prev_size = block->size;
+                    }
+                    next->magic = 0;
                 }
                 return ptr;
             }

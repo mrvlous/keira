@@ -27,6 +27,8 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap) {
         }
 
         format++;
+        if (*format == '\0')
+            break;
         if (*format == '%') {
             str[idx++] = '%';
             format++;
@@ -190,7 +192,7 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap) {
             char c = (char)va_arg(ap, int);
             str[idx++] = c;
             format++;
-        } else {
+        } else if (*format != '\0') {
             str[idx++] = *format++;
         }
     }

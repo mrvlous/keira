@@ -29,9 +29,11 @@ typedef unsigned long long uint64_t;
     (defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 8)
 typedef long long intptr_t;
 typedef unsigned long long uintptr_t;
+#define SIZE_MAX (18446744073709551615ULL)
 #else
 typedef int intptr_t;
 typedef unsigned int uintptr_t;
+#define SIZE_MAX (4294967295U)
 #endif
 
 typedef int64_t intmax_t;

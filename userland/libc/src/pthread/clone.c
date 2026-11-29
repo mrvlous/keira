@@ -109,7 +109,8 @@ __attribute__((naked)) int clone(int (*fn)(void *), void *child_stack, int flags
                      "pop %edx\n\t"
                      "push %eax\n\t"
                      "call *%edx\n\t"
-                     "push %eax\n\t"
+                     "add $4, %esp\n\t"
+                     "mov %eax, %ebx\n\t"
                      "mov $2, %eax\n\t"
                      "int $0x80\n\t"
 

@@ -21,21 +21,23 @@
 #include <unistd.h>
 
 ssize_t read(int fd, void *buf, size_t count) {
-    int ret = sys_read(fd, (char *)buf, (int)count);
+    size_t chunk = (count > 0x7FFF0000U) ? 0x7FFF0000U : count;
+    int ret = sys_read(fd, (char *)buf, (int)chunk);
     if (ret < 0) {
         errno = -ret;
         return -1;
     }
-    return ret;
+    return (ssize_t)ret;
 }
 
 ssize_t write(int fd, const void *buf, size_t count) {
-    int ret = sys_write(fd, (const char *)buf, (int)count);
+    size_t chunk = (count > 0x7FFF0000U) ? 0x7FFF0000U : count;
+    int ret = sys_write(fd, (const char *)buf, (int)chunk);
     if (ret < 0) {
         errno = -ret;
         return -1;
     }
-    return ret;
+    return (ssize_t)ret;
 }
 
 int open(const char *pathname, int flags, mode_t mode) {
