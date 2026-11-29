@@ -154,12 +154,15 @@ pub fn load_elf_module(
         Err(_) => return Err(KernelError::InvalidArgument),
     };
 
-    let strtab_offset = strtab_sec.sh_offset as usize;
-    let strtab_size = strtab_sec.sh_size as usize;
-    if strtab_offset + strtab_size > elf_bytes.len() {
+    let strtab_offset = usize::try_from(strtab_sec.sh_offset).map_err(|_| KernelError::Fault)?;
+    let strtab_size = usize::try_from(strtab_sec.sh_size).map_err(|_| KernelError::Fault)?;
+    let strtab_end = strtab_offset
+        .checked_add(strtab_size)
+        .ok_or(KernelError::Fault)?;
+    if strtab_end > elf_bytes.len() {
         return Err(KernelError::Fault);
     }
-    let strtab_bytes = &elf_bytes[strtab_offset..strtab_offset + strtab_size];
+    let strtab_bytes = &elf_bytes[strtab_offset..strtab_end];
 
     // Enumerate allocatable sections and calculate layout
     let mut alloc_sections = [AllocSectionMap {
@@ -178,16 +181,27 @@ pub fn load_elf_module(
                 return Err(KernelError::Generic("Too many allocatable sections"));
             }
 
-            // Align offset according to section alignment constraints
-            let align = if sec.sh_addralign > 0 {
-                sec.sh_addralign as usize
+            // Align offset according to power-of-two section alignment constraints
+            let raw_align = if sec.sh_addralign > 0 {
+                usize::try_from(sec.sh_addralign).map_err(|_| KernelError::OutOfMemory)?
             } else {
                 1
             };
-            current_offset = (current_offset + align - 1) & !(align - 1);
+            let align = if raw_align.is_power_of_two() {
+                raw_align
+            } else {
+                return Err(KernelError::InvalidArgument);
+            };
+            current_offset = current_offset
+                .checked_add(align - 1)
+                .ok_or(KernelError::OutOfMemory)?
+                & !(align - 1);
 
-            let sec_size = sec.sh_size as usize;
-            if current_offset + sec_size > MODULE_BUFFER_SIZE {
+            let sec_size = usize::try_from(sec.sh_size).map_err(|_| KernelError::OutOfMemory)?;
+            let next_offset = current_offset
+                .checked_add(sec_size)
+                .ok_or(KernelError::OutOfMemory)?;
+            if next_offset > MODULE_BUFFER_SIZE {
                 return Err(KernelError::OutOfMemory);
             }
 
@@ -198,11 +212,14 @@ pub fn load_elf_module(
                 is_nobits: sec.sh_type == SHT_NOBITS,
             };
             num_alloc += 1;
-            current_offset += sec_size;
+            current_offset = next_offset;
         }
     }
 
-    let total_module_size = (current_offset + 0xFFF) & !0xFFF; // Page-aligned
+    let total_module_size = current_offset
+        .checked_add(0xFFF)
+        .ok_or(KernelError::OutOfMemory)?
+        & !0xFFF; // Page-aligned
 
     // Acquire an unused memory slot
     let mut slots = MODULE_SLOTS.lock();
@@ -221,8 +238,17 @@ pub fn load_elf_module(
     for map in &alloc_sections[..num_alloc] {
         let sec = parse_section_header(elf_bytes, &hdr, map.sec_index)?;
         if !map.is_nobits {
-            let src_start = sec.sh_offset as usize;
-            let src_end = src_start + map.size;
+            let src_start = usize::try_from(sec.sh_offset).map_err(|_| {
+                slots[slot_idx].is_used = false;
+                KernelError::Fault
+            })?;
+            let src_end = match src_start.checked_add(map.size) {
+                Some(end) => end,
+                None => {
+                    slots[slot_idx].is_used = false;
+                    return Err(KernelError::Fault);
+                }
+            };
             if src_end > elf_bytes.len() {
                 slots[slot_idx].is_used = false;
                 return Err(KernelError::Fault);
@@ -326,13 +352,21 @@ pub fn load_elf_module(
                     }
                 };
 
+                let rel_offset = match usize::try_from(reloc.offset) {
+                    Ok(o) if o < target_map.size => o,
+                    _ => {
+                        slots[slot_idx].is_used = false;
+                        return Err(KernelError::Fault);
+                    }
+                };
                 let p_val = base_vaddr + (target_map.module_offset as u64) + reloc.offset;
-                let patch_offset = target_map.module_offset + (reloc.offset as usize);
+                let sec_start = target_map.module_offset;
+                let sec_end = sec_start + target_map.size;
 
                 let is_64bit = hdr.class == ElfClass::Elf64;
                 if let Err(e) = apply_relocation(
-                    &mut slots[slot_idx].buffer,
-                    patch_offset,
+                    &mut slots[slot_idx].buffer[sec_start..sec_end],
+                    rel_offset,
                     reloc.rel_type,
                     is_64bit,
                     s_val,

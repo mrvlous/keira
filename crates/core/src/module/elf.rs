@@ -143,7 +143,8 @@ pub struct ElfRelocInfo {
 
 /// Helper function to read a 16-bit little-endian integer.
 pub fn read_u16_le(data: &[u8], offset: usize) -> Result<u16, KernelError> {
-    if offset + 2 > data.len() {
+    let end = offset.checked_add(2).ok_or(KernelError::Fault)?;
+    if end > data.len() {
         return Err(KernelError::Fault);
     }
     Ok(u16::from_le_bytes([data[offset], data[offset + 1]]))
@@ -151,7 +152,8 @@ pub fn read_u16_le(data: &[u8], offset: usize) -> Result<u16, KernelError> {
 
 /// Helper function to read a 32-bit little-endian integer.
 pub fn read_u32_le(data: &[u8], offset: usize) -> Result<u32, KernelError> {
-    if offset + 4 > data.len() {
+    let end = offset.checked_add(4).ok_or(KernelError::Fault)?;
+    if end > data.len() {
         return Err(KernelError::Fault);
     }
     Ok(u32::from_le_bytes([
@@ -164,7 +166,8 @@ pub fn read_u32_le(data: &[u8], offset: usize) -> Result<u32, KernelError> {
 
 /// Helper function to read a 64-bit little-endian integer.
 pub fn read_u64_le(data: &[u8], offset: usize) -> Result<u64, KernelError> {
-    if offset + 8 > data.len() {
+    let end = offset.checked_add(8).ok_or(KernelError::Fault)?;
+    if end > data.len() {
         return Err(KernelError::Fault);
     }
     Ok(u64::from_le_bytes([
@@ -265,8 +268,13 @@ pub fn parse_section_header(
         return Err(KernelError::NotFound);
     }
 
-    let offset = (hdr.shoff as usize) + (index * hdr.shentsize);
-    if offset + hdr.shentsize > data.len() {
+    let shoff = usize::try_from(hdr.shoff).map_err(|_| KernelError::Fault)?;
+    let step = index.checked_mul(hdr.shentsize).ok_or(KernelError::Fault)?;
+    let offset = shoff.checked_add(step).ok_or(KernelError::Fault)?;
+    let end = offset
+        .checked_add(hdr.shentsize)
+        .ok_or(KernelError::Fault)?;
+    if end > data.len() {
         return Err(KernelError::Fault);
     }
 
@@ -358,13 +366,14 @@ pub fn find_section_by_name(
     }
 
     let shstr_sec = parse_section_header(data, hdr, hdr.shstrndx)?;
-    let str_offset = shstr_sec.sh_offset as usize;
-    let str_size = shstr_sec.sh_size as usize;
+    let str_offset = usize::try_from(shstr_sec.sh_offset).map_err(|_| KernelError::Fault)?;
+    let str_size = usize::try_from(shstr_sec.sh_size).map_err(|_| KernelError::Fault)?;
+    let str_end = str_offset.checked_add(str_size).ok_or(KernelError::Fault)?;
 
-    if str_offset + str_size > data.len() {
+    if str_end > data.len() {
         return Err(KernelError::Fault);
     }
-    let shstr_bytes = &data[str_offset..str_offset + str_size];
+    let shstr_bytes = &data[str_offset..str_end];
 
     for idx in 0..hdr.shnum {
         let sec = parse_section_header(data, hdr, idx)?;
@@ -394,8 +403,11 @@ pub fn parse_symbol(
         }
     };
 
-    let offset = (symtab_sec.sh_offset as usize) + (sym_idx * entsize);
-    if offset + entsize > data.len() {
+    let sym_base = usize::try_from(symtab_sec.sh_offset).map_err(|_| KernelError::Fault)?;
+    let sym_step = sym_idx.checked_mul(entsize).ok_or(KernelError::Fault)?;
+    let offset = sym_base.checked_add(sym_step).ok_or(KernelError::Fault)?;
+    let sym_end = offset.checked_add(entsize).ok_or(KernelError::Fault)?;
+    if sym_end > data.len() {
         return Err(KernelError::Fault);
     }
 
@@ -456,8 +468,11 @@ pub fn parse_relocation(
         }
     };
 
-    let offset = (rel_sec.sh_offset as usize) + (rel_idx * entsize);
-    if offset + entsize > data.len() {
+    let rel_base = usize::try_from(rel_sec.sh_offset).map_err(|_| KernelError::Fault)?;
+    let rel_step = rel_idx.checked_mul(entsize).ok_or(KernelError::Fault)?;
+    let offset = rel_base.checked_add(rel_step).ok_or(KernelError::Fault)?;
+    let rel_end = offset.checked_add(entsize).ok_or(KernelError::Fault)?;
+    if rel_end > data.len() {
         return Err(KernelError::Fault);
     }
 
