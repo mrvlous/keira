@@ -35,7 +35,11 @@ void add_function(const char *name, int address) {
         error_msg("Function symbol table overflow");
         return;
     }
-    k_strcpy(function_names + function_count * 32, name);
+    int nlen = k_strlen(name);
+    if (nlen > 31)
+        nlen = 31;
+    k_memcpy(function_names + function_count * 32, name, nlen);
+    function_names[function_count * 32 + nlen] = '\0';
     function_addresses[function_count] = address;
     function_count++;
 }

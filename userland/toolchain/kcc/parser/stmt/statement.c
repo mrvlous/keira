@@ -284,10 +284,11 @@ void statement(void) {
     } else if (tok == TOK_DO) {
         match(TOK_DO);
         int loop_start = code_idx;
-        push_loop(loop_start);
+        push_loop(-1);
 
         statement();
 
+        set_loop_continue(code_idx);
         match(TOK_WHILE);
         match(TOK_LPAREN);
         assignment_expr();

@@ -145,25 +145,30 @@ int next_token(void) {
         src_ptr++;
         int len = 0;
         while (*src_ptr && *src_ptr != '"') {
+            char ch;
             if (*src_ptr == '\\') {
                 src_ptr++;
                 if (*src_ptr == 'n')
-                    token_string[len++] = '\n';
+                    ch = '\n';
                 else if (*src_ptr == 't')
-                    token_string[len++] = '\t';
+                    ch = '\t';
                 else if (*src_ptr == 'r')
-                    token_string[len++] = '\r';
+                    ch = '\r';
                 else if (*src_ptr == '0')
-                    token_string[len++] = '\0';
+                    ch = '\0';
                 else if (*src_ptr == '\\')
-                    token_string[len++] = '\\';
+                    ch = '\\';
                 else if (*src_ptr == '"')
-                    token_string[len++] = '"';
+                    ch = '"';
                 else
-                    token_string[len++] = *src_ptr;
-                src_ptr++;
+                    ch = *src_ptr;
+                if (*src_ptr)
+                    src_ptr++;
             } else {
-                token_string[len++] = *src_ptr++;
+                ch = *src_ptr++;
+            }
+            if (len < 255) {
+                token_string[len++] = ch;
             }
         }
         if (*src_ptr == '"') {

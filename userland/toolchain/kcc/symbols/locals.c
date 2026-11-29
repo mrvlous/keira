@@ -51,7 +51,11 @@ int add_local(const char *name, int size) {
     current_local_offset += slot_size;
     int var_offset = -current_local_offset;
 
-    k_strcpy(local_names + local_count * 32, name);
+    int nlen = k_strlen(name);
+    if (nlen > 31)
+        nlen = 31;
+    k_memcpy(local_names + local_count * 32, name, nlen);
+    local_names[local_count * 32 + nlen] = '\0';
     local_offsets[local_count] = var_offset;
     local_sizes[local_count] = size;
     local_count++;

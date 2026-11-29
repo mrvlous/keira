@@ -17,6 +17,31 @@
 
 void emit_call(const char *name, int arg_count) {
 #if defined(__i386__) || defined(__i686__)
+    /* Reverse left-to-right pushed stack args into right-to-left CDECL layout */
+    for (int i = 0; i < arg_count / 2; i++) {
+        int j = arg_count - 1 - i;
+        int off_i = i * 4;
+        int off_j = j * 4;
+        if (off_i <= 127 && off_j <= 127) {
+            emit_u8(0x8b);
+            emit_u8(0x44);
+            emit_u8(0x24);
+            emit_u8((unsigned char)off_i); /* mov eax, [esp + off_i] */
+            emit_u8(0x8b);
+            emit_u8(0x4c);
+            emit_u8(0x24);
+            emit_u8((unsigned char)off_j); /* mov ecx, [esp + off_j] */
+            emit_u8(0x89);
+            emit_u8(0x4c);
+            emit_u8(0x24);
+            emit_u8((unsigned char)off_i); /* mov [esp + off_i], ecx */
+            emit_u8(0x89);
+            emit_u8(0x44);
+            emit_u8(0x24);
+            emit_u8((unsigned char)off_j); /* mov [esp + off_j], eax */
+        }
+    }
+
     /* emit call rel32 */
     emit_u8(0xe8);
     int patch_pos = code_idx;
@@ -29,7 +54,11 @@ void emit_call(const char *name, int arg_count) {
     }
 
     if (patch_count < MAX_PATCHES) {
-        k_strcpy(patch_names + patch_count * 32, name);
+        int nlen = k_strlen(name);
+        if (nlen > 31)
+            nlen = 31;
+        k_memcpy(patch_names + patch_count * 32, name, nlen);
+        patch_names[patch_count * 32 + nlen] = '\0';
         patch_addresses[patch_count] = patch_pos;
         patch_count++;
     }
@@ -54,7 +83,11 @@ void emit_call(const char *name, int arg_count) {
     emit_u32(0);
 
     if (patch_count < MAX_PATCHES) {
-        k_strcpy(patch_names + patch_count * 32, name);
+        int nlen = k_strlen(name);
+        if (nlen > 31)
+            nlen = 31;
+        k_memcpy(patch_names + patch_count * 32, name, nlen);
+        patch_names[patch_count * 32 + nlen] = '\0';
         patch_addresses[patch_count] = patch_pos;
         patch_count++;
     }

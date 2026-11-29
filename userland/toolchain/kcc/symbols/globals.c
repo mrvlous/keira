@@ -51,7 +51,11 @@ int add_global(const char *name, int size) {
     int current_offset = data_idx;
     data_idx += size;
 
-    k_strcpy(global_names + global_count * 32, name);
+    int nlen = k_strlen(name);
+    if (nlen > 31)
+        nlen = 31;
+    k_memcpy(global_names + global_count * 32, name, nlen);
+    global_names[global_count * 32 + nlen] = '\0';
     global_offsets[global_count] = current_offset;
     global_sizes[global_count] = size;
     global_count++;

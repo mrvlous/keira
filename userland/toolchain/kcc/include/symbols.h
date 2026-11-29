@@ -61,6 +61,7 @@ void add_function(const char *name, int address);
 /* Loop break / continue control flow management */
 void init_loop_stack(void);
 void push_loop(int continue_addr);
+void set_loop_continue(int continue_addr);
 void add_loop_break_patch(int patch_addr);
 void add_loop_continue_patch(int patch_addr);
 void pop_loop(int break_target_addr);

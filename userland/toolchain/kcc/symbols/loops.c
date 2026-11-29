@@ -37,6 +37,12 @@ void push_loop(int continue_addr) {
     loop_depth++;
 }
 
+void set_loop_continue(int continue_addr) {
+    if (loop_depth <= 0)
+        return;
+    loop_continue_addrs[loop_depth - 1] = continue_addr;
+}
+
 void add_loop_break_patch(int patch_addr) {
     if (loop_depth <= 0) {
         error_msg("'break' statement not within a loop");
