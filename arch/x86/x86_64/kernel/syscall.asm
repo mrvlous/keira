@@ -147,7 +147,7 @@ syscall_handler_asm:
 
     ; Remap Registers for System V AMD64 ABI Call
     ; System V ABI: RDI, RSI, RDX, RCX, R8, R9, stack (16-byte aligned)
-    push 0                      ; Padding to maintain 16-byte stack alignment
+    ; 9 trap/callee pushes + 6 arg pushes = 15 qwords; pushing R9 makes 16 qwords (16-byte aligned).
     push r9                     ; Argument 6 (user R9) passed on stack
 
     mov r9, r8                  ; Arg 5 = user R8
@@ -158,11 +158,13 @@ syscall_handler_asm:
     mov rdi, rax                ; Syscall Number = user RAX
 
     call syscall_dispatcher     ; Execute Rust syscall handler (return value in RAX)
-    add rsp, 16                 ; Pop 7th argument and padding
+    add rsp, 8                  ; Pop 7th argument
 
     ; Check per-CPU kernel flag if task requested synchronous user-mode unwind
     push rax
+    sub rsp, 8                  ; Align RSP to 16 bytes before C-ABI call
     call check_and_clear_user_exit
+    add rsp, 8
     mov r10d, eax
     pop rax
     test r10d, r10d
@@ -184,6 +186,15 @@ syscall_handler_asm:
     pop rbp
     pop rcx                     ; User RIP restored into RCX for sysretq
     pop r11                     ; User RFLAGS restored into R11 for sysretq
+
+    ; Guard sysret against non-canonical RCX so #GP never faults in Ring 0 on user RSP/GS.
+    push rax
+    mov rax, rcx
+    shr rax, 47
+    test rax, rax
+    pop rax
+    jnz .sysret_iretq_fallback
+
     pop rsp                     ; Restore User RSP directly
 
     ; Restore User GS base
@@ -191,6 +202,17 @@ syscall_handler_asm:
 
     ; Fast return to userland: loads RIP from RCX, RFLAGS from R11, CS/SS from STAR
     o64 sysret
+
+.sysret_iretq_fallback:
+    pop qword [gs:0x08]         ; Stash User RSP in per-CPU scratch before building iretq frame
+    push qword 0x23             ; User SS (Selector 0x20 | RPL 3)
+    push qword [gs:0x08]        ; User RSP
+    or r11, 0x202               ; Ensure IF=1 and reserved bit 1
+    push r11                    ; User RFLAGS
+    push qword 0x2B             ; User CS (Selector 0x28 | RPL 3)
+    push rcx                    ; User RIP
+    swapgs
+    iretq
 
 ; abort_user_mode: Terminate userland execution and return to kernel caller
 .exit_user_mode:

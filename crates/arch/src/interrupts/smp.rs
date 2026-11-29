@@ -13,8 +13,7 @@
 
 //! Symmetric Multiprocessing (SMP), Inter-Processor Interrupts (IPI) and cross-core TLB shootdown.
 
-use core::sync::atomic::{AtomicUsize, Ordering};
-use keira_core::sync::{IrqSpinLock, LockRank};
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use crate::cpu::invlpg;
 use crate::interrupts::apic;
@@ -32,7 +31,28 @@ pub const VECTOR_RESCHEDULE: u8 = 0xFE;
 
 static TLB_TARGET_ADDR: AtomicUsize = AtomicUsize::new(0);
 static TLB_ACK_COUNTER: AtomicUsize = AtomicUsize::new(0);
-static TLB_SHOOTDOWN_LOCK: IrqSpinLock = IrqSpinLock::with_rank(LockRank::None);
+static TLB_SHOOTDOWN_LOCK: AtomicBool = AtomicBool::new(false);
+
+struct TlbShootdownGuard;
+
+impl TlbShootdownGuard {
+    fn lock() -> Self {
+        while TLB_SHOOTDOWN_LOCK
+            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            // Keep caller interrupt flag intact while waiting so incoming TLB IPIs can be serviced.
+            core::hint::spin_loop();
+        }
+        Self
+    }
+}
+
+impl Drop for TlbShootdownGuard {
+    fn drop(&mut self) {
+        TLB_SHOOTDOWN_LOCK.store(false, Ordering::Release);
+    }
+}
 
 static TLB_SHOOTDOWN_COUNT: AtomicUsize = AtomicUsize::new(0);
 static TLB_IPI_SENT_COUNT: AtomicUsize = AtomicUsize::new(0);
@@ -51,6 +71,8 @@ extern "C" {
     static mut ap_status_flag: usize;
     #[cfg(target_arch = "x86_64")]
     fn reload_gdt();
+    #[cfg(target_arch = "x86_64")]
+    fn init_syscall_msrs();
 }
 
 #[cfg(not(target_os = "none"))]
@@ -233,7 +255,7 @@ pub fn tlb_shootdown(vaddr: u64) {
     }
 
     // SMP Synchronous Multi-Core Rendezvous
-    let _guard = TLB_SHOOTDOWN_LOCK.lock();
+    let _guard = TlbShootdownGuard::lock();
     TLB_TARGET_ADDR.store(vaddr as usize, Ordering::Release);
     TLB_ACK_COUNTER.store(0, Ordering::Release);
 
@@ -349,12 +371,14 @@ pub unsafe extern "C" fn ap_main(core_id: usize) -> ! {
 
         #[cfg(target_arch = "x86_64")]
         {
-            // 3. Reload full 64-bit kernel GDT
+            // 3. Reload full 64-bit kernel GDT and initialize SYSCALL/SYSRET MSRs on this core
             reload_gdt();
+            init_syscall_msrs();
         }
 
-        // 4. Configure Per-CPU GS Base MSR for race-free swapgs syscall re-entrancy
+        // 4. Configure Per-CPU GS Base MSR and CPU security mitigations for this core
         crate::cpu::percpu::init_percpu(core_id);
+        crate::cpu::security::enable_hardware_mitigations();
 
         // 5. Update core status to Online
         if core_id < MAX_CORES {
