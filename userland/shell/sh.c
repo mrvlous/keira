@@ -826,22 +826,15 @@ static int is_sh_binary(const char *cmd) {
     return (strcmp(name, "sh") == 0 || strcmp(name, "sh.elf") == 0);
 }
 
-static int execute_single_command(int argc, char **argv) {
+static int execute_single_command(int argc, char **argv, int is_background) {
     if (argc == 0 || !argv[0]) {
         return 0;
     }
 
-    int is_background = 0;
     if (argc > 0 && strcmp(argv[argc - 1], "&") == 0) {
         is_background = 1;
         argv[argc - 1] = NULL;
         argc--;
-    } else if (argc > 0) {
-        size_t last_len = strlen(argv[argc - 1]);
-        if (last_len > 1 && argv[argc - 1][last_len - 1] == '&') {
-            argv[argc - 1][last_len - 1] = '\0';
-            is_background = 1;
-        }
     }
 
     char *out_file = NULL;
@@ -1086,9 +1079,28 @@ static int execute_pipeline(char *cmd_line) {
     if (num_pipes == 1) {
         char expanded[SH_MAX_LINE * 2];
         expand_parameters(pipes[0], expanded, sizeof(expanded));
+        size_t exp_len = strlen(expanded);
+        int bg_unquoted = 0;
+        while (exp_len > 0 && is_space(expanded[exp_len - 1])) {
+            expanded[--exp_len] = '\0';
+        }
+        if (exp_len > 0 && expanded[exp_len - 1] == '&') {
+            int in_sq = 0;
+            int in_dq = 0;
+            for (size_t k = 0; k + 1 < exp_len; k++) {
+                if (expanded[k] == '\'' && !in_dq)
+                    in_sq = !in_sq;
+                else if (expanded[k] == '"' && !in_sq)
+                    in_dq = !in_dq;
+            }
+            if (!in_sq && !in_dq && (exp_len < 2 || expanded[exp_len - 2] != '&')) {
+                expanded[--exp_len] = '\0';
+                bg_unquoted = 1;
+            }
+        }
         char *argv[SH_MAX_ARGS];
         int argc = tokenize_line(expanded, argv, SH_MAX_ARGS);
-        return execute_single_command(argc, argv);
+        return execute_single_command(argc, argv, bg_unquoted);
     }
 
     int saved_stdin = dup(STDIN_FILENO);
@@ -1133,7 +1145,10 @@ static int execute_pipeline(char *cmd_line) {
         char *argv[SH_MAX_ARGS];
         int argc = tokenize_line(expanded, argv, SH_MAX_ARGS);
         if (argc > 0) {
-            pipe_status = execute_single_command(argc, argv);
+            pipe_status = execute_single_command(argc, argv, 0);
+        } else if (i < num_pipes - 1) {
+            close(pipefd[0]);
+            pipefd[0] = -1;
         }
 
         if (i < num_pipes - 1) {
@@ -1181,6 +1196,10 @@ static int execute_chained_statement(char *statement) {
             in_quote = '\0';
         } else if (in_quote == '\0') {
             if (*p == '&' && *(p + 1) == '&') {
+                if (node_count >= 15) {
+                    fprintf(stderr, "sh: too many chained statements\n");
+                    return 2;
+                }
                 *p = '\0';
                 nodes[node_count].cmd = cmd_start;
                 nodes[node_count].op = next_op;
@@ -1189,6 +1208,10 @@ static int execute_chained_statement(char *statement) {
                 p++;
                 cmd_start = p + 1;
             } else if (*p == '|' && *(p + 1) == '|') {
+                if (node_count >= 15) {
+                    fprintf(stderr, "sh: too many chained statements\n");
+                    return 2;
+                }
                 *p = '\0';
                 nodes[node_count].cmd = cmd_start;
                 nodes[node_count].op = next_op;
@@ -1619,15 +1642,17 @@ static int run_script_stream(FILE *fp) {
             block_depth = 0;
         }
 
-        if (block_len + len + 2 < sizeof(block_buf)) {
-            if (block_len > 0) {
-                block_buf[block_len++] = '\n';
-                block_buf[block_len] = '\0';
-            }
-            memcpy(&block_buf[block_len], line_buf, len);
-            block_len += len;
+        if (block_len + len + 2 >= sizeof(block_buf)) {
+            fprintf(stderr, "sh: compound command exceeds maximum buffer size\n");
+            return 2;
+        }
+        if (block_len > 0) {
+            block_buf[block_len++] = '\n';
             block_buf[block_len] = '\0';
         }
+        memcpy(&block_buf[block_len], line_buf, len);
+        block_len += len;
+        block_buf[block_len] = '\0';
 
         if (block_depth == 0 && block_len > 0) {
             status = run_command_string(block_buf);
@@ -1885,15 +1910,20 @@ int main(int argc, char **argv) {
         }
 
         size_t len = strlen(line_buf);
-        if (block_len + len + 2 < sizeof(block_buf)) {
-            if (block_len > 0) {
-                block_buf[block_len++] = '\n';
-                block_buf[block_len] = '\0';
-            }
-            memcpy(&block_buf[block_len], line_buf, len);
-            block_len += len;
+        if (block_len + len + 2 >= sizeof(block_buf)) {
+            fprintf(stderr, "sh: compound command exceeds maximum buffer size\n");
+            block_buf[0] = '\0';
+            block_len = 0;
+            block_depth = 0;
+            continue;
+        }
+        if (block_len > 0) {
+            block_buf[block_len++] = '\n';
             block_buf[block_len] = '\0';
         }
+        memcpy(&block_buf[block_len], line_buf, len);
+        block_len += len;
+        block_buf[block_len] = '\0';
 
         if (block_depth == 0 && block_len > 0) {
             run_command_string(block_buf);

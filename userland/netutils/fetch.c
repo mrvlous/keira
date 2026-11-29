@@ -17,6 +17,7 @@
 #include <ctype.h>
 #include <fcntl.h>
 #include <netdb.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -178,10 +179,23 @@ static int extract_location(const char *hdr, char *out_loc, size_t out_sz) {
     return 0;
 }
 
+static int write_all(int fd, const char *buf, size_t len) {
+    size_t sent = 0;
+    while (sent < len) {
+        ssize_t w = write(fd, buf + sent, len - sent);
+        if (w <= 0) {
+            return -1;
+        }
+        sent += (size_t)w;
+    }
+    return 0;
+}
+
 struct chunk_decoder {
     int state;
     size_t remaining;
     int skip_crlf;
+    int in_ext;
     int done;
 };
 
@@ -202,12 +216,31 @@ static ssize_t emit_chunked_bytes(struct chunk_decoder *dec, int out_fd, const c
                 }
                 dec->skip_crlf = 0;
             }
-            if (c >= '0' && c <= '9') {
-                dec->remaining = (dec->remaining << 4) | (size_t)(c - '0');
+            if (dec->in_ext) {
+                if (c == '\n') {
+                    dec->in_ext = 0;
+                    if (dec->remaining == 0) {
+                        dec->done = 1;
+                        break;
+                    }
+                    dec->state = 1;
+                }
+                continue;
+            }
+            if (c == ';') {
+                dec->in_ext = 1;
+            } else if (c >= '0' && c <= '9') {
+                if (dec->remaining <= (SIZE_MAX >> 4)) {
+                    dec->remaining = (dec->remaining << 4) | (size_t)(c - '0');
+                }
             } else if (c >= 'a' && c <= 'f') {
-                dec->remaining = (dec->remaining << 4) | (size_t)(c - 'a' + 10);
+                if (dec->remaining <= (SIZE_MAX >> 4)) {
+                    dec->remaining = (dec->remaining << 4) | (size_t)(c - 'a' + 10);
+                }
             } else if (c >= 'A' && c <= 'F') {
-                dec->remaining = (dec->remaining << 4) | (size_t)(c - 'A' + 10);
+                if (dec->remaining <= (SIZE_MAX >> 4)) {
+                    dec->remaining = (dec->remaining << 4) | (size_t)(c - 'A' + 10);
+                }
             } else if (c == '\n') {
                 if (dec->remaining == 0) {
                     dec->done = 1;
@@ -225,7 +258,9 @@ static ssize_t emit_chunked_bytes(struct chunk_decoder *dec, int out_fd, const c
         }
     }
     if (out_len > 0) {
-        write(out_fd, out_buf, out_len);
+        if (write_all(out_fd, out_buf, out_len) < 0) {
+            return -1;
+        }
         emitted = (ssize_t)out_len;
     }
     return emitted;
@@ -343,19 +378,26 @@ static int perform_fetch(const char *prog, const char *initial_url, const char *
         ssize_t total_payload_bytes = 0;
         struct chunk_decoder dec;
         memset(&dec, 0, sizeof(dec));
+        int read_err = 0;
+        int write_err = 0;
 
         while (1) {
             ssize_t n = read(sockfd, chunk, sizeof(chunk));
-            if (n <= 0) {
+            if (n < 0) {
+                read_err = 1;
+                break;
+            }
+            if (n == 0) {
                 break;
             }
 
             if (!headers_parsed) {
+                size_t hdr_copied = 0;
                 if (header_buf_len < sizeof(header_buf) - 1) {
                     size_t space = sizeof(header_buf) - 1 - header_buf_len;
-                    size_t to_copy = (size_t)n < space ? (size_t)n : space;
-                    memcpy(header_buf + header_buf_len, chunk, to_copy);
-                    header_buf_len += to_copy;
+                    hdr_copied = (size_t)n < space ? (size_t)n : space;
+                    memcpy(header_buf + header_buf_len, chunk, hdr_copied);
+                    header_buf_len += hdr_copied;
                 }
                 if (header_buf_len < sizeof(header_buf)) {
                     header_buf[header_buf_len] = '\0';
@@ -429,17 +471,27 @@ static int perform_fetch(const char *prog, const char *initial_url, const char *
                     }
 
                     if (include_headers || head_only) {
-                        write(out_fd, header_buf, hdr_len);
+                        if (write_all(out_fd, header_buf, hdr_len) < 0) {
+                            write_err = 1;
+                            break;
+                        }
                     }
                     if (head_only) {
                         break;
                     }
                     if (body_in_header > 0) {
                         if (is_chunked) {
-                            total_payload_bytes +=
-                                emit_chunked_bytes(&dec, out_fd, body_ptr, body_in_header);
+                            ssize_t em = emit_chunked_bytes(&dec, out_fd, body_ptr, body_in_header);
+                            if (em < 0) {
+                                write_err = 1;
+                                break;
+                            }
+                            total_payload_bytes += em;
                         } else {
-                            write(out_fd, body_ptr, body_in_header);
+                            if (write_all(out_fd, body_ptr, body_in_header) < 0) {
+                                write_err = 1;
+                                break;
+                            }
                             total_payload_bytes += (ssize_t)body_in_header;
                         }
                     }
@@ -451,8 +503,17 @@ static int perform_fetch(const char *prog, const char *initial_url, const char *
                         close(sockfd);
                         return 1;
                     }
-                    if (include_headers) {
-                        write(out_fd, header_buf, header_buf_len);
+                    if (include_headers && write_all(out_fd, header_buf, header_buf_len) < 0) {
+                        write_err = 1;
+                        break;
+                    }
+                    if ((size_t)n > hdr_copied) {
+                        size_t tail_len = (size_t)n - hdr_copied;
+                        if (write_all(out_fd, chunk + hdr_copied, tail_len) < 0) {
+                            write_err = 1;
+                            break;
+                        }
+                        total_payload_bytes += (ssize_t)tail_len;
                     }
                 }
                 continue;
@@ -460,12 +521,20 @@ static int perform_fetch(const char *prog, const char *initial_url, const char *
 
             if (!head_only && out_fd >= 0) {
                 if (is_chunked) {
-                    total_payload_bytes += emit_chunked_bytes(&dec, out_fd, chunk, (size_t)n);
+                    ssize_t em = emit_chunked_bytes(&dec, out_fd, chunk, (size_t)n);
+                    if (em < 0) {
+                        write_err = 1;
+                        break;
+                    }
+                    total_payload_bytes += em;
                     if (dec.done) {
                         break;
                     }
                 } else {
-                    write(out_fd, chunk, (size_t)n);
+                    if (write_all(out_fd, chunk, (size_t)n) < 0) {
+                        write_err = 1;
+                        break;
+                    }
                     total_payload_bytes += n;
                 }
             }
@@ -476,13 +545,40 @@ static int perform_fetch(const char *prog, const char *initial_url, const char *
             close(out_fd);
         }
 
+        if (read_err || write_err) {
+            if (!silent) {
+                fprintf(stderr, "%s: %s error while transferring '%s'\n", prog,
+                        read_err ? "socket read" : "output write", current_url);
+            }
+            return 1;
+        }
+
         if (redirecting) {
             if (strncmp(next_url, "http://", 7) == 0 || strncmp(next_url, "https://", 8) == 0) {
                 strncpy(current_url, next_url, sizeof(current_url) - 1);
                 current_url[sizeof(current_url) - 1] = '\0';
-            } else if (next_url[0] == '/') {
-                snprintf(current_url, sizeof(current_url), "%s://%s%s", use_tls ? "https" : "http",
-                         host, next_url);
+            } else if (strncmp(next_url, "//", 2) == 0) {
+                snprintf(current_url, sizeof(current_url), "%s:%s", use_tls ? "https" : "http",
+                         next_url);
+            } else {
+                int custom_port = (use_tls && port != 443) || (!use_tls && port != 80);
+                if (next_url[0] == '/') {
+                    if (custom_port) {
+                        snprintf(current_url, sizeof(current_url), "%s://%s:%u%s",
+                                 use_tls ? "https" : "http", host, (unsigned int)port, next_url);
+                    } else {
+                        snprintf(current_url, sizeof(current_url), "%s://%s%s",
+                                 use_tls ? "https" : "http", host, next_url);
+                    }
+                } else {
+                    if (custom_port) {
+                        snprintf(current_url, sizeof(current_url), "%s://%s:%u/%s",
+                                 use_tls ? "https" : "http", host, (unsigned int)port, next_url);
+                    } else {
+                        snprintf(current_url, sizeof(current_url), "%s://%s/%s",
+                                 use_tls ? "https" : "http", host, next_url);
+                    }
+                }
             }
             continue;
         }
