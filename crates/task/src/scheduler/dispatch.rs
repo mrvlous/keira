@@ -20,7 +20,7 @@ pub mod tick {
 
     use crate::scheduler::core::{
         get_boot_kernel_stack, main_kernel_stack, set_kernel_stack, CURRENT_TASK_IDX,
-        SCHEDULER_INITIALIZED, TASKS, TASK_STACK_SIZE, TOTAL_CONTEXT_SWITCHES,
+        SCHEDULER_INITIALIZED, SCHEDULER_LOCK, TASKS, TASK_STACK_SIZE, TOTAL_CONTEXT_SWITCHES,
         TOTAL_SCHEDULER_TICKS,
     };
     use crate::scheduler::work_stealing::{pick_next_task, push_local};
@@ -49,6 +49,10 @@ pub mod tick {
 
         TOTAL_SCHEDULER_TICKS.fetch_add(1, Ordering::Relaxed);
 
+        let Some(_sched_guard) = SCHEDULER_LOCK.try_lock() else {
+            return current_rsp;
+        };
+
         let core_id = keira_arch::cpu::get_current_core_id();
         let current_idx = CURRENT_TASK_IDX;
 
@@ -67,24 +71,36 @@ pub mod tick {
         if let Some(next_idx) = candidate {
             if let Some(ref mut task) = TASKS[next_idx] {
                 if task.state == TaskState::Ready {
-                    if current_idx != 0 && current_idx != next_idx {
-                        if let Some(ref cur) = TASKS[current_idx] {
-                            if cur.state == TaskState::Ready {
+                    #[cfg(target_arch = "x86_64")]
+                    let next_tls = task.tls;
+                    let next_pml4 = task.pml4_phys;
+                    let next_stack_addr = task.stack_addr;
+                    let next_rsp = task.rsp;
+                    task.state = TaskState::Running;
+                    task.on_cpu = true;
+                    if next_idx != current_idx {
+                        TOTAL_CONTEXT_SWITCHES.fetch_add(1, Ordering::Relaxed);
+                        task.switches += 1;
+                    }
+
+                    if current_idx != next_idx {
+                        if let Some(ref mut cur) = TASKS[current_idx] {
+                            cur.on_cpu = false;
+                            if current_idx != 0 && cur.state == TaskState::Ready {
                                 push_local(core_id, current_idx);
                             }
                         }
                     }
 
-                    task.state = TaskState::Running;
-                    if next_idx != current_idx {
-                        TOTAL_CONTEXT_SWITCHES.fetch_add(1, Ordering::Relaxed);
-                        task.switches += 1;
-                    }
                     CURRENT_TASK_IDX = next_idx;
+                    #[cfg(target_arch = "x86_64")]
+                    {
+                        keira_arch::cpu::get_current_percpu().current_task_id = next_idx as u64;
+                    }
 
-                    vmm::switch_address_space(task.pml4_phys);
-                    if task.stack_addr != 0 {
-                        let kstack = (task.stack_addr + TASK_STACK_SIZE) as usize;
+                    vmm::switch_address_space(next_pml4);
+                    if next_stack_addr != 0 {
+                        let kstack = (next_stack_addr + TASK_STACK_SIZE) as usize;
                         set_kernel_stack(kstack);
                     } else {
                         let boot_stack = get_boot_kernel_stack();
@@ -99,14 +115,12 @@ pub mod tick {
                     }
 
                     #[cfg(target_arch = "x86_64")]
-                    if task.tls != 0 {
-                        keira_arch::cpu::control::msr::wrmsr(
-                            keira_arch::cpu::control::msr::IA32_FS_BASE_MSR,
-                            task.tls,
-                        );
-                    }
+                    keira_arch::cpu::control::msr::wrmsr(
+                        keira_arch::cpu::control::msr::IA32_FS_BASE_MSR,
+                        next_tls,
+                    );
 
-                    return task.rsp;
+                    return next_rsp;
                 }
             }
         }
@@ -114,21 +128,31 @@ pub mod tick {
         if core_id == 0 {
             if let Some(ref mut main_task) = TASKS[0] {
                 if main_task.state == TaskState::Ready {
+                    let main_pml4 = main_task.pml4_phys;
+                    let main_rsp = main_task.rsp;
+                    main_task.state = TaskState::Running;
+                    main_task.on_cpu = true;
                     if current_idx != 0 {
-                        if let Some(ref cur) = TASKS[current_idx] {
+                        TOTAL_CONTEXT_SWITCHES.fetch_add(1, Ordering::Relaxed);
+                        main_task.switches += 1;
+                        if let Some(ref mut cur) = TASKS[current_idx] {
+                            cur.on_cpu = false;
                             if cur.state == TaskState::Ready {
                                 push_local(core_id, current_idx);
                             }
                         }
                     }
 
-                    main_task.state = TaskState::Running;
-                    if current_idx != 0 {
-                        TOTAL_CONTEXT_SWITCHES.fetch_add(1, Ordering::Relaxed);
-                        main_task.switches += 1;
-                    }
                     CURRENT_TASK_IDX = 0;
-                    vmm::switch_address_space(main_task.pml4_phys);
+                    #[cfg(target_arch = "x86_64")]
+                    {
+                        keira_arch::cpu::get_current_percpu().current_task_id = 0;
+                        keira_arch::cpu::control::msr::wrmsr(
+                            keira_arch::cpu::control::msr::IA32_FS_BASE_MSR,
+                            0,
+                        );
+                    }
+                    vmm::switch_address_space(main_pml4);
                     let boot_stack = get_boot_kernel_stack();
                     let kstack = if boot_stack != 0 {
                         boot_stack
@@ -138,7 +162,7 @@ pub mod tick {
                     if kstack != 0 {
                         set_kernel_stack(kstack);
                     }
-                    return main_task.rsp;
+                    return main_rsp;
                 }
             }
         }

@@ -137,6 +137,7 @@ fn test_task_process_groups_and_sessions() {
             rlimits: crate::rlimit::default_rlimits(),
             pgid: 0,
             sid: 0,
+            on_cpu: false,
         };
         TASKS[1] = Some(child_task);
 
@@ -249,6 +250,7 @@ fn test_orphan_reparenting_and_reap() {
             rlimits: crate::rlimit::default_rlimits(),
             pgid: 1,
             sid: 1,
+            on_cpu: false,
         };
         TASKS[1] = Some(dummy_task);
         assert!(TASKS[1].is_some());

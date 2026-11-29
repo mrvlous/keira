@@ -455,6 +455,7 @@ pub mod state {
             rlimits: crate::rlimit::default_rlimits(),
             pgid: 0,
             sid: 0,
+            on_cpu: true,
         };
         for slot in TASKS[1..].iter_mut() {
             *slot = None;

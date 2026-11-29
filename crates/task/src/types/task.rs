@@ -59,6 +59,7 @@ pub mod descriptor {
         pub rlimits: [crate::rlimit::RLimit; crate::rlimit::RLIM_NLIMITS],
         pub pgid: usize,
         pub sid: usize,
+        pub on_cpu: bool,
     }
 
     impl Task {
@@ -156,6 +157,7 @@ pub mod descriptor {
                 rlimits: crate::rlimit::default_rlimits(),
                 pgid: 5,
                 sid: 5,
+                on_cpu: false,
             };
             assert_eq!(task.comm_str(), "user_app");
             task.set_comm("/bin/curl.elf");

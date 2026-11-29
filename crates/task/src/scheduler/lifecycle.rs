@@ -155,6 +155,9 @@ pub mod reap {
             if let Some(ref child) = child_slot {
                 if child.is_orphan || child.parent_id == 0 {
                     if let TaskState::Zombie(_) = child.state {
+                        if child.on_cpu {
+                            continue;
+                        }
                         let reaped_id = child.id;
                         release_all_locks_for_task(reaped_id);
                         if let Some(hook) = TASK_CLEANUP_HOOK {
@@ -233,6 +236,9 @@ pub mod wait {
                             && (target_pid == -1 || child.id == target_pid as usize)
                         {
                             if let TaskState::Zombie(code) = child.state {
+                                if child.on_cpu {
+                                    continue;
+                                }
                                 let id = child.id;
                                 let encoded_status = if code >= 0 {
                                     (code & 0xff) << 8
@@ -298,16 +304,31 @@ pub mod wait {
                 return Ok(0);
             }
 
-            // 3. Block parent until a child exits
-            {
-                let _guard = SCHEDULER_LOCK.lock();
-                if let Some(ref mut parent) = TASKS[parent_idx] {
-                    parent.state = TaskState::Blocked;
-                    crate::scheduler::work_stealing::mark_task_dequeued(parent_idx);
-                }
-            }
+            // 3. Block parent until a child exits using lost-wakeup-free prepare_to_wait
             let entry = crate::wait::WaitQueueEntry::new(parent_idx, 0);
             crate::wait::CHILD_EXIT_WQ.prepare_to_wait(entry, TaskState::Blocked);
+            let should_sleep = {
+                let _guard = SCHEDULER_LOCK.lock();
+                let ready_zombie = TASKS.iter().take(MAX_TASKS).skip(1).flatten().any(|child| {
+                    child.parent_id == parent_idx
+                        && (target_pid == -1 || child.id == target_pid as usize)
+                        && matches!(child.state, TaskState::Zombie(_))
+                        && !child.on_cpu
+                });
+                if ready_zombie {
+                    false
+                } else {
+                    if let Some(ref mut parent) = TASKS[parent_idx] {
+                        parent.state = TaskState::Blocked;
+                        crate::scheduler::work_stealing::mark_task_dequeued(parent_idx);
+                    }
+                    true
+                }
+            };
+            if !should_sleep {
+                crate::wait::CHILD_EXIT_WQ.finish_wait(parent_idx);
+                continue;
+            }
 
             core::arch::asm!("sti; int 32; cli");
             crate::wait::CHILD_EXIT_WQ.finish_wait(parent_idx);
