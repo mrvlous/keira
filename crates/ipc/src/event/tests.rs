@@ -75,4 +75,17 @@ mod test {
         let (_, items_after) = get_epoll_stats();
         assert_eq!(items_after, 0);
     }
+
+    #[test]
+    fn test_eventfd_u64_max_and_epoll_null_guard() {
+        unsafe {
+            assert!(create_eventfd(u64::MAX, 0).is_err());
+            let id = create_eventfd(0xFFFF_FFFF_FFFF_FFF0, 0).expect("create eventfd failed");
+            assert!(write_eventfd(id, 32).is_err());
+            close_eventfd(id).expect("close failed");
+        }
+        epoll_reset();
+        let epfd = sys_epoll_create(4).expect("create epoll") as i32;
+        assert!(sys_epoll_wait(epfd, 0, 4, 0).is_err());
+    }
 }

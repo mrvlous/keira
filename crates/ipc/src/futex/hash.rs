@@ -115,7 +115,10 @@ pub mod table {
         let op = futex_op & 0x7F;
         let addr = uaddr as usize;
         match op {
-            FUTEX_WAIT => crate::futex::wait::futex_wait(addr, val, 1, 0xFFFFFFFF),
+            FUTEX_WAIT => {
+                let current_pid = keira_task::scheduler::CURRENT_TASK_IDX as u32;
+                crate::futex::wait::futex_wait(addr, val, current_pid, 0xFFFFFFFF)
+            }
             FUTEX_WAKE => {
                 let count = crate::futex::wake::futex_wake(addr, val, 0xFFFFFFFF)?;
                 Ok(count as i32)

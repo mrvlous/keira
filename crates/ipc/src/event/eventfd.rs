@@ -103,6 +103,9 @@ pub mod counter {
     /// `TOTAL_EVENTFD_WRITES` with no concurrent accesses or outstanding references for the
     /// duration of the call.
     pub unsafe fn create_eventfd(init_val: u64, flags: u32) -> Result<u32, &'static str> {
+        if init_val == u64::MAX {
+            return Err("Invalid initial EventFD counter");
+        }
         for slot in EVENTFD_TABLE.iter_mut() {
             if !slot.in_use {
                 let id = NEXT_EFD_ID;
@@ -159,7 +162,7 @@ pub mod counter {
         }
         for slot in EVENTFD_TABLE.iter_mut() {
             if slot.in_use && slot.id == id {
-                if 0xFFFFFFFFFFFFFFFE - slot.count < val {
+                if 0xFFFF_FFFF_FFFF_FFFEu64.saturating_sub(slot.count) < val {
                     return Err("Counter overflow on EventFD");
                 }
                 slot.count += val;

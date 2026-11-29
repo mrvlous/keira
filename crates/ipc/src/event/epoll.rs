@@ -219,54 +219,84 @@ pub mod engine {
             }
         }
 
-        // Readiness state for simulated file descriptors and test harnesses
-        requested_events & (EPOLLIN | EPOLLOUT)
+        // Readiness state for simulated file descriptors in unit test harnesses only.
+        #[cfg(test)]
+        {
+            requested_events & (EPOLLIN | EPOLLOUT)
+        }
+        #[cfg(not(test))]
+        {
+            0
+        }
     }
 
-    pub fn sys_epoll_wait(
+    /// Collects ready epoll events for `epfd` into a kernel slice `events_out`.
+    pub fn epoll_wait_buf(
         epfd: i32,
-        events_out_ptr: u64,
-        maxevents: i32,
+        events_out: &mut [EpollEvent],
         _timeout_ms: i32,
-    ) -> Result<u64, &'static str> {
-        if maxevents <= 0 {
+    ) -> Result<usize, &'static str> {
+        if events_out.is_empty() {
             return Err("Invalid maxevents");
-        }
-        if events_out_ptr != 0 && !events_out_ptr.is_multiple_of(8) {
-            return Err("Unaligned events_out_ptr");
         }
 
         unsafe {
             for inst in EPOLL_TABLE.iter_mut().flatten() {
                 if inst.epfd == epfd && inst.active {
                     inst.total_polls += 1;
-                    let mut count: u32 = 0;
+                    let mut count = 0usize;
 
                     for item in inst.items.iter_mut() {
                         if item.in_use {
                             let ready_now = check_fd_readiness(item.fd, item.event.events);
                             if ready_now != 0 {
                                 item.ready_events = ready_now;
-                                if events_out_ptr != 0 && (count as i32) < maxevents {
-                                    let out_slot =
-                                        (events_out_ptr as *mut EpollEvent).add(count as usize);
-                                    *out_slot = EpollEvent {
+                                if count < events_out.len() {
+                                    events_out[count] = EpollEvent {
                                         events: ready_now,
                                         data: item.event.data,
                                     };
+                                    count += 1;
                                 }
-                                count += 1;
-                                if count as i32 >= maxevents {
+                                if count >= events_out.len() {
                                     break;
                                 }
                             }
                         }
                     }
-                    return Ok(count as u64);
+                    return Ok(count);
                 }
             }
         }
         Err("Epoll descriptor not found")
+    }
+
+    pub fn sys_epoll_wait(
+        epfd: i32,
+        events_out_ptr: u64,
+        maxevents: i32,
+        timeout_ms: i32,
+    ) -> Result<u64, &'static str> {
+        if maxevents <= 0 {
+            return Err("Invalid maxevents");
+        }
+        if events_out_ptr == 0 {
+            return Err("Null events_out_ptr");
+        }
+        if !events_out_ptr.is_multiple_of(8) {
+            return Err("Unaligned events_out_ptr");
+        }
+
+        let mut buf = [EpollEvent::default(); MAX_EPOLL_ITEMS];
+        let cap = (maxevents as usize).min(buf.len());
+        let count = epoll_wait_buf(epfd, &mut buf[..cap], timeout_ms)?;
+        unsafe {
+            for (idx, ev) in buf.iter().enumerate().take(count) {
+                let out_slot = (events_out_ptr as *mut EpollEvent).add(idx);
+                *out_slot = *ev;
+            }
+        }
+        Ok(count as u64)
     }
 
     pub fn get_epoll_stats() -> (usize, usize) {

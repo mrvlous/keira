@@ -79,6 +79,12 @@ pub mod types {
         pub cq_entries: u32,
         pub sq_mask: u32,
         pub cq_mask: u32,
+        pub owner_pid: usize,
+        pub pml4_phys: u64,
+        pub sq_frame: u64,
+        pub cq_frame: u64,
+        pub user_sq_va: u64,
+        pub user_cq_va: u64,
 
         pub sq_head: AtomicU32,
         pub sq_tail: AtomicU32,
@@ -105,6 +111,12 @@ pub mod types {
                 cq_entries: 0,
                 sq_mask: 0,
                 cq_mask: 0,
+                owner_pid: 0,
+                pml4_phys: 0,
+                sq_frame: 0,
+                cq_frame: 0,
+                user_sq_va: 0,
+                user_cq_va: 0,
                 sq_head: AtomicU32::new(0),
                 sq_tail: AtomicU32::new(0),
                 cq_head: AtomicU32::new(0),
@@ -248,6 +260,11 @@ pub mod runtime {
             let ring = &mut RINGS[slot_idx];
             ring.reset(entries, 0);
 
+            #[cfg(target_os = "none")]
+            {
+                ring.owner_pid = keira_task::scheduler::CURRENT_TASK_IDX;
+            }
+
             if params_ptr != 0 {
                 let params = params_ptr as *mut IoUringParams;
                 (*params).sq_entries = ring.sq_entries;
@@ -283,23 +300,72 @@ pub mod runtime {
 
                 #[cfg(all(target_os = "none", target_arch = "x86_64"))]
                 {
-                    let page_size = keira_mem::pmm::PAGE_SIZE as usize;
-                    let ring_start = (core::ptr::addr_of!(RINGS) as usize) & !(page_size - 1);
-                    let ring_end = (core::ptr::addr_of!(RINGS) as usize
-                        + core::mem::size_of_val(&RINGS)
-                        + page_size
-                        - 1)
-                        & !(page_size - 1);
-                    for page in (ring_start..ring_end).step_by(page_size) {
-                        let _ = keira_mem::vmm::map_page(
-                            page as u64,
-                            page as u64,
-                            keira_mem::vmm::PAGE_USER
-                                | keira_mem::vmm::PAGE_WRITABLE
-                                | keira_mem::vmm::PAGE_PRESENT,
-                        );
-                        keira_arch::cpu::invlpg(page);
+                    let sq_frame = match keira_mem::pmm::alloc_frame() {
+                        Some(f) => f,
+                        None => {
+                            lock_alloc();
+                            ring.in_use = false;
+                            unlock_alloc();
+                            return Err("Out of memory for SQ ring");
+                        }
+                    };
+                    let cq_frame = match keira_mem::pmm::alloc_frame() {
+                        Some(f) => f,
+                        None => {
+                            keira_mem::pmm::free_frame(sq_frame);
+                            lock_alloc();
+                            ring.in_use = false;
+                            unlock_alloc();
+                            return Err("Out of memory for CQ ring");
+                        }
+                    };
+
+                    core::ptr::write_bytes(
+                        sq_frame as *mut u8,
+                        0,
+                        keira_mem::pmm::PAGE_SIZE as usize,
+                    );
+                    core::ptr::write_bytes(
+                        cq_frame as *mut u8,
+                        0,
+                        keira_mem::pmm::PAGE_SIZE as usize,
+                    );
+
+                    let user_sq_va = 0x0000_6800_0000u64 + (slot_idx as u64) * 0x2000;
+                    let user_cq_va = user_sq_va + 0x1000;
+                    let map_flags = keira_mem::vmm::PAGE_USER
+                        | keira_mem::vmm::PAGE_WRITABLE
+                        | keira_mem::vmm::PAGE_PRESENT;
+
+                    if keira_mem::vmm::map_page(user_sq_va, sq_frame, map_flags).is_err() {
+                        keira_mem::pmm::free_frame(sq_frame);
+                        keira_mem::pmm::free_frame(cq_frame);
+                        lock_alloc();
+                        ring.in_use = false;
+                        unlock_alloc();
+                        return Err("Failed to map SQ ring page");
                     }
+                    if keira_mem::vmm::map_page(user_cq_va, cq_frame, map_flags).is_err() {
+                        let _ = keira_mem::vmm::unmap_page(user_sq_va);
+                        keira_arch::cpu::invlpg(user_sq_va as usize);
+                        keira_mem::pmm::free_frame(sq_frame);
+                        keira_mem::pmm::free_frame(cq_frame);
+                        lock_alloc();
+                        ring.in_use = false;
+                        unlock_alloc();
+                        return Err("Failed to map CQ ring page");
+                    }
+
+                    keira_arch::cpu::invlpg(user_sq_va as usize);
+                    keira_arch::cpu::invlpg(user_cq_va as usize);
+
+                    ring.pml4_phys = keira_mem::vmm::active_pml4();
+                    ring.sq_frame = sq_frame;
+                    ring.cq_frame = cq_frame;
+                    ring.user_sq_va = user_sq_va;
+                    ring.user_cq_va = user_cq_va;
+                    (*params).sq_off.user_addr = user_sq_va;
+                    (*params).cq_off.user_addr = user_cq_va;
                 }
             }
 
@@ -309,6 +375,61 @@ pub mod runtime {
 
     pub fn setup_ring(entries: u32) -> Result<u64, &'static str> {
         setup_ring_ext(entries, 0)
+    }
+
+    /// Validates that an `io_uring` data buffer resides in user virtual memory.
+    fn is_valid_user_buf(addr: u64, len: usize, require_writable: bool) -> bool {
+        if len == 0 {
+            return true;
+        }
+        #[cfg(not(test))]
+        {
+            if addr < 0x1_0000 {
+                return false;
+            }
+            let end = match addr.checked_add(len as u64) {
+                Some(e) => e,
+                None => return false,
+            };
+            #[cfg(target_arch = "x86_64")]
+            {
+                if end > 0x0000_7FFF_FFFF_FFFF {
+                    return false;
+                }
+                #[cfg(target_os = "none")]
+                {
+                    let page_size = keira_mem::pmm::PAGE_SIZE;
+                    let mut page = addr & !(page_size - 1);
+                    let page_end = match end.checked_add(page_size - 1) {
+                        Some(p) => p & !(page_size - 1),
+                        None => return false,
+                    };
+                    while page < page_end {
+                        if !unsafe { keira_mem::vmm::is_user_page_mapped(page, require_writable) } {
+                            return false;
+                        }
+                        page += page_size;
+                    }
+                }
+                let _ = require_writable;
+                true
+            }
+            #[cfg(target_arch = "x86")]
+            {
+                let _ = require_writable;
+                end <= 0xBFFF_FFFF
+            }
+            #[cfg(not(any(target_arch = "x86_64", target_arch = "x86")))]
+            {
+                let _ = (end, require_writable);
+                true
+            }
+        }
+        #[cfg(test)]
+        {
+            let _ = (addr, require_writable);
+            addr != 0
+        }
     }
 
     pub fn close_ring(ring_id: u32) -> Result<(), &'static str> {
@@ -322,9 +443,36 @@ pub mod runtime {
                 unlock_alloc();
                 return Err("Ring not initialized");
             }
+            #[cfg(all(target_os = "none", target_arch = "x86_64"))]
+            {
+                let active = keira_mem::vmm::active_pml4();
+                if RINGS[slot].sq_frame != 0 && RINGS[slot].pml4_phys == active {
+                    let _ = keira_mem::vmm::unmap_page(RINGS[slot].user_sq_va);
+                    keira_arch::cpu::invlpg(RINGS[slot].user_sq_va as usize);
+                    let _ = keira_mem::vmm::unmap_page(RINGS[slot].user_cq_va);
+                    keira_arch::cpu::invlpg(RINGS[slot].user_cq_va as usize);
+                    keira_mem::pmm::free_frame(RINGS[slot].sq_frame);
+                    keira_mem::pmm::free_frame(RINGS[slot].cq_frame);
+                }
+            }
+            RINGS[slot].sq_frame = 0;
+            RINGS[slot].cq_frame = 0;
+            RINGS[slot].user_sq_va = 0;
+            RINGS[slot].user_cq_va = 0;
+            RINGS[slot].pml4_phys = 0;
+            RINGS[slot].owner_pid = 0;
             RINGS[slot].in_use = false;
             unlock_alloc();
             Ok(())
+        }
+    }
+
+    /// Releases any active `io_uring` instances owned by `pid` during task teardown.
+    pub fn cleanup_rings_for_pid(pid: usize) {
+        for (slot, ring) in unsafe { RINGS.iter().enumerate() } {
+            if ring.in_use && ring.owner_pid == pid {
+                let _ = close_ring(slot as u32);
+            }
         }
     }
 
@@ -345,7 +493,7 @@ pub mod runtime {
                 let len = sqe.len as usize;
                 let off = sqe.off;
 
-                if buf_ptr.is_null() && len > 0 {
+                if !is_valid_user_buf(sqe.addr, len, true) {
                     cqe.res = -14; // -EFAULT
                     return cqe;
                 }
@@ -389,14 +537,23 @@ pub mod runtime {
                     if let Some(ref mut task) = keira_task::scheduler::TASKS[task_idx] {
                         if (fd as usize) < task.fds.len() && task.fds[fd as usize].is_open {
                             let f_desc = &mut task.fds[fd as usize];
-                            if f_desc.is_pipe && !f_desc.pipe_write {
-                                let dest = core::slice::from_raw_parts_mut(buf_ptr, len);
-                                let bytes = crate::pipe::read_pipe(dest);
-                                cqe.res = bytes as i32;
+                            if f_desc.is_pipe {
+                                if !f_desc.pipe_write {
+                                    let dest = core::slice::from_raw_parts_mut(buf_ptr, len);
+                                    let bytes = if f_desc.pipe_id != 0 {
+                                        crate::pipe::read_pipe_channel(f_desc.pipe_id, dest)
+                                            .unwrap_or(0)
+                                    } else {
+                                        crate::pipe::read_pipe(dest)
+                                    };
+                                    cqe.res = bytes as i32;
+                                    return cqe;
+                                }
+                                cqe.res = -9; // -EBADF
                                 return cqe;
                             }
 
-                            let path_len = f_desc.path_len.min(64);
+                            let path_len = f_desc.path_len.min(f_desc.path.len());
                             if let Ok(path_str) = core::str::from_utf8(&f_desc.path[..path_len]) {
                                 let dest = core::slice::from_raw_parts_mut(buf_ptr, len);
                                 let actual_offset = if off != 0 { off } else { f_desc.offset };
@@ -426,7 +583,7 @@ pub mod runtime {
                 let len = sqe.len as usize;
                 let off = sqe.off;
 
-                if buf_ptr.is_null() && len > 0 {
+                if !is_valid_user_buf(sqe.addr, len, true) {
                     cqe.res = -14; // -EFAULT
                     return cqe;
                 }
@@ -459,14 +616,27 @@ pub mod runtime {
                     if let Some(ref mut task) = keira_task::scheduler::TASKS[task_idx] {
                         if (fd as usize) < task.fds.len() && task.fds[fd as usize].is_open {
                             let f_desc = &mut task.fds[fd as usize];
-                            if f_desc.is_pipe && f_desc.pipe_write {
-                                let src = core::slice::from_raw_parts(buf_ptr, len);
-                                let bytes = crate::pipe::write_pipe(src);
-                                cqe.res = bytes as i32;
+                            if !f_desc.write_mode {
+                                cqe.res = -9; // -EBADF
+                                return cqe;
+                            }
+                            if f_desc.is_pipe {
+                                if f_desc.pipe_write {
+                                    let src = core::slice::from_raw_parts(buf_ptr, len);
+                                    let bytes = if f_desc.pipe_id != 0 {
+                                        crate::pipe::write_pipe_channel(f_desc.pipe_id, src)
+                                            .unwrap_or(0)
+                                    } else {
+                                        crate::pipe::write_pipe(src)
+                                    };
+                                    cqe.res = bytes as i32;
+                                    return cqe;
+                                }
+                                cqe.res = -9; // -EBADF
                                 return cqe;
                             }
 
-                            let path_len = f_desc.path_len.min(64);
+                            let path_len = f_desc.path_len.min(f_desc.path.len());
                             if let Ok(path_str) = core::str::from_utf8(&f_desc.path[..path_len]) {
                                 let src = core::slice::from_raw_parts(buf_ptr, len);
                                 let actual_offset = if off != 0 { off } else { f_desc.offset };
@@ -501,8 +671,34 @@ pub mod runtime {
                 unsafe {
                     let task_idx = keira_task::scheduler::CURRENT_TASK_IDX;
                     if let Some(ref mut task) = keira_task::scheduler::TASKS[task_idx] {
-                        if (fd as usize) < task.fds.len() && task.fds[fd as usize].is_open {
-                            task.fds[fd as usize].is_open = false;
+                        let fd_idx = fd as usize;
+                        if fd >= 0 && fd_idx < task.fds.len() && task.fds[fd_idx].is_open {
+                            if task.fds[fd_idx].is_socket {
+                                let _ = keira_net::socket::close_socket(
+                                    task.fds[fd_idx].socket_id as u64,
+                                );
+                            } else if task.fds[fd_idx].is_pipe {
+                                if task.fds[fd_idx].pipe_write {
+                                    crate::pipe::close_pipe_write(task.fds[fd_idx].pipe_id);
+                                } else {
+                                    crate::pipe::close_pipe_read(task.fds[fd_idx].pipe_id);
+                                }
+                            } else if task.fds[fd_idx].write_mode {
+                                let path_slice =
+                                    &task.fds[fd_idx].path[..task.fds[fd_idx].path_len];
+                                let other_open = (0..task.fds.len()).any(|i| {
+                                    i != fd_idx
+                                        && task.fds[i].is_open
+                                        && task.fds[i].write_mode
+                                        && &task.fds[i].path[..task.fds[i].path_len] == path_slice
+                                });
+                                if !other_open {
+                                    if let Ok(path_str) = core::str::from_utf8(path_slice) {
+                                        keira_fs::lock::release_lock(path_str, task_idx);
+                                    }
+                                }
+                            }
+                            task.fds[fd_idx] = keira_task::types::FileDescriptor::new();
                             cqe.res = 0;
                             return cqe;
                         }
@@ -538,14 +734,12 @@ pub mod runtime {
             let sq_head = ring.sq_head.load(Ordering::Acquire);
             let sq_tail = ring.sq_tail.load(Ordering::Acquire);
 
-            let available = if sq_tail >= sq_head {
-                sq_tail - sq_head
-            } else {
-                (sq_tail + ring.sq_entries) - sq_head
-            };
+            let available = sq_tail.wrapping_sub(sq_head);
 
             let submit_count = if to_submit > 0 {
                 to_submit.min(ring.sq_entries)
+            } else if ring.sq_frame != 0 {
+                0
             } else {
                 available.min(ring.sq_entries)
             };
@@ -555,13 +749,21 @@ pub mod runtime {
 
             while processed < submit_count {
                 let sqe_idx = (curr_head & ring.sq_mask) as usize;
-                let sqe = ring.sqes[sqe_idx];
+                let sqe = if ring.sq_frame != 0 {
+                    *(ring.sq_frame as *const SubmissionQueueEntry).add(sqe_idx)
+                } else {
+                    ring.sqes[sqe_idx]
+                };
 
                 let cqe = process_single_sqe(&sqe);
 
                 let cq_tail = ring.cq_tail.load(Ordering::Acquire);
                 let cqe_idx = (cq_tail & ring.cq_mask) as usize;
-                ring.cqes[cqe_idx] = cqe;
+                if ring.cq_frame != 0 {
+                    *(ring.cq_frame as *mut CompletionQueueEntry).add(cqe_idx) = cqe;
+                } else {
+                    ring.cqes[cqe_idx] = cqe;
+                }
 
                 ring.cq_tail.fetch_add(1, Ordering::Release);
                 curr_head = curr_head.wrapping_add(1);
