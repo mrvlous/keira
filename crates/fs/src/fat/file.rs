@@ -91,6 +91,9 @@ pub mod ops {
         }
 
         write_sector(found.sector, &sector_data)?;
+        if start_cluster >= 2 {
+            crate::cache::invalidate_inode(0, start_cluster as u32);
+        }
         Ok(())
     }
 }
@@ -366,8 +369,12 @@ pub mod read {
             current_cluster = fat_next_cluster(current_cluster, vol)?;
         }
 
-        if bytes_read > 0 && page_offset == 0 {
-            crate::cache::insert_page(0, inode, page_index, &buffer[..bytes_read], false);
+        let page_expected_end = core::cmp::min(
+            4096,
+            file_size.saturating_sub(page_index as u64 * 4096) as usize,
+        );
+        if bytes_read > 0 && page_offset == 0 && bytes_read >= page_expected_end {
+            crate::cache::insert_page(0, inode, page_index, &buffer[..page_expected_end], false);
         }
 
         Ok(bytes_read)
@@ -577,7 +584,11 @@ pub mod write {
             return Err("Cannot write content to a directory");
         }
 
-        let cluster_size_bytes = vol.sectors_per_cluster as usize * 512;
+        let old_first_cluster = found.entry.first_cluster_lo;
+        let cluster_size_bytes = vol.sectors_per_cluster as u64 * 512;
+        if offset.saturating_add(content.len() as u64) > u32::MAX as u64 {
+            return Err("FAT16 offset exceeds maximum 32-bit file size");
+        }
         let mut first_cluster = found.entry.first_cluster_lo;
         let mut current_cluster = first_cluster;
 
@@ -587,7 +598,7 @@ pub mod write {
             current_cluster = new_c;
         }
 
-        let cluster_skip = (offset as usize) / cluster_size_bytes;
+        let cluster_skip = offset / cluster_size_bytes;
         for _ in 0..cluster_skip {
             let next_c = fat_next_cluster(current_cluster, vol)?;
             if !(2..0xFFF8).contains(&next_c) {
@@ -599,7 +610,7 @@ pub mod write {
             }
         }
 
-        let mut intra_cluster_offset = (offset as usize) % cluster_size_bytes;
+        let mut intra_cluster_offset = (offset % cluster_size_bytes) as usize;
         let mut content_offset = 0usize;
 
         while content_offset < content.len() {
@@ -655,6 +666,13 @@ pub mod write {
             entry.first_cluster_lo = first_cluster;
             entry.file_size = new_size;
             write_sector(found.sector, &sector_data)?;
+        }
+
+        if old_first_cluster >= 2 {
+            crate::cache::invalidate_inode(0, old_first_cluster as u32);
+        }
+        if first_cluster >= 2 {
+            crate::cache::invalidate_inode(0, first_cluster as u32);
         }
 
         Ok(content.len())

@@ -27,6 +27,9 @@ pub mod allocator {
     /// tables and data clusters fall within the mounted device bounds.
     pub unsafe fn alloc_cluster(vol: &Fat16Volume) -> Result<u16, &'static str> {
         let mut sector_data = [0u8; 512];
+        let dev_sectors = keira_io::storage::block::get_mounted_device()
+            .map(|d| d.get_size_sectors())
+            .unwrap_or(u32::MAX);
 
         for s in 0..vol.sectors_per_fat {
             let sector = vol.fat_start_sector + s as u32;
@@ -34,8 +37,13 @@ pub mod allocator {
 
             let entries = sector_data.as_mut_ptr() as *mut u16;
             for i in 0..256 {
-                let cluster_idx = (s * 256) + i as u16;
-                if cluster_idx < 2 {
+                let cluster_u32 = (s as u32) * 256 + i as u32;
+                if !(2..0xFFF0).contains(&cluster_u32) {
+                    continue;
+                }
+                let cluster_idx = cluster_u32 as u16;
+                let first_sector = cluster_to_sector(cluster_idx, vol);
+                if first_sector.saturating_add(vol.sectors_per_cluster as u32) > dev_sectors {
                     continue;
                 }
 

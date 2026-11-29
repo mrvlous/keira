@@ -62,6 +62,30 @@ pub mod load {
     #[cfg(target_arch = "x86_64")]
     use keira_mem::vmm;
 
+    /// Returns whether `[start, end)` lies strictly inside safe Ring 3 user virtual memory
+    /// without overlapping boot-mapped kernel identity (`boot_pdpt[0]`) or MMIO (`boot_pdpt[3]`).
+    fn is_allowed_user_range(start: u64, end: u64) -> bool {
+        if start >= end || start < USER_MIN_VADDR || end > USER_MAX_VADDR {
+            return false;
+        }
+        #[cfg(target_arch = "x86_64")]
+        {
+            if start < 0x4000_0000 {
+                return false;
+            }
+            if end > 0xC000_0000 && start < 0x1_0000_0000 {
+                return false;
+            }
+        }
+        #[cfg(target_arch = "x86")]
+        {
+            if start < 0x0100_0000 || end > 0xC000_0000 {
+                return false;
+            }
+        }
+        true
+    }
+
     /// Loads and validates an ELF executable from `filename`, returning its entry-point address.
     ///
     /// # Safety
@@ -127,7 +151,10 @@ pub mod load {
         };
 
         // 2. Entry Point Range Validation
-        if !(USER_MIN_VADDR..=USER_MAX_VADDR).contains(&entry) {
+        let entry_end = entry
+            .checked_add(1)
+            .ok_or("ELF entry point overflows virtual address space")?;
+        if !is_allowed_user_range(entry, entry_end) {
             return Err("ELF entry point resides outside canonical user space boundaries");
         }
 
@@ -225,7 +252,7 @@ pub mod load {
                     None => return Err("Integer overflow in segment memory range"),
                 };
 
-                if p_vaddr < USER_MIN_VADDR || seg_mem_end > USER_MAX_VADDR {
+                if !is_allowed_user_range(p_vaddr, seg_mem_end) {
                     return Err("Segment memory range resides outside canonical user space");
                 }
 
@@ -248,7 +275,7 @@ pub mod load {
                     None => return Err("Integer overflow calculating segment aligned end"),
                 };
 
-                if aligned_end > USER_MAX_VADDR {
+                if !is_allowed_user_range(aligned_start, aligned_end) {
                     return Err("Segment aligned end exceeds canonical user space boundary");
                 }
 

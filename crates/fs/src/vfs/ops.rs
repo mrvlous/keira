@@ -620,6 +620,7 @@ pub mod symlink {
                 entry.link_len = clean_link.len();
                 entry.target_path[..clean_target.len()].copy_from_slice(clean_target.as_bytes());
                 entry.target_len = clean_target.len();
+                crate::cache::dcache_invalidate(clean_link);
                 return Ok(());
             }
         }
@@ -778,7 +779,9 @@ pub mod write {
             FilesystemType::Initrd => Err("VFS Error: Initrd is read-only"),
             FilesystemType::Proc => Err("VFS Error: ProcFS is read-only"),
             FilesystemType::Dev => Err("VFS Error: DevFS does not support offset write"),
-            FilesystemType::Tmpfs => crate::vfs::mount::tmpfs::write_file(clean_path, content),
+            FilesystemType::Tmpfs => {
+                crate::vfs::mount::tmpfs::write_file_offset(clean_path, offset, content)
+            }
             FilesystemType::Ext4 => {
                 crate::ext4::ext4_write_file_offset(clean_path, offset, content)
             }

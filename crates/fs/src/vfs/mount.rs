@@ -293,6 +293,9 @@ pub mod table {
                 if (flags & MS_REMOUNT) != 0 {
                     entry.flags = flags;
                     entry.fs_type = fs_type;
+                    unsafe {
+                        crate::cache::dcache_clear();
+                    }
                     return Ok(());
                 }
                 return Err("Target directory is already mounted");
@@ -309,6 +312,9 @@ pub mod table {
                 entry.target[..clean_target.len()].copy_from_slice(clean_target.as_bytes());
                 entry.fs_type = fs_type;
                 entry.flags = flags;
+                unsafe {
+                    crate::cache::dcache_clear();
+                }
                 return Ok(());
             }
         }
@@ -338,6 +344,9 @@ pub mod table {
                     let _ = crate::ext4::sync_filesystem();
                 }
                 entry.is_active = false;
+                unsafe {
+                    crate::cache::dcache_clear();
+                }
                 return Ok(());
             }
         }
@@ -610,6 +619,55 @@ pub mod tmpfs {
         }
 
         Err("No such file in TmpFS")
+    }
+
+    /// Writes `content` at `offset` into TmpFS file `name`, zero-filling any gap.
+    pub fn write_file_offset(
+        name: &str,
+        offset: u64,
+        content: &[u8],
+    ) -> Result<usize, &'static str> {
+        let off = usize::try_from(offset).map_err(|_| "TmpFS offset out of range")?;
+        if off >= MAX_TMPFS_FILE_SIZE {
+            return Err("TmpFS offset exceeds maximum file size");
+        }
+        let clean = sanitize_name(name);
+        let mut nodes = TMPFS_NODES.lock();
+
+        for node in nodes.iter_mut() {
+            if node.is_active && node.name_str() == clean {
+                if node.is_dir {
+                    return Err("Is a directory");
+                }
+                let available = MAX_TMPFS_FILE_SIZE.saturating_sub(off);
+                let to_write = content.len().min(available);
+                if off > node.size {
+                    node.data[node.size..off].fill(0);
+                }
+                node.data[off..off + to_write].copy_from_slice(&content[..to_write]);
+                node.size = node.size.max(off + to_write);
+                return Ok(to_write);
+            }
+        }
+
+        for node in nodes.iter_mut() {
+            if !node.is_active {
+                node.is_active = true;
+                node.is_dir = false;
+                node.name_len = clean.len().min(MAX_TMPFS_NAME);
+                node.name[..node.name_len].copy_from_slice(&clean.as_bytes()[..node.name_len]);
+                let available = MAX_TMPFS_FILE_SIZE.saturating_sub(off);
+                let to_write = content.len().min(available);
+                if off > 0 {
+                    node.data[..off].fill(0);
+                }
+                node.data[off..off + to_write].copy_from_slice(&content[..to_write]);
+                node.size = off + to_write;
+                return Ok(to_write);
+            }
+        }
+
+        Err("TmpFS full")
     }
 
     pub fn read_file(name: &str, buf: &mut [u8]) -> Result<usize, &'static str> {

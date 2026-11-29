@@ -217,9 +217,10 @@ pub fn ext4_read_file_offset(
     let mut blk_buf = [0u8; PAGE_SIZE];
 
     while read_done < total_to_read {
-        let pos = (offset as usize) + read_done;
-        let page_idx = (pos / PAGE_SIZE) as u32;
-        let page_off = pos % PAGE_SIZE;
+        let pos = offset.saturating_add(read_done as u64);
+        let page_idx = u32::try_from(pos / PAGE_SIZE as u64)
+            .map_err(|_| "EXT4: Read offset exceeds 32-bit block index")?;
+        let page_off = (pos % PAGE_SIZE as u64) as usize;
         let chunk = core::cmp::min(PAGE_SIZE - page_off, total_to_read - read_done);
 
         unsafe {
@@ -229,9 +230,9 @@ pub fn ext4_read_file_offset(
                     read_block_4k(phys, &mut blk_buf)?;
                 }
                 let page_valid = core::cmp::min(
-                    PAGE_SIZE,
-                    (file_size as usize).saturating_sub((page_idx as usize) * PAGE_SIZE),
-                );
+                    PAGE_SIZE as u64,
+                    file_size.saturating_sub((page_idx as u64) * (PAGE_SIZE as u64)),
+                ) as usize;
                 let _ = insert_page(
                     EXT4_CACHE_DEV_ID,
                     ino,
@@ -285,9 +286,12 @@ pub fn ext4_write_file_offset(
     let mut blk_buf = [0u8; PAGE_SIZE];
 
     while written < content.len() {
-        let pos = (offset as usize) + written;
-        let page_idx = (pos / PAGE_SIZE) as u32;
-        let page_off = pos % PAGE_SIZE;
+        let pos = offset
+            .checked_add(written as u64)
+            .ok_or("EXT4: Write offset arithmetic overflow")?;
+        let page_idx = u32::try_from(pos / PAGE_SIZE as u64)
+            .map_err(|_| "EXT4: Write offset exceeds 32-bit block index")?;
+        let page_off = (pos % PAGE_SIZE as u64) as usize;
         let chunk = core::cmp::min(PAGE_SIZE - page_off, content.len() - written);
 
         unsafe {
@@ -297,10 +301,11 @@ pub fn ext4_write_file_offset(
                 if let Some(phys) = resolve_logical_block_disk(&inode, page_idx)? {
                     read_block_4k(phys, &mut blk_buf)?;
                     let cur_valid = core::cmp::min(
-                        PAGE_SIZE,
-                        (inode.file_size() as usize)
-                            .saturating_sub((page_idx as usize) * PAGE_SIZE),
-                    );
+                        PAGE_SIZE as u64,
+                        inode
+                            .file_size()
+                            .saturating_sub((page_idx as u64) * (PAGE_SIZE as u64)),
+                    ) as usize;
                     let _ = insert_page(
                         EXT4_CACHE_DEV_ID,
                         ino,

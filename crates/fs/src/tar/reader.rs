@@ -25,6 +25,35 @@ pub mod bounds {
         }
     }
 
+    /// Validates and decodes the USTAR header at `addr` within `[INITRD_START, end)`.
+    pub(crate) unsafe fn read_tar_entry(
+        addr: u64,
+        end: u64,
+    ) -> Option<(u64, &'static str, u8, u64)> {
+        if end.saturating_sub(addr) < 512 {
+            return None;
+        }
+        let name_ptr = addr as *const u8;
+        if *name_ptr == 0 {
+            return None;
+        }
+        let size_slice = core::slice::from_raw_parts((addr + 124) as *const u8, 11);
+        let size = crate::tar::header::octal_str_to_u64(size_slice);
+        let aligned_data = size.div_ceil(512).checked_mul(512)?;
+        let next_addr = addr.checked_add(512)?.checked_add(aligned_data)?;
+        if next_addr > end {
+            return None;
+        }
+        let mut name_len = 0;
+        while name_len < 100 && *(name_ptr.add(name_len)) != 0 {
+            name_len += 1;
+        }
+        let name = core::str::from_utf8(core::slice::from_raw_parts(name_ptr, name_len))
+            .unwrap_or("unknown");
+        let typeflag = *((addr + 156) as *const u8);
+        Some((size, name, typeflag, next_addr))
+    }
+
     /// Returns whether a non-empty USTAR initrd payload has been registered by the bootloader.
     pub fn is_initrd_loaded() -> bool {
         unsafe { INITRD_START != 0 && INITRD_END > INITRD_START }
@@ -32,10 +61,8 @@ pub mod bounds {
 }
 
 pub mod listing {
-    use super::bounds::{INITRD_END, INITRD_START};
-    use crate::tar::header::{
-        octal_str_to_u64, TYPEFLAG_DIRECTORY, TYPEFLAG_REGULAR, TYPEFLAG_REGULAR_ALT,
-    };
+    use super::bounds::{read_tar_entry, INITRD_END, INITRD_START};
+    use crate::tar::header::{TYPEFLAG_DIRECTORY, TYPEFLAG_REGULAR, TYPEFLAG_REGULAR_ALT};
     use keira_io::vga;
 
     pub fn list_files() {
@@ -50,29 +77,7 @@ pub mod listing {
 
         vga::set_color(vga::Color::White, vga::Color::Black);
         vga::print_str("Files in Initrd:\n");
-        while addr < end {
-            let name_ptr = addr as *const u8;
-            unsafe {
-                if *name_ptr == 0 {
-                    break;
-                }
-            }
-
-            let size_slice = unsafe { core::slice::from_raw_parts((addr + 124) as *const u8, 11) };
-            let size = octal_str_to_u64(size_slice);
-
-            let mut name_len = 0;
-            unsafe {
-                while name_len < 100 && *(name_ptr.add(name_len)) != 0 {
-                    name_len += 1;
-                }
-            }
-            let name = unsafe {
-                core::str::from_utf8(core::slice::from_raw_parts(name_ptr, name_len))
-                    .unwrap_or("unknown")
-            };
-            let typeflag = unsafe { *((addr + 156) as *const u8) };
-
+        while let Some((size, name, typeflag, next_addr)) = unsafe { read_tar_entry(addr, end) } {
             if typeflag == TYPEFLAG_REGULAR || typeflag == TYPEFLAG_REGULAR_ALT {
                 vga::set_color(vga::Color::LightGrey, vga::Color::Black);
                 vga::print_str("  [file] ");
@@ -87,8 +92,7 @@ pub mod listing {
                 vga::print_str("\n");
             }
 
-            let blocks = size.div_ceil(512);
-            addr += 512 + (blocks * 512);
+            addr = next_addr;
         }
         vga::set_color(vga::Color::LightGrey, vga::Color::Black);
     }
@@ -105,28 +109,7 @@ pub mod listing {
 
         let search_name = path.strip_prefix('/').unwrap_or(path);
 
-        while addr < end {
-            let name_ptr = addr as *const u8;
-            unsafe {
-                if *name_ptr == 0 {
-                    break;
-                }
-            }
-
-            let size_slice = unsafe { core::slice::from_raw_parts((addr + 124) as *const u8, 11) };
-            let size = octal_str_to_u64(size_slice);
-
-            let mut name_len = 0;
-            unsafe {
-                while name_len < 100 && *(name_ptr.add(name_len)) != 0 {
-                    name_len += 1;
-                }
-            }
-            let name = unsafe {
-                core::str::from_utf8(core::slice::from_raw_parts(name_ptr, name_len))
-                    .unwrap_or_default()
-            };
-
+        while let Some((size, name, _, next_addr)) = unsafe { read_tar_entry(addr, end) } {
             if name == search_name || name.strip_prefix("./") == Some(search_name) {
                 let data_ptr = (addr + 512) as *const u8;
                 let slice = unsafe { core::slice::from_raw_parts(data_ptr, size as usize) };
@@ -143,8 +126,7 @@ pub mod listing {
                 return;
             }
 
-            let blocks = size.div_ceil(512);
-            addr += 512 + (blocks * 512);
+            addr = next_addr;
         }
 
         vga::set_color(vga::Color::LightRed, vga::Color::Black);
@@ -156,8 +138,7 @@ pub mod listing {
 }
 
 pub mod ops {
-    use super::bounds::{INITRD_END, INITRD_START};
-    use crate::tar::header::octal_str_to_u64;
+    use super::bounds::{read_tar_entry, INITRD_END, INITRD_START};
 
     pub fn exists(path: &str) -> bool {
         let mut addr = unsafe { INITRD_START };
@@ -168,34 +149,11 @@ pub mod ops {
 
         let search_name = path.strip_prefix('/').unwrap_or(path);
 
-        while addr < end {
-            let name_ptr = addr as *const u8;
-            unsafe {
-                if *name_ptr == 0 {
-                    break;
-                }
-            }
-
-            let size_slice = unsafe { core::slice::from_raw_parts((addr + 124) as *const u8, 11) };
-            let size = octal_str_to_u64(size_slice);
-
-            let mut name_len = 0;
-            unsafe {
-                while name_len < 100 && *(name_ptr.add(name_len)) != 0 {
-                    name_len += 1;
-                }
-            }
-            let name = unsafe {
-                core::str::from_utf8(core::slice::from_raw_parts(name_ptr, name_len))
-                    .unwrap_or_default()
-            };
-
+        while let Some((_, name, _, next_addr)) = unsafe { read_tar_entry(addr, end) } {
             if name == search_name || name.strip_prefix("./") == Some(search_name) {
                 return true;
             }
-
-            let blocks = size.div_ceil(512);
-            addr += 512 + (blocks * 512);
+            addr = next_addr;
         }
 
         false
@@ -210,34 +168,11 @@ pub mod ops {
 
         let search_name = path.strip_prefix('/').unwrap_or(path);
 
-        while addr < end {
-            let name_ptr = addr as *const u8;
-            unsafe {
-                if *name_ptr == 0 {
-                    break;
-                }
-            }
-
-            let size_slice = unsafe { core::slice::from_raw_parts((addr + 124) as *const u8, 11) };
-            let size = octal_str_to_u64(size_slice);
-
-            let mut name_len = 0;
-            unsafe {
-                while name_len < 100 && *(name_ptr.add(name_len)) != 0 {
-                    name_len += 1;
-                }
-            }
-            let name = unsafe {
-                core::str::from_utf8(core::slice::from_raw_parts(name_ptr, name_len))
-                    .unwrap_or_default()
-            };
-
+        while let Some((size, name, _, next_addr)) = unsafe { read_tar_entry(addr, end) } {
             if name == search_name || name.strip_prefix("./") == Some(search_name) {
                 return Ok(size as usize);
             }
-
-            let blocks = size.div_ceil(512);
-            addr += 512 + (blocks * 512);
+            addr = next_addr;
         }
 
         Err("File not found in Initrd")
@@ -252,28 +187,7 @@ pub mod ops {
 
         let search_name = path.strip_prefix('/').unwrap_or(path);
 
-        while addr < end {
-            let name_ptr = addr as *const u8;
-            unsafe {
-                if *name_ptr == 0 {
-                    break;
-                }
-            }
-
-            let size_slice = unsafe { core::slice::from_raw_parts((addr + 124) as *const u8, 11) };
-            let size = octal_str_to_u64(size_slice);
-
-            let mut name_len = 0;
-            unsafe {
-                while name_len < 100 && *(name_ptr.add(name_len)) != 0 {
-                    name_len += 1;
-                }
-            }
-            let name = unsafe {
-                core::str::from_utf8(core::slice::from_raw_parts(name_ptr, name_len))
-                    .unwrap_or_default()
-            };
-
+        while let Some((size, name, _, next_addr)) = unsafe { read_tar_entry(addr, end) } {
             if name == search_name || name.strip_prefix("./") == Some(search_name) {
                 let data_ptr = (addr + 512) as *const u8;
                 let read_len = core::cmp::min(size as usize, buf.len());
@@ -282,9 +196,7 @@ pub mod ops {
                 }
                 return Ok(read_len);
             }
-
-            let blocks = size.div_ceil(512);
-            addr += 512 + (blocks * 512);
+            addr = next_addr;
         }
 
         Err("File not found in Initrd")
@@ -303,28 +215,7 @@ pub mod ops {
 
         let search_name = path.strip_prefix('/').unwrap_or(path);
 
-        while addr < end {
-            let name_ptr = addr as *const u8;
-            unsafe {
-                if *name_ptr == 0 {
-                    break;
-                }
-            }
-
-            let size_slice = unsafe { core::slice::from_raw_parts((addr + 124) as *const u8, 11) };
-            let size = octal_str_to_u64(size_slice);
-
-            let mut name_len = 0;
-            unsafe {
-                while name_len < 100 && *(name_ptr.add(name_len)) != 0 {
-                    name_len += 1;
-                }
-            }
-            let name = unsafe {
-                core::str::from_utf8(core::slice::from_raw_parts(name_ptr, name_len))
-                    .unwrap_or_default()
-            };
-
+        while let Some((size, name, _, next_addr)) = unsafe { read_tar_entry(addr, end) } {
             if name == search_name || name.strip_prefix("./") == Some(search_name) {
                 if offset >= size {
                     return Ok(0);
@@ -337,9 +228,7 @@ pub mod ops {
                 }
                 return Ok(read_len);
             }
-
-            let blocks = size.div_ceil(512);
-            addr += 512 + (blocks * 512);
+            addr = next_addr;
         }
 
         Err("File not found in Initrd")

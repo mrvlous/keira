@@ -522,6 +522,27 @@ pub mod lookup {
         Err("EXT4: Extent tree depth > 1 unsupported")
     }
 
+    /// Insert `ext` into packed serialized extent slots keeping `ee_block` ascending.
+    fn insert_sorted_extent(entries_buf: &mut [u8], count: usize, ext: super::extent::Ext4Extent) {
+        let mut pos = count;
+        for i in 0..count {
+            let off = i * 12;
+            if let Some(cur) = super::extent::Ext4Extent::from_bytes(&entries_buf[off..off + 12]) {
+                if ext.ee_block < cur.ee_block {
+                    pos = i;
+                    break;
+                }
+            }
+        }
+        for i in (pos..count).rev() {
+            let src = i * 12;
+            let dst = (i + 1) * 12;
+            entries_buf.copy_within(src..src + 12, dst);
+        }
+        let off = pos * 12;
+        ext.write_bytes(&mut entries_buf[off..off + 12]);
+    }
+
     /// Resolve `logical_block`, allocating and indexing a new physical 4 KiB block if absent.
     pub fn alloc_and_map_block_disk(
         inode_num: u32,
@@ -538,6 +559,13 @@ pub mod lookup {
         }
         let mut hdr = super::extent::Ext4ExtentHeader::from_bytes(&inode.i_block[..12])
             .ok_or("EXT4: Failed to parse initialized extent header")?;
+
+        let new_ext = super::extent::Ext4Extent {
+            ee_block: logical_block,
+            ee_len: 1,
+            ee_start_hi: ((new_phys >> 32) & 0xFFFF) as u16,
+            ee_start_lo: (new_phys & 0xFFFF_FFFF) as u32,
+        };
 
         if hdr.eh_depth == 0 {
             let entries = hdr.eh_entries as usize;
@@ -561,14 +589,7 @@ pub mod lookup {
             }
 
             if entries < (hdr.eh_max as usize).min(4) {
-                let off = 12 + entries * 12;
-                let ext = super::extent::Ext4Extent {
-                    ee_block: logical_block,
-                    ee_len: 1,
-                    ee_start_hi: ((new_phys >> 32) & 0xFFFF) as u16,
-                    ee_start_lo: (new_phys & 0xFFFF_FFFF) as u32,
-                };
-                ext.write_bytes(&mut inode.i_block[off..off + 12]);
+                insert_sorted_extent(&mut inode.i_block[12..60], entries, new_ext);
                 hdr.eh_entries += 1;
                 hdr.write_bytes(&mut inode.i_block[..12]);
                 inode.i_blocks_lo = inode.i_blocks_lo.saturating_add(8);
@@ -589,17 +610,11 @@ pub mod lookup {
             leaf_hdr.write_bytes(&mut leaf_buf[..12]);
             let copy_len = (hdr.eh_entries as usize) * 12;
             leaf_buf[12..12 + copy_len].copy_from_slice(&inode.i_block[12..12 + copy_len]);
-            let new_ext = super::extent::Ext4Extent {
-                ee_block: logical_block,
-                ee_len: 1,
-                ee_start_hi: ((new_phys >> 32) & 0xFFFF) as u16,
-                ee_start_lo: (new_phys & 0xFFFF_FFFF) as u32,
-            };
-            new_ext.write_bytes(&mut leaf_buf[12 + copy_len..12 + copy_len + 12]);
+            insert_sorted_extent(&mut leaf_buf[12..], hdr.eh_entries as usize, new_ext);
             crate::ext4::superblock::write_block_4k(leaf_block_phys, &leaf_buf)?;
 
-            let first_logical = super::extent::Ext4Extent::from_bytes(&inode.i_block[12..24])
-                .map_or(0, |e| e.ee_block);
+            let first_logical =
+                super::extent::Ext4Extent::from_bytes(&leaf_buf[12..24]).map_or(0, |e| e.ee_block);
             inode.i_block.fill(0);
             let root_hdr = super::extent::Ext4ExtentHeader {
                 eh_magic: super::extent::EXT4_EXTENT_HEADER_MAGIC,
@@ -622,8 +637,20 @@ pub mod lookup {
         }
 
         if hdr.eh_depth == 1 && hdr.eh_entries > 0 {
-            let idx_off = 12 + ((hdr.eh_entries as usize) - 1) * 12;
-            let idx =
+            let idx_count = (hdr.eh_entries as usize).min(4);
+            let mut chosen_i = 0usize;
+            for i in 0..idx_count {
+                let off = 12 + i * 12;
+                if let Some(idx) =
+                    super::extent::Ext4ExtentIdx::from_bytes(&inode.i_block[off..off + 12])
+                {
+                    if logical_block >= idx.ei_block {
+                        chosen_i = i;
+                    }
+                }
+            }
+            let idx_off = 12 + chosen_i * 12;
+            let mut idx =
                 super::extent::Ext4ExtentIdx::from_bytes(&inode.i_block[idx_off..idx_off + 12])
                     .ok_or("EXT4: Corrupt root extent index")?;
             let leaf_phys = idx.leaf_block();
@@ -652,18 +679,76 @@ pub mod lookup {
                 }
             }
             if entries < (leaf_hdr.eh_max as usize).min(340) {
-                let off = 12 + entries * 12;
-                let ext = super::extent::Ext4Extent {
-                    ee_block: logical_block,
-                    ee_len: 1,
-                    ee_start_hi: ((new_phys >> 32) & 0xFFFF) as u16,
-                    ee_start_lo: (new_phys & 0xFFFF_FFFF) as u32,
-                };
-                ext.write_bytes(&mut leaf_buf[off..off + 12]);
+                insert_sorted_extent(&mut leaf_buf[12..], entries, new_ext);
                 leaf_hdr.eh_entries += 1;
                 leaf_hdr.write_bytes(&mut leaf_buf[..12]);
                 crate::ext4::superblock::write_block_4k(leaf_phys, &leaf_buf)?;
+                if logical_block < idx.ei_block {
+                    idx.ei_block = logical_block;
+                    idx.write_bytes(&mut inode.i_block[idx_off..idx_off + 12]);
+                }
                 inode.i_blocks_lo = inode.i_blocks_lo.saturating_add(8);
+                write_inode_disk(inode_num, inode)?;
+                return Ok(new_phys);
+            }
+
+            if idx_count < (hdr.eh_max as usize).min(4) {
+                let new_leaf_phys = crate::ext4::bitmap::alloc_data_block()?;
+                let split_idx = entries / 2;
+                let right_count = entries - split_idx;
+                let mut right_buf = [0u8; 4096];
+                let right_bytes = right_count * 12;
+                right_buf[12..12 + right_bytes]
+                    .copy_from_slice(&leaf_buf[12 + split_idx * 12..12 + entries * 12]);
+                leaf_buf[12 + split_idx * 12..12 + entries * 12].fill(0);
+
+                let right_split_block = super::extent::Ext4Extent::from_bytes(&right_buf[12..24])
+                    .map_or(logical_block, |e| e.ee_block);
+
+                let (left_n, right_n) = if logical_block < right_split_block {
+                    insert_sorted_extent(&mut leaf_buf[12..], split_idx, new_ext);
+                    if logical_block < idx.ei_block {
+                        idx.ei_block = logical_block;
+                        idx.write_bytes(&mut inode.i_block[idx_off..idx_off + 12]);
+                    }
+                    (split_idx + 1, right_count)
+                } else {
+                    insert_sorted_extent(&mut right_buf[12..], right_count, new_ext);
+                    (split_idx, right_count + 1)
+                };
+
+                leaf_hdr.eh_entries = left_n as u16;
+                leaf_hdr.write_bytes(&mut leaf_buf[..12]);
+                let right_hdr = super::extent::Ext4ExtentHeader {
+                    eh_magic: super::extent::EXT4_EXTENT_HEADER_MAGIC,
+                    eh_entries: right_n as u16,
+                    eh_max: 340,
+                    eh_depth: 0,
+                    eh_generation: hdr.eh_generation,
+                };
+                right_hdr.write_bytes(&mut right_buf[..12]);
+                crate::ext4::superblock::write_block_4k(leaf_phys, &leaf_buf)?;
+                crate::ext4::superblock::write_block_4k(new_leaf_phys, &right_buf)?;
+
+                let new_right_first = super::extent::Ext4Extent::from_bytes(&right_buf[12..24])
+                    .map_or(logical_block, |e| e.ee_block);
+                let ins_pos = chosen_i + 1;
+                for i in (ins_pos..idx_count).rev() {
+                    let src = 12 + i * 12;
+                    let dst = 12 + (i + 1) * 12;
+                    inode.i_block.copy_within(src..src + 12, dst);
+                }
+                let new_idx = super::extent::Ext4ExtentIdx {
+                    ei_block: new_right_first,
+                    ei_leaf_lo: (new_leaf_phys & 0xFFFF_FFFF) as u32,
+                    ei_leaf_hi: ((new_leaf_phys >> 32) & 0xFFFF) as u16,
+                    ei_unused: 0,
+                };
+                let new_idx_off = 12 + ins_pos * 12;
+                new_idx.write_bytes(&mut inode.i_block[new_idx_off..new_idx_off + 12]);
+                hdr.eh_entries += 1;
+                hdr.write_bytes(&mut inode.i_block[..12]);
+                inode.i_blocks_lo = inode.i_blocks_lo.saturating_add(16);
                 write_inode_disk(inode_num, inode)?;
                 return Ok(new_phys);
             }
