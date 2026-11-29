@@ -395,9 +395,21 @@ pub mod task {
         /// # Safety
         /// Loads binary into userland pages, alters task break, sets up stack and drops privilege to Ring 3.
         pub unsafe fn run_user_program(filename: &str, args: &[&str]) -> Result<(), &'static str> {
+            run_user_program_with_depth(filename, args, 0)
+        }
+
+        unsafe fn run_user_program_with_depth(
+            filename: &str,
+            args: &[&str],
+            depth: usize,
+        ) -> Result<(), &'static str> {
+            const MAX_SHEBANG_DEPTH: usize = 4;
             let mut shebang_hdr = [0u8; 128];
             if let Ok(hdr_len) = keira_fs::vfs::read_file_offset(filename, 0, &mut shebang_hdr) {
                 if hdr_len >= 2 && shebang_hdr[0] == b'#' && shebang_hdr[1] == b'!' {
+                    if depth >= MAX_SHEBANG_DEPTH {
+                        return Err("Too many levels of symbolic links / shebang recursion");
+                    }
                     if let Some((interpreter, opt_arg)) =
                         keira_fs::elf::parse_shebang(&shebang_hdr[..hdr_len])
                     {
@@ -419,14 +431,18 @@ pub mod task {
                         }
                         new_args[count] = filename;
                         count += 1;
-                        for &arg in &args[1..] {
+                        for &arg in args.get(1..).unwrap_or(&[]) {
                             if count < 16 && !arg.is_empty() {
                                 new_args[count] = arg;
                                 count += 1;
                             }
                         }
 
-                        return run_user_program(resolved_interp, &new_args[..count]);
+                        return run_user_program_with_depth(
+                            resolved_interp,
+                            &new_args[..count],
+                            depth + 1,
+                        );
                     }
                 }
             }

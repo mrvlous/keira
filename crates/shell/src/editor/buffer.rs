@@ -65,7 +65,8 @@ pub mod file {
     pub unsafe fn editor_start(filename: &str) -> Result<(), &'static str> {
         EDIT_FILENAME = [0; 64];
         EDIT_FILENAME_LEN = core::cmp::min(filename.len(), 64);
-        EDIT_FILENAME[..EDIT_FILENAME_LEN].copy_from_slice(filename.as_bytes());
+        EDIT_FILENAME[..EDIT_FILENAME_LEN]
+            .copy_from_slice(&filename.as_bytes()[..EDIT_FILENAME_LEN]);
 
         EDITOR_GRID = [[b' '; 256]; 128];
         LINE_LENS = [0; 128];
