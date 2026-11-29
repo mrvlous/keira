@@ -148,11 +148,13 @@ pub mod driver {
         let mut timeout = 100_000;
         loop {
             let stat = inb(IDE_STATUS);
-            if (stat & STATUS_ERR) != 0 {
-                return Err("IDE Read: Controller error flag set");
-            }
-            if (stat & STATUS_DRQ) != 0 {
-                break;
+            if (stat & STATUS_BSY) == 0 {
+                if (stat & STATUS_ERR) != 0 {
+                    return Err("IDE Read: Controller error flag set");
+                }
+                if (stat & STATUS_DRQ) != 0 {
+                    break;
+                }
             }
             timeout -= 1;
             if timeout == 0 {
@@ -190,11 +192,13 @@ pub mod driver {
         let mut timeout = 100_000;
         loop {
             let stat = inb(IDE_STATUS);
-            if (stat & STATUS_ERR) != 0 {
-                return Err("IDE Write: Controller error flag set before write");
-            }
-            if (stat & STATUS_DRQ) != 0 {
-                break;
+            if (stat & STATUS_BSY) == 0 {
+                if (stat & STATUS_ERR) != 0 {
+                    return Err("IDE Write: Controller error flag set before write");
+                }
+                if (stat & STATUS_DRQ) != 0 {
+                    break;
+                }
             }
             timeout -= 1;
             if timeout == 0 {

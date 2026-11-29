@@ -14,7 +14,9 @@
 //! Advanced Host Controller Interface (AHCI) Serial ATA (SATA) disk driver.
 
 pub mod device {
-    use super::driver::{flush_dma_cache, sata_dma_transfer_slot, sata_flush_cache_slot, PORT_DMA};
+    use super::driver::{
+        flush_dma_cache, sata_dma_transfer_slot, sata_flush_cache_slot, AHCI_IO_LOCK, PORT_DMA,
+    };
     use crate::storage::block::BlockDevice;
 
     pub struct AhciBlockDevice {
@@ -28,8 +30,10 @@ pub mod device {
 
     impl BlockDevice for AhciBlockDevice {
         fn read_sector(&self, sector: u32, buffer: &mut [u8; 512]) -> Result<(), &'static str> {
+            let _guard = AHCI_IO_LOCK.lock();
             unsafe {
                 sata_dma_transfer_slot(self.dev_index, self.port_num, sector, false)?;
+                flush_dma_cache();
                 let src = PORT_DMA[self.dev_index].sbuf as *const u8;
                 core::ptr::copy_nonoverlapping(src, buffer.as_mut_ptr(), 512);
                 Ok(())
@@ -37,11 +41,12 @@ pub mod device {
         }
 
         fn write_sector(&self, sector: u32, buffer: &[u8; 512]) -> Result<(), &'static str> {
+            let _guard = AHCI_IO_LOCK.lock();
             unsafe {
                 let dst = PORT_DMA[self.dev_index].sbuf as *mut u8;
                 core::ptr::copy_nonoverlapping(buffer.as_ptr(), dst, 512);
-                sata_dma_transfer_slot(self.dev_index, self.port_num, sector, true)?;
                 flush_dma_cache();
+                sata_dma_transfer_slot(self.dev_index, self.port_num, sector, true)?;
                 Ok(())
             }
         }
@@ -96,6 +101,8 @@ pub mod driver {
         }
     }
 
+    pub(crate) static AHCI_IO_LOCK: keira_core::sync::SpinMutex<()> =
+        keira_core::sync::SpinMutex::new(());
     pub(crate) static mut ABAR_VIRTUAL: u64 = 0;
     pub(crate) static mut PORT_DMA: [AhciPortDma; 2] = [AhciPortDma::empty(), AhciPortDma::empty()];
 
@@ -125,6 +132,9 @@ pub mod driver {
     /// `port` must be an implemented port index (< 32) and the computed port register offset
     /// must satisfy the alignment and mapping preconditions of [`read_abar`].
     unsafe fn read_port(port: usize, offset: usize) -> u32 {
+        if port >= 32 {
+            return 0xFFFF_FFFF;
+        }
         let port_offset = PORT_BASE + port * PORT_SIZE + offset;
         read_abar(port_offset)
     }
@@ -135,6 +145,9 @@ pub mod driver {
     /// `port` must be an implemented port index (< 32) and the computed port register offset
     /// must satisfy the alignment and mapping preconditions of [`write_abar`].
     unsafe fn write_port(port: usize, offset: usize, val: u32) {
+        if port >= 32 {
+            return;
+        }
         let port_offset = PORT_BASE + port * PORT_SIZE + offset;
         write_abar(port_offset, val);
     }
@@ -167,6 +180,9 @@ pub mod driver {
         sector: u32,
         write: bool,
     ) -> Result<(), &'static str> {
+        if port >= 32 {
+            return Err("AHCI: Port index out of bounds");
+        }
         let dma = (*core::ptr::addr_of!(PORT_DMA))
             .get(slot)
             .copied()
@@ -226,6 +242,7 @@ pub mod driver {
             return Err("AHCI: Port busy timeout before transfer");
         }
 
+        flush_dma_cache();
         write_port(port, 0x38, 1);
 
         t = 1_000_000;
@@ -272,6 +289,9 @@ pub mod driver {
     /// # Safety
     /// `PORT_DMA[slot]` must be allocated and mapped and `port` must be an active SATA port (< 32).
     pub unsafe fn sata_flush_cache_slot(slot: usize, port: usize) -> Result<(), &'static str> {
+        if port >= 32 {
+            return Err("AHCI: Port index out of bounds");
+        }
         let dma = match (*core::ptr::addr_of!(PORT_DMA)).get(slot) {
             Some(d) if d.allocated => *d,
             _ => return Ok(()),
@@ -510,6 +530,11 @@ pub mod driver {
                                 }
                             }
                             next_slot += 1;
+                        } else {
+                            // Stop DMA engines on non-SATA ports before reusing PORT_DMA[next_slot]
+                            let mut stop_cmd = read_port(p, PORT_REG_CMD);
+                            stop_cmd &= !((1 << 0) | (1 << 4));
+                            write_port(p, PORT_REG_CMD, stop_cmd);
                         }
                     }
                 }
