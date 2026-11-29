@@ -77,7 +77,11 @@ pub mod bitmap {
 
             while CURRENT_REGION_IDX < REGION_COUNT {
                 let region = &mut REGIONS[CURRENT_REGION_IDX];
-                if region.current < region.end {
+                #[cfg(not(test))]
+                let effective_end = region.end.min(super::super::zone::BUDDY_IDENTITY_CAP);
+                #[cfg(test)]
+                let effective_end = region.end;
+                if region.current < effective_end {
                     let frame = region.current;
                     region.current += PAGE_SIZE;
                     mark_frame_allocated(frame);
@@ -89,7 +93,7 @@ pub mod bitmap {
             }
 
             if let Some(frame) =
-                super::super::zone::zone_alloc_order(super::super::zone::ZoneType::Normal, 0)
+                super::super::zone::zone_alloc_order(super::super::zone::ZoneType::HighMem, 0)
             {
                 mark_frame_allocated(frame);
                 USED_FRAMES_COUNT += 1;
@@ -116,7 +120,11 @@ pub mod bitmap {
 
             while CURRENT_REGION_IDX < REGION_COUNT {
                 let region = &mut REGIONS[CURRENT_REGION_IDX];
-                if region.current.checked_add(needed_bytes)? <= region.end {
+                #[cfg(not(test))]
+                let effective_end = region.end.min(super::super::zone::BUDDY_IDENTITY_CAP);
+                #[cfg(test)]
+                let effective_end = region.end;
+                if region.current.checked_add(needed_bytes)? <= effective_end {
                     let start_frame = region.current;
                     region.current += needed_bytes;
 
@@ -134,7 +142,7 @@ pub mod bitmap {
             if count <= (1usize << super::super::buddy::MAX_ORDER) {
                 let order = count.next_power_of_two().trailing_zeros() as u8;
                 if let Some(start_frame) = super::super::zone::zone_alloc_order(
-                    super::super::zone::ZoneType::Normal,
+                    super::super::zone::ZoneType::HighMem,
                     order,
                 ) {
                     for i in 0..count {
@@ -153,7 +161,12 @@ pub mod bitmap {
                 }
             }
 
-            // Tertiary fallback: linear scan across tracked frames in valid regions
+            // Tertiary fallback: linear scan across tracked frames outside buddy-managed zones
+            #[cfg(not(test))]
+            let max_search = MAX_PHYS_ADDR
+                .min(MAX_PHYS_ADDR_LIMIT)
+                .min(super::super::zone::BUDDY_IDENTITY_CAP);
+            #[cfg(test)]
             let max_search = MAX_PHYS_ADDR.min(MAX_PHYS_ADDR_LIMIT);
             let max_frames = (max_search / PAGE_SIZE) as usize;
             let mut run_start = 0usize;
@@ -162,7 +175,9 @@ pub mod bitmap {
             let start_idx = (KERNEL_BASE_1MB / PAGE_SIZE) as usize;
             for idx in start_idx..max_frames {
                 let frame_addr = (idx as u64) * PAGE_SIZE;
-                if !is_frame_allocated(frame_addr) {
+                if !is_frame_allocated(frame_addr)
+                    && !super::super::zone::is_range_zone_managed(idx, idx + 1)
+                {
                     if run_len == 0 {
                         run_start = idx;
                     }
@@ -524,8 +539,8 @@ pub mod refcount {
                 probes += 1;
             }
 
-            // Table capacity saturated: return 1 to indicate fallback
-            1
+            // Table capacity saturated: fail explicitly with 0 so callers abort cleanly
+            0
         }
     }
 

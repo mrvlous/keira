@@ -275,7 +275,12 @@ pub mod protect {
         }
 
         let phys_frame = pt_entry & PTE_ADDR_MASK;
-        *pt.add(pt_idx) = phys_frame | new_flags | PAGE_PRESENT | PAGE_USER;
+        let final_flags = if (pt_entry & PAGE_COW) != 0 {
+            (new_flags & !PAGE_WRITABLE) | PAGE_COW
+        } else {
+            new_flags
+        };
+        *pt.add(pt_idx) = phys_frame | final_flags | PAGE_PRESENT | PAGE_USER;
 
         tlb_shootdown(virtual_addr);
         Ok(())

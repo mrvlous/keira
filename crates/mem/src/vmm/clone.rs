@@ -295,12 +295,17 @@ pub mod address_space {
                                 )
                             };
 
+                        // Retain physical frame reference before publishing CoW PTEs
+                        if pmm::retain_frame(phys_frame) == 0 {
+                            switch_address_space(current_pml4);
+                            free_user_pages(child_pml4_phys, 0x0000_7FFF_FFFF_FFFF);
+                            pmm::free_frame(child_pml4_phys);
+                            return Err("CoW frame reference table saturated");
+                        }
+
                         // Update parent PTE and flush TLB
                         *pt.add(pt_idx) = parent_flags;
                         invlpg(vaddr as usize);
-
-                        // Retain physical frame reference
-                        pmm::retain_frame(phys_frame);
 
                         // Map frame into child PML4
                         if let Err(e) =

@@ -1038,13 +1038,20 @@ pub mod ops {
         let mut offset = 0u64;
         while offset < aligned_len {
             let vaddr = addr + offset;
-            if let Err(e) = mprotect_page(vaddr, page_flags) {
-                let mut rollback_offset = 0u64;
-                while rollback_offset < offset {
-                    let _ = mprotect_page(addr + rollback_offset, orig_page_flags);
-                    rollback_offset += pmm::PAGE_SIZE;
+            match mprotect_page(vaddr, page_flags) {
+                Ok(()) => {}
+                Err("Page not mapped")
+                | Err("Page not mapped (PDPT missing)")
+                | Err("Page not mapped (PD missing)")
+                | Err("Page not mapped (PT missing)") => {}
+                Err(e) => {
+                    let mut rollback_offset = 0u64;
+                    while rollback_offset < offset {
+                        let _ = mprotect_page(addr + rollback_offset, orig_page_flags);
+                        rollback_offset += pmm::PAGE_SIZE;
+                    }
+                    return Err(e);
                 }
-                return Err(e);
             }
             offset += pmm::PAGE_SIZE;
         }

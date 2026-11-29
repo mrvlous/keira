@@ -26,7 +26,9 @@ pub mod handler {
     };
     use crate::pmm;
     use keira_arch::cpu::invlpg;
-    use keira_arch::interrupts::smp::tlb_shootdown;
+    use keira_core::sync::{IrqSpinLock, LockRank};
+
+    static COW_FAULT_LOCK: IrqSpinLock = IrqSpinLock::with_rank(LockRank::None);
 
     #[cfg(target_arch = "x86")]
     pub const USER_STACK_TOP: u64 = 0x07FFF000;
@@ -97,16 +99,18 @@ pub mod handler {
         }
 
         if is_present && is_write {
+            let cow_guard = COW_FAULT_LOCK.lock();
             if let Some(pte_ptr) = get_pte_mut_in_pml4(pml4, fault_page) {
                 let pte = *pte_ptr;
                 if (pte & PAGE_COW) != 0 {
                     let old_frame = pte & PTE_ADDR_MASK;
                     if pmm::frame_refcount(old_frame) <= 1 {
                         *pte_ptr = (pte & !PAGE_COW) | PAGE_WRITABLE;
+                        drop(cow_guard);
                         COW_FAULTS.fetch_add(1, Ordering::Relaxed);
                         COW_IN_PLACE_PROMOTIONS.fetch_add(1, Ordering::Relaxed);
                         TLB_INVLPG_COUNT.fetch_add(1, Ordering::Relaxed);
-                        tlb_shootdown(fault_page);
+                        invlpg(fault_page as usize);
                         return true;
                     } else if let Some(new_frame) = pmm::alloc_frame() {
                         let src_ptr = fault_page as *const u8;
@@ -118,14 +122,22 @@ pub mod handler {
                             | PAGE_WRITABLE;
 
                         pmm::release_frame(old_frame);
+                        drop(cow_guard);
 
                         COW_FAULTS.fetch_add(1, Ordering::Relaxed);
                         COW_REPLICATIONS.fetch_add(1, Ordering::Relaxed);
                         TLB_INVLPG_COUNT.fetch_add(1, Ordering::Relaxed);
-                        tlb_shootdown(fault_page);
+                        invlpg(fault_page as usize);
                         return true;
                     }
+                } else if (pte & PAGE_WRITABLE) != 0 {
+                    // Another CLONE_VM thread already resolved CoW on this page: refresh local TLB
+                    drop(cow_guard);
+                    invlpg(fault_page as usize);
+                    return true;
                 }
+            } else {
+                drop(cow_guard);
             }
             PROTECTION_VIOLATIONS.fetch_add(1, Ordering::Relaxed);
             return false;
