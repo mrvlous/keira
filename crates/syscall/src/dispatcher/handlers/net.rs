@@ -59,17 +59,20 @@ pub fn handle_connect(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     unsafe {
         let fd = arg1 as usize;
         let addr_len = arg3 as usize;
-        if addr_len < 8 {
+        if !(2..=1024).contains(&addr_len) {
             return errno_to_ret(EINVAL);
         }
-        if let Err(e) = validate_user_ptr(arg2, addr_len as u64, false) {
+        let mut addr_buf = [0u8; 110];
+        let copy_len = addr_len.min(addr_buf.len());
+        if let Err(e) = crate::user_copy::copy_from_user(&mut addr_buf[..copy_len], arg2) {
             return errno_to_ret(e);
         }
         let task = &mut TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
             if fd < MAX_FDS && t.fds[fd].is_open && t.fds[fd].is_socket {
                 let sock_id = t.fds[fd].socket_id as u64;
-                match keira_net::socket::connect_socket(sock_id, arg2 as *const u8, arg3) {
+                match keira_net::socket::connect_socket(sock_id, addr_buf.as_ptr(), copy_len as u64)
+                {
                     Ok(()) => 0,
                     Err(_) => errno_to_ret(EINVAL),
                 }

@@ -17,7 +17,8 @@ use keira_task::scheduler::{CURRENT_TASK_IDX, TASKS};
 use keira_task::types::{FileDescriptor, MAX_FDS};
 
 use crate::user_copy::{
-    copy_to_user, errno_to_ret, read_user_string, validate_user_ptr, EFAULT, EINVAL, EMFILE, ENOMEM,
+    copy_to_user, copy_val_from_user, copy_val_to_user, errno_to_ret, read_user_string,
+    validate_user_ptr, EAGAIN, EFAULT, EINVAL, EMFILE, ENOMEM,
 };
 
 /// Syscall 23: Create an anonymous unidirectional data channel (pipe).
@@ -92,7 +93,10 @@ pub fn handle_pipe2(arg1: u64, arg2: u64) -> u64 {
 
 /// Syscall 28: Allocates or locates a shared memory segment.
 pub fn handle_shmget(arg1: u64) -> u64 {
-    unsafe { keira_ipc::shm::create_shm(arg1 as usize).unwrap_or(usize::MAX) as u64 }
+    match unsafe { keira_ipc::shm::create_shm(arg1 as usize) } {
+        Ok(id) => id as u64,
+        Err(_) => errno_to_ret(ENOMEM),
+    }
 }
 
 /// Syscall 29: Attaches a shared memory segment into virtual memory.
@@ -102,13 +106,32 @@ pub fn handle_shmat(arg1: u64) -> u64 {
 
 /// Syscall 38: Initialize io_uring submission and completion queues.
 pub fn handle_io_uring_setup(arg1: u64, arg2: u64) -> u64 {
-    if arg2 != 0 {
-        let size = core::mem::size_of::<keira_ipc::uring::IoUringParams>() as u64;
-        if let Err(e) = unsafe { validate_user_ptr(arg2, size, true) } {
-            return errno_to_ret(e);
-        }
+    if arg2 == 0 {
+        return keira_ipc::uring::setup_ring(arg1 as u32).unwrap_or(errno_to_ret(ENOMEM));
     }
-    keira_ipc::uring::setup_ring_ext(arg1 as u32, arg2).unwrap_or(errno_to_ret(ENOMEM))
+
+    let size = core::mem::size_of::<keira_ipc::uring::IoUringParams>() as u64;
+    if let Err(e) = unsafe { validate_user_ptr(arg2, size, true) } {
+        return errno_to_ret(e);
+    }
+    let mut params = match unsafe { copy_val_from_user::<keira_ipc::uring::IoUringParams>(arg2) } {
+        Ok(p) => p,
+        Err(e) => return errno_to_ret(e),
+    };
+
+    match keira_ipc::uring::setup_ring_ext(
+        arg1 as u32,
+        (&mut params as *mut keira_ipc::uring::IoUringParams) as u64,
+    ) {
+        Ok(id) => {
+            if unsafe { copy_val_to_user(arg2, &params) }.is_err() {
+                let _ = keira_ipc::uring::close_ring(id as u32);
+                return errno_to_ret(EFAULT);
+            }
+            id
+        }
+        Err(_) => errno_to_ret(ENOMEM),
+    }
 }
 
 /// Syscall 39: Submit and wait for completions in io_uring.
@@ -121,15 +144,28 @@ pub fn handle_io_uring_enter(arg1: u64, arg2: u64, arg3: u64, arg4: u64) -> u64 
 
 /// Syscall 40: Fast user-space locking primitive.
 pub fn handle_futex(arg1: u64, arg2: u64, arg3: u64) -> u64 {
+    if !arg1.is_multiple_of(4) {
+        return errno_to_ret(EINVAL);
+    }
     if let Err(e) = unsafe { validate_user_ptr(arg1, 4, true) } {
         return errno_to_ret(e);
     }
-    let uaddr = arg1 as *mut u32;
     let futex_op = arg2 as u32;
     let val = arg3 as u32;
-    unsafe {
-        keira_ipc::futex::sys_futex(uaddr, futex_op, val, 0, core::ptr::null_mut(), 0).unwrap_or(-1)
-            as u64
+    if (futex_op & 0x7F) == keira_ipc::futex::FUTEX_WAIT {
+        let cur_val = match unsafe { copy_val_from_user::<u32>(arg1) } {
+            Ok(v) => v,
+            Err(e) => return errno_to_ret(e),
+        };
+        if cur_val != val {
+            return errno_to_ret(EAGAIN);
+        }
+    }
+    let uaddr = arg1 as *mut u32;
+    match unsafe { keira_ipc::futex::sys_futex(uaddr, futex_op, val, 0, core::ptr::null_mut(), 0) }
+    {
+        Ok(ret) => ret as u64,
+        Err(_) => errno_to_ret(EINVAL),
     }
 }
 
@@ -158,16 +194,30 @@ pub fn handle_epoll_ctl(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     let op = (arg2 & 0xFFFF_FFFF) as i32;
     let fd = (arg2 >> 32) as i32;
     let event_ptr = arg3;
-    if event_ptr != 0 {
-        let size = core::mem::size_of::<keira_ipc::event::EpollEvent>();
-        if let Err(e) = unsafe { validate_user_ptr(event_ptr, size as u64, false) } {
-            return errno_to_ret(e);
+    let event = if op != keira_ipc::event::EPOLL_CTL_DEL {
+        if event_ptr == 0 {
+            return errno_to_ret(EFAULT);
         }
         if !event_ptr.is_multiple_of(8) {
             return errno_to_ret(EINVAL);
         }
-    }
-    keira_ipc::event::sys_epoll_ctl(arg1 as i32, op, fd, arg3).unwrap_or(errno_to_ret(EINVAL))
+        match unsafe { copy_val_from_user::<keira_ipc::event::EpollEvent>(event_ptr) } {
+            Ok(ev) => ev,
+            Err(e) => return errno_to_ret(e),
+        }
+    } else if event_ptr != 0 {
+        if !event_ptr.is_multiple_of(8) {
+            return errno_to_ret(EINVAL);
+        }
+        match unsafe { copy_val_from_user::<keira_ipc::event::EpollEvent>(event_ptr) } {
+            Ok(ev) => ev,
+            Err(e) => return errno_to_ret(e),
+        }
+    } else {
+        keira_ipc::event::EpollEvent::default()
+    };
+
+    keira_ipc::event::epoll_ctl_internal(arg1 as i32, op, fd, event).unwrap_or(errno_to_ret(EINVAL))
 }
 
 /// Syscall 57: Wait for an I/O event on an epoll file descriptor.
@@ -178,24 +228,41 @@ pub fn handle_epoll_wait(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         return errno_to_ret(EINVAL);
     }
     let events_out_ptr = arg2;
-    if events_out_ptr != 0 {
-        let size = (maxevents as usize) * core::mem::size_of::<keira_ipc::event::EpollEvent>();
-        if let Err(e) = unsafe { validate_user_ptr(events_out_ptr, size as u64, true) } {
-            return errno_to_ret(e);
-        }
-        if !events_out_ptr.is_multiple_of(8) {
-            return errno_to_ret(EINVAL);
-        }
+    if events_out_ptr == 0 {
+        return errno_to_ret(EFAULT);
     }
-    keira_ipc::event::sys_epoll_wait(arg1 as i32, arg2, maxevents, timeout)
-        .unwrap_or(errno_to_ret(EINVAL))
+    if !events_out_ptr.is_multiple_of(8) {
+        return errno_to_ret(EINVAL);
+    }
+    let size = (maxevents as usize) * core::mem::size_of::<keira_ipc::event::EpollEvent>();
+    if let Err(e) = unsafe { validate_user_ptr(events_out_ptr, size as u64, true) } {
+        return errno_to_ret(e);
+    }
+
+    let mut events_buf = [keira_ipc::event::EpollEvent::default(); 64];
+    let cap = (maxevents as usize).min(events_buf.len());
+    match keira_ipc::event::epoll_wait_buf(arg1 as i32, &mut events_buf[..cap], timeout) {
+        Ok(count) => {
+            if count > 0 {
+                let byte_len = count * core::mem::size_of::<keira_ipc::event::EpollEvent>();
+                let src_bytes = unsafe {
+                    core::slice::from_raw_parts(events_buf.as_ptr() as *const u8, byte_len)
+                };
+                if unsafe { crate::user_copy::copy_to_user(events_out_ptr, src_bytes) }.is_err() {
+                    return errno_to_ret(EFAULT);
+                }
+            }
+            count as u64
+        }
+        Err(_) => errno_to_ret(EINVAL),
+    }
 }
 
 /// Syscall 58: Open a message queue.
 pub fn handle_mq_open(arg1: u64, arg2: u64) -> u64 {
     let name_ptr = arg1 as *const u8;
     if name_ptr.is_null() {
-        return 58;
+        return errno_to_ret(EFAULT);
     }
     let mut name_buf = [0u8; 32];
     let len = match unsafe { read_user_string(name_ptr, &mut name_buf) } {

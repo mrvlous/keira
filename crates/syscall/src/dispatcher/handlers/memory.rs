@@ -23,7 +23,16 @@ use crate::user_copy::{errno_to_ret, EACCES, EBADF, EINVAL, ENOENT, ENOMEM, ESRC
 
 /// Syscall 11 & 12: Adjust process heap break (sbrk / brk).
 pub fn handle_brk(arg1: u64) -> u64 {
-    let increment = arg1 as i64;
+    let increment: i64 = {
+        #[cfg(target_arch = "x86")]
+        {
+            (arg1 as i32) as i64
+        }
+        #[cfg(not(target_arch = "x86"))]
+        {
+            arg1 as i64
+        }
+    };
     unsafe {
         let task = &mut TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {

@@ -15,7 +15,7 @@
 
 use keira_fs::vfs::{
     check_access, create_file, exists, get_file_size, get_metadata, is_dir, read_file,
-    set_ownership, set_permissions, write_file, R_OK, W_OK,
+    read_file_offset, set_ownership, set_permissions, write_file, write_file_offset, R_OK, W_OK,
 };
 use keira_io::vga;
 use keira_mem::pmm;
@@ -72,6 +72,10 @@ pub fn handle_open(arg1: u64, arg2: u64) -> u64 {
     let is_append = (flags & 0x0400) != 0;
     let is_nonblock = (flags & 0x0800) != 0;
 
+    if is_trunc && !write_mode {
+        return errno_to_ret(EACCES);
+    }
+
     let mut path_buf = [0u8; 128];
     let len = match unsafe { read_user_string(path_ptr, &mut path_buf) } {
         Ok(l) => l,
@@ -116,10 +120,6 @@ pub fn handle_open(arg1: u64, arg2: u64) -> u64 {
         return errno_to_ret(EACCES);
     }
 
-    if write_mode && unsafe { keira_fs::lock::acquire_lock(target_path, task_id) }.is_err() {
-        return errno_to_ret(EACCES);
-    }
-
     let is_directory = (flags & 0x0001_0000) != 0;
 
     let current_euid = unsafe { get_current_euid() };
@@ -132,6 +132,20 @@ pub fn handle_open(arg1: u64, arg2: u64) -> u64 {
         R_OK
     };
 
+    let fd_slot = unsafe {
+        match &TASKS[CURRENT_TASK_IDX] {
+            Some(t) => {
+                let max_open_limit =
+                    (t.rlimits[keira_task::rlimit::RLIMIT_NOFILE].cur as usize).min(MAX_FDS);
+                match (0..max_open_limit).find(|&i| !t.fds[i].is_open) {
+                    Some(slot) => slot,
+                    None => return errno_to_ret(EMFILE),
+                }
+            }
+            None => return errno_to_ret(ENOMEM),
+        }
+    };
+
     let exists_val = exists(target_path);
     if !exists_val {
         if is_directory {
@@ -140,7 +154,15 @@ pub fn handle_open(arg1: u64, arg2: u64) -> u64 {
         if !write_mode && !is_creat {
             return errno_to_ret(ENOENT);
         }
+        if write_mode && unsafe { keira_fs::lock::acquire_lock(target_path, task_id) }.is_err() {
+            return errno_to_ret(EACCES);
+        }
         if create_file(target_path).is_err() {
+            if write_mode {
+                unsafe {
+                    keira_fs::lock::release_lock(target_path, task_id);
+                }
+            }
             return errno_to_ret(EACCES);
         }
         let default_mode = if target_path.ends_with(".elf")
@@ -164,6 +186,9 @@ pub fn handle_open(arg1: u64, arg2: u64) -> u64 {
         if is_directory && !target_is_dir {
             return errno_to_ret(ENOTDIR);
         }
+        if write_mode && unsafe { keira_fs::lock::acquire_lock(target_path, task_id) }.is_err() {
+            return errno_to_ret(EACCES);
+        }
         if is_trunc {
             let _ = write_file(target_path, &[]);
         }
@@ -172,29 +197,17 @@ pub fn handle_open(arg1: u64, arg2: u64) -> u64 {
     unsafe {
         let task = &mut TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
-            let max_open_limit =
-                (t.rlimits[keira_task::rlimit::RLIMIT_NOFILE].cur as usize).min(MAX_FDS);
-            let mut fd_slot = None;
-            for (i, fd_entry) in t.fds.iter().enumerate().take(max_open_limit) {
-                if !fd_entry.is_open {
-                    fd_slot = Some(i);
-                    break;
-                }
-            }
-            if let Some(fd) = fd_slot {
-                t.fds[fd].is_open = true;
-                t.fds[fd].offset = if is_append {
-                    keira_fs::vfs::get_file_size(target_path).unwrap_or(0) as u64
-                } else {
-                    0
-                };
-                t.fds[fd].write_mode = write_mode;
-                t.fds[fd].nonblocking = is_nonblock;
-                t.fds[fd].path_len = target_len;
-                t.fds[fd].path[..target_len].copy_from_slice(target_path.as_bytes());
-                return fd as u64;
-            }
-            return errno_to_ret(EMFILE);
+            t.fds[fd_slot].is_open = true;
+            t.fds[fd_slot].offset = if is_append {
+                keira_fs::vfs::get_file_size(target_path).unwrap_or(0) as u64
+            } else {
+                0
+            };
+            t.fds[fd_slot].write_mode = write_mode;
+            t.fds[fd_slot].nonblocking = is_nonblock;
+            t.fds[fd_slot].path_len = target_len;
+            t.fds[fd_slot].path[..target_len].copy_from_slice(target_path.as_bytes());
+            return fd_slot as u64;
         }
     }
     errno_to_ret(ENOMEM)
@@ -335,32 +348,81 @@ pub fn handle_read(arg1: u64, arg2: u64, arg3: u64) -> u64 {
                     None => return errno_to_ret(ENOMEM),
                 };
                 let file_buf = core::slice::from_raw_parts_mut(frame as *mut u8, 4096);
-                let bytes_read = match read_file(path_str, file_buf) {
-                    Ok(b) => b,
-                    Err(_) => {
+                let total_len = len as usize;
+
+                if path_str.starts_with("/proc") {
+                    let bytes_read = match read_file(path_str, file_buf) {
+                        Ok(b) => b,
+                        Err(_) => {
+                            pmm::free_frame(frame);
+                            return errno_to_ret(EIO);
+                        }
+                    };
+
+                    let offset = t.fds[fd].offset as usize;
+                    if offset >= bytes_read {
                         pmm::free_frame(frame);
-                        return errno_to_ret(EIO);
+                        return 0;
                     }
-                };
 
-                let offset = t.fds[fd].offset as usize;
-                if offset >= bytes_read {
+                    let avail = bytes_read - offset;
+                    let to_copy = total_len.min(avail);
+                    if let Err(e) = copy_to_user(buf_ptr, &file_buf[offset..offset + to_copy]) {
+                        pmm::free_frame(frame);
+                        return errno_to_ret(e);
+                    }
+
+                    t.fds[fd].offset += to_copy as u64;
                     pmm::free_frame(frame);
-                    return 0;
+                    return to_copy as u64;
                 }
 
-                let avail = bytes_read - offset;
-                let to_copy = (len as usize).min(avail);
-                let slice_to_copy = &file_buf[offset..offset + to_copy];
-
-                if let Err(e) = copy_to_user(buf_ptr, slice_to_copy) {
-                    pmm::free_frame(frame);
-                    return errno_to_ret(e);
+                let start_offset = t.fds[fd].offset;
+                let mut total_copied = 0usize;
+                while total_copied < total_len {
+                    let chunk_len = (total_len - total_copied).min(4096);
+                    let cur_off = match start_offset.checked_add(total_copied as u64) {
+                        Some(o) => o,
+                        None => break,
+                    };
+                    let bytes_read =
+                        match read_file_offset(path_str, cur_off, &mut file_buf[..chunk_len]) {
+                            Ok(b) => b,
+                            Err(_) => {
+                                pmm::free_frame(frame);
+                                return if total_copied > 0 {
+                                    t.fds[fd].offset += total_copied as u64;
+                                    total_copied as u64
+                                } else {
+                                    errno_to_ret(EIO)
+                                };
+                            }
+                        };
+                    if bytes_read == 0 {
+                        break;
+                    }
+                    let dst_ptr = match buf_ptr.checked_add(total_copied as u64) {
+                        Some(p) => p,
+                        None => break,
+                    };
+                    if let Err(e) = copy_to_user(dst_ptr, &file_buf[..bytes_read]) {
+                        pmm::free_frame(frame);
+                        return if total_copied > 0 {
+                            t.fds[fd].offset += total_copied as u64;
+                            total_copied as u64
+                        } else {
+                            errno_to_ret(e)
+                        };
+                    }
+                    total_copied += bytes_read;
+                    if bytes_read < chunk_len {
+                        break;
+                    }
                 }
 
-                t.fds[fd].offset += to_copy as u64;
+                t.fds[fd].offset += total_copied as u64;
                 pmm::free_frame(frame);
-                return to_copy as u64;
+                return total_copied as u64;
             } else if fd == 0 {
                 return read_tty_fd(buf_ptr, len as usize, false);
             }
@@ -451,36 +513,76 @@ pub fn handle_write(arg1: u64, arg2: u64, arg3: u64) -> u64 {
                     Some(f) => f,
                     None => return errno_to_ret(ENOMEM),
                 };
-                let file_buf = core::slice::from_raw_parts_mut(frame as *mut u8, 4096);
-                let mut current_size = read_file(path_str, file_buf).unwrap_or(0);
+                let chunk_buf = core::slice::from_raw_parts_mut(frame as *mut u8, 4096);
+                let start_offset = t.fds[fd].offset;
+                let total_len = len as usize;
+                let mut total_written = 0usize;
 
-                let offset = t.fds[fd].offset as usize;
-                if offset >= 4096 {
-                    pmm::free_frame(frame);
-                    return errno_to_ret(ENOSPC);
-                }
-                let to_write = (len as usize).min(4096 - offset);
-                if to_write == 0 {
-                    pmm::free_frame(frame);
-                    return 0;
-                }
-                if let Err(e) = copy_from_user(&mut file_buf[offset..offset + to_write], buf_ptr) {
-                    pmm::free_frame(frame);
-                    return errno_to_ret(e);
+                while total_written < total_len {
+                    let chunk_len = (total_len - total_written).min(4096);
+                    let src_ptr = match buf_ptr.checked_add(total_written as u64) {
+                        Some(p) => p,
+                        None => {
+                            pmm::free_frame(frame);
+                            return if total_written > 0 {
+                                t.fds[fd].offset += total_written as u64;
+                                total_written as u64
+                            } else {
+                                errno_to_ret(EFAULT)
+                            };
+                        }
+                    };
+                    if let Err(e) = copy_from_user(&mut chunk_buf[..chunk_len], src_ptr) {
+                        pmm::free_frame(frame);
+                        return if total_written > 0 {
+                            t.fds[fd].offset += total_written as u64;
+                            total_written as u64
+                        } else {
+                            errno_to_ret(e)
+                        };
+                    }
+                    let cur_off = match start_offset.checked_add(total_written as u64) {
+                        Some(o) => o,
+                        None => {
+                            pmm::free_frame(frame);
+                            return if total_written > 0 {
+                                t.fds[fd].offset += total_written as u64;
+                                total_written as u64
+                            } else {
+                                errno_to_ret(ENOSPC)
+                            };
+                        }
+                    };
+                    match write_file_offset(path_str, cur_off, &chunk_buf[..chunk_len]) {
+                        Ok(written) => {
+                            if written == 0 {
+                                break;
+                            }
+                            total_written += written;
+                            if written < chunk_len {
+                                break;
+                            }
+                        }
+                        Err(msg) => {
+                            pmm::free_frame(frame);
+                            return if total_written > 0 {
+                                t.fds[fd].offset += total_written as u64;
+                                total_written as u64
+                            } else if msg.contains("offset")
+                                || msg.contains("full")
+                                || msg.contains("space")
+                            {
+                                errno_to_ret(ENOSPC)
+                            } else {
+                                errno_to_ret(EIO)
+                            };
+                        }
+                    }
                 }
 
-                if offset + to_write > current_size {
-                    current_size = offset + to_write;
-                }
-
-                let write_res = write_file(path_str, &file_buf[..current_size]);
                 pmm::free_frame(frame);
-
-                if write_res.is_ok() {
-                    t.fds[fd].offset += to_write as u64;
-                    return to_write as u64;
-                }
-                return errno_to_ret(EIO);
+                t.fds[fd].offset += total_written as u64;
+                return total_written as u64;
             }
         }
     }
@@ -654,6 +756,14 @@ pub fn handle_fcntl(arg1: u64, arg2: u64) -> u64 {
                     for i in 0..max_open_limit {
                         if !t.fds[i].is_open {
                             t.fds[i] = t.fds[fd];
+                            if t.fds[fd].is_socket {
+                                keira_net::socket::dup_socket(t.fds[fd].socket_id as u64);
+                            } else if t.fds[fd].is_pipe {
+                                keira_ipc::pipe::dup_pipe_endpoint(
+                                    t.fds[fd].pipe_id,
+                                    t.fds[fd].pipe_write,
+                                );
+                            }
                             return i as u64;
                         }
                     }
@@ -777,7 +887,9 @@ pub fn handle_dup(arg1: u64) -> u64 {
             for i in 0..max_open_limit {
                 if !t.fds[i].is_open {
                     t.fds[i] = t.fds[oldfd];
-                    if t.fds[oldfd].is_pipe {
+                    if t.fds[oldfd].is_socket {
+                        keira_net::socket::dup_socket(t.fds[oldfd].socket_id as u64);
+                    } else if t.fds[oldfd].is_pipe {
                         keira_ipc::pipe::dup_pipe_endpoint(
                             t.fds[oldfd].pipe_id,
                             t.fds[oldfd].pipe_write,
@@ -845,7 +957,9 @@ pub fn handle_dup2(arg1: u64, arg2: u64) -> u64 {
                 t.fds[newfd] = FileDescriptor::new();
             }
             t.fds[newfd] = t.fds[oldfd];
-            if t.fds[oldfd].is_pipe {
+            if t.fds[oldfd].is_socket {
+                keira_net::socket::dup_socket(t.fds[oldfd].socket_id as u64);
+            } else if t.fds[oldfd].is_pipe {
                 keira_ipc::pipe::dup_pipe_endpoint(t.fds[oldfd].pipe_id, t.fds[oldfd].pipe_write);
             }
             newfd as u64

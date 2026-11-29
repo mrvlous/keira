@@ -32,6 +32,9 @@ unsafe fn get_uptime_ms() -> u64 {
 
 /// Syscall 34: Load kernel extension module.
 pub fn handle_init_module(arg1: u64, arg2: u64) -> u64 {
+    if unsafe { keira_task::scheduler::get_current_euid() } != 0 {
+        return errno_to_ret(EPERM);
+    }
     let ptr = arg1 as *const u8;
     let size = arg2 as usize;
     if ptr.is_null() || size == 0 {
@@ -72,6 +75,9 @@ pub fn handle_init_module(arg1: u64, arg2: u64) -> u64 {
 
 /// Syscall 35: Unload kernel extension module.
 pub fn handle_delete_module(arg1: u64, arg2: u64) -> u64 {
+    if unsafe { keira_task::scheduler::get_current_euid() } != 0 {
+        return errno_to_ret(EPERM);
+    }
     let name_ptr = arg1 as *const u8;
     let flags = arg2 as u32;
     let mut name_buf = [0u8; 32];
@@ -100,6 +106,9 @@ pub fn handle_clock_gettime_fast() -> u64 {
 
 /// Syscall 37: Process trace and debugging inspection.
 pub fn handle_ptrace(arg2: u64) -> u64 {
+    if unsafe { keira_task::scheduler::get_current_euid() } != 0 {
+        return errno_to_ret(EPERM);
+    }
     let pid = arg2 as usize;
     unsafe {
         if pid < 64 && TASKS[pid].is_some() {
@@ -112,6 +121,9 @@ pub fn handle_ptrace(arg2: u64) -> u64 {
 
 /// Syscall 42: Create a virtual machine instance.
 pub fn handle_kvm_create_vm() -> u64 {
+    if unsafe { keira_task::scheduler::get_current_euid() } != 0 {
+        return errno_to_ret(EPERM);
+    }
     match keira_arch::kvm::sys_kvm_create_vm() {
         Ok(vm_id) => vm_id,
         Err(_) => errno_to_ret(ENOMEM),
@@ -120,6 +132,9 @@ pub fn handle_kvm_create_vm() -> u64 {
 
 /// Syscall 43: Run virtual machine vCPU.
 pub fn handle_kvm_run_vcpu(arg1: u64, arg2: u64) -> u64 {
+    if unsafe { keira_task::scheduler::get_current_euid() } != 0 {
+        return errno_to_ret(EPERM);
+    }
     match keira_arch::kvm::sys_kvm_run_vcpu(arg1, arg2 as u32) {
         Ok(exit_code) => exit_code,
         Err(_) => errno_to_ret(EINVAL),
@@ -128,6 +143,9 @@ pub fn handle_kvm_run_vcpu(arg1: u64, arg2: u64) -> u64 {
 
 /// Syscall 44: Kernel log ring buffer inspection (syslog / klogctl).
 pub fn handle_syslog(arg1: u64, arg2: u64, arg3: u64) -> u64 {
+    if unsafe { keira_task::scheduler::get_current_euid() } != 0 {
+        return errno_to_ret(EPERM);
+    }
     if arg1 == 10 {
         return keira_core::KLOG_BUFFER_SIZE as u64;
     }
@@ -148,9 +166,15 @@ pub fn handle_syslog(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         return errno_to_ret(e);
     }
 
-    let dest = buf_ptr as *mut u8;
-    match unsafe { keira_core::sys_syslog_read(dest, len) } {
-        Ok(read_bytes) => read_bytes as u64,
+    let mut kbuf = [0u8; 4096];
+    let bounded = len.min(kbuf.len());
+    match unsafe { keira_core::sys_syslog_read(kbuf.as_mut_ptr(), bounded) } {
+        Ok(read_bytes) => {
+            if unsafe { copy_to_user(buf_ptr, &kbuf[..read_bytes]) }.is_err() {
+                return errno_to_ret(EFAULT);
+            }
+            read_bytes as u64
+        }
         Err(_) => errno_to_ret(EINVAL),
     }
 }
@@ -272,7 +296,13 @@ pub fn handle_nanosleep(arg1: u64) -> u64 {
     if let Err(e) = unsafe { validate_user_ptr(arg1, size as u64, false) } {
         return errno_to_ret(e);
     }
-    let req = unsafe { *req_ptr };
+    let mut ts_bytes = [0u8; core::mem::size_of::<keira_arch::timers::Timespec>()];
+    if unsafe { copy_from_user(&mut ts_bytes, arg1) }.is_err() {
+        return errno_to_ret(EFAULT);
+    }
+    let req = unsafe {
+        core::ptr::read_unaligned(ts_bytes.as_ptr() as *const keira_arch::timers::Timespec)
+    };
     if req.tv_sec < 0 || req.tv_nsec < 0 || req.tv_nsec >= 1_000_000_000 {
         return errno_to_ret(EINVAL);
     }
@@ -288,7 +318,7 @@ pub fn handle_nanosleep(arg1: u64) -> u64 {
     } else {
         let ms = total_nanos / 1_000_000;
         let start = unsafe { get_uptime_ms() };
-        while unsafe { get_uptime_ms() } < start + ms {
+        while unsafe { get_uptime_ms() }.saturating_sub(start) < ms {
             unsafe {
                 core::arch::asm!("hlt");
             }
@@ -369,6 +399,9 @@ pub fn handle_tpm2(arg1: u64, arg2: u64, arg3: u64) -> u64 {
             }
         }
         1 => {
+            if unsafe { keira_task::scheduler::get_current_euid() } != 0 {
+                return errno_to_ret(EPERM);
+            }
             let mut data_buf = [0u8; 32];
             if unsafe { copy_from_user(&mut data_buf, arg3) }.is_err() {
                 return errno_to_ret(EFAULT);
@@ -451,6 +484,9 @@ pub fn handle_tpm2(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 
 /// Syscall 80: PCI configuration space access bridge.
 pub fn handle_pci_bridge(arg1: u64, arg2: u64, arg3: u64) -> u64 {
+    if unsafe { keira_task::scheduler::get_current_euid() } != 0 {
+        return errno_to_ret(EPERM);
+    }
     unsafe { keira_io::bus::pci::pci_read_config_u32(arg1 as u8, arg2 as u8, arg3 as u8, 0) as u64 }
 }
 

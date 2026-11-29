@@ -77,7 +77,7 @@ pub fn handle_sleep(arg1: u64) -> u64 {
     let ms = arg1;
     let start = unsafe { get_uptime_ms() };
     #[cfg(not(test))]
-    while unsafe { get_uptime_ms() } < start + ms {
+    while unsafe { get_uptime_ms() }.saturating_sub(start) < ms {
         unsafe {
             core::arch::asm!("sti; int 32; cli");
         }
@@ -292,11 +292,15 @@ pub fn handle_exec(arg1: u64, arg2: u64) -> u64 {
                         task.program_break += brk_aslr;
                         task.program_break_start += brk_aslr;
                         for fd_entry in &task.fds {
-                            if fd_entry.is_open && fd_entry.is_pipe {
-                                keira_ipc::pipe::dup_pipe_endpoint(
-                                    fd_entry.pipe_id,
-                                    fd_entry.pipe_write,
-                                );
+                            if fd_entry.is_open {
+                                if fd_entry.is_socket {
+                                    keira_net::socket::dup_socket(fd_entry.socket_id as u64);
+                                } else if fd_entry.is_pipe {
+                                    keira_ipc::pipe::dup_pipe_endpoint(
+                                        fd_entry.pipe_id,
+                                        fd_entry.pipe_write,
+                                    );
+                                }
                             }
                         }
                     }
@@ -458,11 +462,15 @@ pub fn handle_fork() -> u64 {
             Ok(child_pid) => {
                 if let Some(ref task) = keira_task::scheduler::TASKS[child_pid] {
                     for fd_entry in &task.fds {
-                        if fd_entry.is_open && fd_entry.is_pipe {
-                            keira_ipc::pipe::dup_pipe_endpoint(
-                                fd_entry.pipe_id,
-                                fd_entry.pipe_write,
-                            );
+                        if fd_entry.is_open {
+                            if fd_entry.is_socket {
+                                keira_net::socket::dup_socket(fd_entry.socket_id as u64);
+                            } else if fd_entry.is_pipe {
+                                keira_ipc::pipe::dup_pipe_endpoint(
+                                    fd_entry.pipe_id,
+                                    fd_entry.pipe_write,
+                                );
+                            }
                         }
                     }
                 }
@@ -563,7 +571,17 @@ pub fn handle_waitpid(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         } else {
             core::ptr::null_mut()
         };
-        match sys_waitpid(arg1 as i64, status_ptr, arg3 as i32) {
+        let target_pid: i64 = {
+            #[cfg(target_arch = "x86")]
+            {
+                (arg1 as i32) as i64
+            }
+            #[cfg(not(target_arch = "x86"))]
+            {
+                arg1 as i64
+            }
+        };
+        match sys_waitpid(target_pid, status_ptr, arg3 as i32) {
             Ok(reaped_pid) => {
                 if reaped_pid > 0 && arg2 != 0 {
                     if let Err(e) = copy_to_user(arg2, &status.to_ne_bytes()) {
