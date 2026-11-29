@@ -405,6 +405,9 @@ pub mod client {
         ];
         out_wire[..5].copy_from_slice(&hdr);
 
+        if *seq == u64::MAX {
+            return Err("TLS 1.3 TX sequence number exhausted");
+        }
         let nonce = compute_tls13_nonce(iv, *seq);
         let tag = aes128_gcm_encrypt(
             key,
@@ -414,7 +417,7 @@ pub mod client {
             &mut out_wire[5..5 + inner_len],
         );
         out_wire[5 + inner_len..5 + wire_payload_len].copy_from_slice(&tag);
-        *seq = seq.wrapping_add(1);
+        *seq += 1;
         Ok(5 + wire_payload_len)
     }
 
@@ -437,6 +440,9 @@ pub mod client {
         let mut tag = [0u8; 16];
         tag.copy_from_slice(&wire_payload[ct_len..ct_len + 16]);
 
+        if *seq == u64::MAX {
+            return Err("TLS 1.3 RX sequence number exhausted");
+        }
         let nonce = compute_tls13_nonce(iv, *seq);
         let ok = aes128_gcm_decrypt(
             key,
@@ -449,7 +455,7 @@ pub mod client {
         if !ok {
             return Err("TLS 1.3 AEAD authentication tag verification failed");
         }
-        *seq = seq.wrapping_add(1);
+        *seq += 1;
 
         let mut end = ct_len;
         while end > 0 && out_plain[end - 1] == 0 {
@@ -498,7 +504,7 @@ pub mod client {
             out: &mut [u8],
         ) -> Result<usize, &'static str> {
             let tag = [0u8; 16];
-            let _ = aes128_gcm_decrypt(
+            let ok = aes128_gcm_decrypt(
                 &self.traffic_key,
                 &self.traffic_iv,
                 ciphertext,
@@ -506,6 +512,9 @@ pub mod client {
                 &tag,
                 out,
             );
+            if !ok {
+                return Err("TLS AEAD tag verification failed");
+            }
             Ok(ciphertext.len())
         }
     }
@@ -641,16 +650,20 @@ pub mod client {
             }
 
             let mut sh_copy = [0u8; 512];
-            let copy_n = r_len.min(sh_copy.len());
-            sh_copy[..copy_n].copy_from_slice(&session.raw_rx[5..5 + copy_n]);
+            if r_len > sh_copy.len() {
+                return Err("TLS 1.3 ServerHello exceeds staging buffer");
+            }
+            sh_copy[..r_len].copy_from_slice(&session.raw_rx[5..5 + r_len]);
             consume_raw_rx(session, 5 + r_len);
-            session.process_server_hello(&sh_copy[..copy_n])?;
+            session.process_server_hello(&sh_copy[..r_len])?;
             break;
         }
 
         // 2. Decrypt server handshake flight into app_rx staging area temporarily
         session.app_rx_len = 0;
         let mut hs_cursor = 0usize;
+        let mut cert_seen = false;
+        let mut cert_verify_seen = false;
 
         while !session.peer_finished_ok {
             fill_raw_rx(
@@ -724,10 +737,12 @@ pub mod client {
             }
 
             let room = TLS_BUF_CAP.saturating_sub(session.app_rx_len);
-            let append_n = plain_len.min(room);
-            session.app_rx[session.app_rx_len..session.app_rx_len + append_n]
-                .copy_from_slice(&plain_buf[..append_n]);
-            session.app_rx_len += append_n;
+            if plain_len > room {
+                return Err("TLS 1.3 handshake staging buffer overflow");
+            }
+            session.app_rx[session.app_rx_len..session.app_rx_len + plain_len]
+                .copy_from_slice(&plain_buf[..plain_len]);
+            session.app_rx_len += plain_len;
 
             while hs_cursor + 4 <= session.app_rx_len {
                 let msg_type = session.app_rx[hs_cursor];
@@ -743,12 +758,22 @@ pub mod client {
                 let msg_end = hs_cursor + total_msg_len;
 
                 match msg_type {
-                    TLS_HS_ENCRYPTED_EXTENSIONS | TLS_HS_CERTIFICATE_VERIFY => {
+                    TLS_HS_ENCRYPTED_EXTENSIONS => {
+                        session
+                            .transcript_hasher
+                            .update(&session.app_rx[msg_start..msg_end]);
+                    }
+                    TLS_HS_CERTIFICATE_VERIFY => {
+                        if msg_len < 4 {
+                            return Err("TLS 1.3 malformed CertificateVerify");
+                        }
+                        cert_verify_seen = true;
                         session
                             .transcript_hasher
                             .update(&session.app_rx[msg_start..msg_end]);
                     }
                     TLS_HS_CERTIFICATE => {
+                        cert_seen = true;
                         let mut cn_buf = [0u8; 128];
                         let mut cn_len = 0usize;
                         verify_certificate_payload(
@@ -765,6 +790,9 @@ pub mod client {
                             .update(&session.app_rx[msg_start..msg_end]);
                     }
                     TLS_HS_FINISHED => {
+                        if cert_seen && !cert_verify_seen && !allow_insecure {
+                            return Err("TLS 1.3 missing CertificateVerify before Finished");
+                        }
                         if msg_len != 32 {
                             return Err("TLS 1.3 invalid server Finished length");
                         }
@@ -1084,10 +1112,12 @@ pub mod client {
                 if plain_len > to_copy {
                     let rem = plain_len - to_copy;
                     let room = TLS_BUF_CAP.saturating_sub(sess.app_rx_len);
-                    let store = core::cmp::min(rem, room);
-                    sess.app_rx[sess.app_rx_len..sess.app_rx_len + store]
-                        .copy_from_slice(&sess.scratch_plain[to_copy..to_copy + store]);
-                    sess.app_rx_len += store;
+                    if rem > room {
+                        return Err("TLS 1.3 application RX buffer overflow");
+                    }
+                    sess.app_rx[sess.app_rx_len..sess.app_rx_len + rem]
+                        .copy_from_slice(&sess.scratch_plain[to_copy..to_copy + rem]);
+                    sess.app_rx_len += rem;
                 }
                 return Ok(to_copy);
             }

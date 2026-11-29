@@ -214,4 +214,57 @@ mod test {
         )
         .is_ok());
     }
+
+    #[test]
+    fn test_tls13_seq_exhaustion_and_legacy_auth() {
+        let key = [0x11u8; 16];
+        let iv = [0x22u8; 12];
+        let mut plain_scratch = [0u8; 64];
+        let mut wire = [0u8; 64];
+        let mut exhausted_seq = u64::MAX;
+        assert!(encrypt_tls13_record(
+            &key,
+            &iv,
+            &mut exhausted_seq,
+            TLS_CONTENT_APPLICATION_DATA,
+            b"abc",
+            &mut plain_scratch,
+            &mut wire,
+        )
+        .is_err());
+
+        let sess = TlsSession::new();
+        let mut out = [0u8; 16];
+        assert!(sess.decrypt_record(b"forged", &mut out).is_err());
+    }
+
+    #[test]
+    fn test_verify_certificate_ipv4_san() {
+        let mut fake_cert = [0u8; 64];
+        fake_cert[3] = 27;
+        fake_cert[6] = 22;
+        let der: [u8; 22] = [
+            0x30, 0x14, 0x06, 0x03, 0x55, 0x1D, 0x11, 0x04, 0x0D, 0x30, 0x0B, 0x87, 0x04, 1, 1, 1,
+            1, 0x00, 0x00, 0x00, 0x00, 0x00,
+        ];
+        fake_cert[7..29].copy_from_slice(&der);
+        let mut cn_out = [0u8; 128];
+        let mut cn_len = 0;
+        assert!(verify_certificate_payload(
+            &fake_cert[..31],
+            "1.1.1.1",
+            false,
+            &mut cn_out,
+            &mut cn_len
+        )
+        .is_ok());
+        assert!(verify_certificate_payload(
+            &fake_cert[..31],
+            "8.8.8.8",
+            false,
+            &mut cn_out,
+            &mut cn_len
+        )
+        .is_err());
+    }
 }

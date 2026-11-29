@@ -15,10 +15,15 @@
 
 #[allow(clippy::module_inception)]
 pub mod client {
+    use core::sync::atomic::{AtomicU16, AtomicUsize, Ordering};
+
     use crate::arp::protocol::{handle_arp_packet, send_arp_announcement};
     use crate::dns::cache::{DNS_CACHE, DNS_CACHE_COUNT};
     use crate::driver::e1000::{self, E1000_FOUND, E1000_MAC};
     use crate::ip::ipv4::{ip_checksum, parse_ipv4_addr};
+
+    static NEXT_DNS_TX_ID: AtomicU16 = AtomicU16::new(0x4100);
+    static NEXT_DNS_EVICT_SLOT: AtomicUsize = AtomicUsize::new(0);
 
     #[cfg(not(test))]
     extern "C" {
@@ -99,11 +104,29 @@ pub mod client {
         frame[26..30].copy_from_slice(&[10, 0, 2, 15]);
         frame[30..34].copy_from_slice(&[10, 0, 2, 3]);
 
-        frame[34..36].copy_from_slice(&53530u16.to_be_bytes());
+        let local_port = crate::tcp::state::get_next_src_port();
+        let mut req_tx_id = NEXT_DNS_TX_ID.load(Ordering::Relaxed);
+        loop {
+            let next_id = match req_tx_id.wrapping_add(1) {
+                0 => 1,
+                v => v,
+            };
+            match NEXT_DNS_TX_ID.compare_exchange_weak(
+                req_tx_id,
+                next_id,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => break,
+                Err(actual) => req_tx_id = actual,
+            }
+        }
+
+        frame[34..36].copy_from_slice(&local_port.to_be_bytes());
         frame[36..38].copy_from_slice(&53u16.to_be_bytes());
 
         let dns_offset = 42;
-        frame[dns_offset..dns_offset + 2].copy_from_slice(&0x1234u16.to_be_bytes());
+        frame[dns_offset..dns_offset + 2].copy_from_slice(&req_tx_id.to_be_bytes());
         frame[dns_offset + 2..dns_offset + 4].copy_from_slice(&0x0100u16.to_be_bytes());
         frame[dns_offset + 4..dns_offset + 6].copy_from_slice(&1u16.to_be_bytes());
         frame[dns_offset + 6..dns_offset + 8].copy_from_slice(&0u16.to_be_bytes());
@@ -138,19 +161,31 @@ pub mod client {
                 if bytes >= 42 && rx_buf[12] == 0x08 && rx_buf[13] == 0x06 {
                     handle_arp_packet(&rx_buf[..bytes]);
                 }
-                if bytes >= 42 && rx_buf[12] == 0x08 && rx_buf[13] == 0x00 && rx_buf[23] == 17 {
+                if bytes >= 42
+                    && rx_buf[12] == 0x08
+                    && rx_buf[13] == 0x00
+                    && rx_buf[23] == 17
+                    && rx_buf[30..34] == [10, 0, 2, 15]
+                    && rx_buf[34..36] == 53u16.to_be_bytes()
+                    && rx_buf[36..38] == local_port.to_be_bytes()
+                {
                     let dns_data = &rx_buf[42..bytes];
                     if dns_data.len() >= 12 {
                         let tx_id = u16::from_be_bytes([dns_data[0], dns_data[1]]);
                         let ancount = u16::from_be_bytes([dns_data[6], dns_data[7]]);
-                        if tx_id == 0x1234 && ancount > 0 {
-                            let mut idx = 12;
+                        if tx_id == req_tx_id && ancount > 0 {
+                            let mut idx = 12usize;
                             while idx < dns_data.len() && dns_data[idx] != 0 {
                                 if (dns_data[idx] & 0xC0) == 0xC0 {
-                                    idx += 2;
+                                    idx = idx.saturating_add(2);
                                     break;
                                 }
-                                idx += 1 + (dns_data[idx] as usize);
+                                let step = 1usize + (dns_data[idx] as usize);
+                                if idx + step > dns_data.len() {
+                                    idx = dns_data.len();
+                                    break;
+                                }
+                                idx += step;
                             }
                             if idx < dns_data.len() && dns_data[idx] == 0 {
                                 idx += 5;
@@ -160,7 +195,15 @@ pub mod client {
                                     idx += 2;
                                 } else {
                                     while idx < dns_data.len() && dns_data[idx] != 0 {
-                                        idx += 1 + (dns_data[idx] as usize);
+                                        let step = 1usize + (dns_data[idx] as usize);
+                                        if idx + step > dns_data.len() {
+                                            idx = dns_data.len();
+                                            break;
+                                        }
+                                        idx += step;
+                                    }
+                                    if idx >= dns_data.len() {
+                                        break;
                                     }
                                     idx += 1;
                                 }
@@ -171,7 +214,10 @@ pub mod client {
                                         u16::from_be_bytes([dns_data[idx + 8], dns_data[idx + 9]])
                                             as usize;
                                     idx += 10;
-                                    if rtype == 1 && rdlen == 4 && idx + 4 <= dns_data.len() {
+                                    if idx + rdlen > dns_data.len() {
+                                        break;
+                                    }
+                                    if rtype == 1 && rdlen == 4 {
                                         resolved_ip = Some([
                                             dns_data[idx],
                                             dns_data[idx + 1],
@@ -183,7 +229,9 @@ pub mod client {
                                     idx += rdlen;
                                 }
                             }
-                            break;
+                            if resolved_ip.is_some() {
+                                break;
+                            }
                         }
                     }
                 }
@@ -195,13 +243,17 @@ pub mod client {
             None => return Err("DNS resolution failed: Domain not found or server timeout"),
         };
 
-        let mut target_slot = 0;
+        let mut target_slot = None;
         for (i, entry) in DNS_CACHE.iter().enumerate() {
             if !entry.valid {
-                target_slot = i;
+                target_slot = Some(i);
                 break;
             }
         }
+        let target_slot = target_slot.unwrap_or_else(|| {
+            let cap = DNS_CACHE.len().max(1);
+            NEXT_DNS_EVICT_SLOT.fetch_add(1, Ordering::Relaxed) % cap
+        });
 
         let len = core::cmp::min(domain_bytes.len(), 64);
         DNS_CACHE[target_slot].domain[..len].copy_from_slice(&domain_bytes[..len]);

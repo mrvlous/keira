@@ -76,6 +76,7 @@ pub mod descriptor {
         pub is_connected: bool,
         pub tls_slot: Option<usize>,
         pub peer_id: u32,
+        pub ref_count: u32,
         pub path: [u8; UNIX_PATH_MAX],
         pub path_len: usize,
     }
@@ -105,6 +106,7 @@ pub mod descriptor {
                 is_connected: false,
                 tls_slot: None,
                 peer_id: 0,
+                ref_count: 0,
                 path: [0; UNIX_PATH_MAX],
                 path_len: 0,
             }

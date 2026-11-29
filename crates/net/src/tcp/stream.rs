@@ -56,6 +56,9 @@ pub mod client {
             return None;
         }
         let tcp_header_len = ((frame[tcp_offset + 12] >> 4) as usize) * 4;
+        if tcp_header_len < 20 || tcp_offset + tcp_header_len > frame_valid_len {
+            return None;
+        }
         let payload_offset = tcp_offset + tcp_header_len;
         if payload_offset < frame_valid_len {
             let payload = &frame[payload_offset..frame_valid_len];
@@ -90,9 +93,12 @@ pub mod client {
         out[6..12].copy_from_slice(&mac);
         out[12..14].copy_from_slice(&[0x08, 0x00]);
 
+        let payload_len = data.len().min(out.len().saturating_sub(54));
+        let payload = &data[..payload_len];
+
         out[14] = 0x45;
         out[15] = 0x00;
-        let ip_total_len = (40 + data.len()) as u16;
+        let ip_total_len = (40 + payload_len) as u16;
         out[16..18].copy_from_slice(&ip_total_len.to_be_bytes());
         out[18..20].copy_from_slice(&0x1234u16.to_be_bytes());
         out[20..22].copy_from_slice(&[0x40, 0x00]);
@@ -114,9 +120,9 @@ pub mod client {
         out[50..52].copy_from_slice(&[0, 0]);
         out[52..54].copy_from_slice(&[0, 0]);
 
-        let frame_len = 54 + data.len();
-        if !data.is_empty() && frame_len <= out.len() {
-            out[54..frame_len].copy_from_slice(data);
+        let frame_len = 54 + payload_len;
+        if payload_len > 0 {
+            out[54..frame_len].copy_from_slice(payload);
         }
 
         let tcp_csum_val = tcp_checksum([10, 0, 2, 15], target_ip, &out[34..frame_len]);
@@ -343,6 +349,7 @@ pub mod client {
         let mut last_rx_tick = start_tick;
         let mut total_read = 0usize;
         let mut fin_seen = false;
+        let mut seq_initialized = *expected_seq != 0;
 
         loop {
             let now = get_uptime_ms();
@@ -363,6 +370,7 @@ pub mod client {
                     && rx_buf[12] == 0x08
                     && rx_buf[13] == 0x00
                     && rx_buf[23] == 0x06
+                    && rx_buf[26..30] == target_ip
                     && rx_buf[30..34] == [10, 0, 2, 15]
                     && rx_buf[36..38] == src_port.to_be_bytes()
                     && rx_buf[34..36] == target_port.to_be_bytes()
@@ -378,8 +386,9 @@ pub mod client {
                     let is_fin = (tcp_flags & 0x01) != 0;
                     let pkt_seq =
                         u32::from_be_bytes([rx_buf[38], rx_buf[39], rx_buf[40], rx_buf[41]]);
-                    if *expected_seq == 0 {
+                    if !seq_initialized {
                         *expected_seq = pkt_seq;
+                        seq_initialized = true;
                     }
 
                     let mut advanced = false;

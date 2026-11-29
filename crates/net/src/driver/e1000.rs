@@ -224,6 +224,15 @@ pub mod device {
         }
         if E1000_MEM_BASE != 0 {
             let tail = TX_RING.tail;
+            let mut wait_dd = 1_000_000usize;
+            while (TX_RING.descriptors[tail].status & 0x01) == 0 && wait_dd > 0 {
+                core::hint::spin_loop();
+                wait_dd -= 1;
+            }
+            if (TX_RING.descriptors[tail].status & 0x01) == 0 {
+                return Err("TX descriptor ring busy");
+            }
+
             let mut padded = [0u8; 60];
             let (send_buf, send_len) = if frame.len() < 60 {
                 padded[..frame.len()].copy_from_slice(frame);
@@ -263,7 +272,7 @@ pub mod device {
         let cur = RX_RING.cur;
         let desc = &mut RX_RING.descriptors[cur];
         if (desc.status & 0x01) != 0 {
-            let len = desc.length as usize;
+            let len = (desc.length as usize).min(2048);
             let copy_len = core::cmp::min(len, buf.len());
             buf[..copy_len].copy_from_slice(&RX_RING.buffers[cur][..copy_len]);
 

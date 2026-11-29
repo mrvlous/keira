@@ -20,12 +20,28 @@ pub mod machine {
 
     /// Allocate next unique source port in ephemeral range 49152..65000.
     pub fn get_next_src_port() -> u16 {
-        let port = NEXT_SRC_PORT.fetch_add(1, Ordering::Relaxed);
-        if !(49152..=65000).contains(&port) {
-            NEXT_SRC_PORT.store(49152, Ordering::Relaxed);
-            49152
-        } else {
-            port
+        let mut cur = NEXT_SRC_PORT.load(Ordering::Relaxed);
+        loop {
+            let next = if (49152..65000).contains(&cur) {
+                cur + 1
+            } else {
+                49152
+            };
+            match NEXT_SRC_PORT.compare_exchange_weak(
+                cur,
+                next,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => {
+                    return if (49152..=65000).contains(&cur) {
+                        cur
+                    } else {
+                        49152
+                    }
+                }
+                Err(actual) => cur = actual,
+            }
         }
     }
 

@@ -60,6 +60,7 @@ pub mod table {
                     is_connected: false,
                     tls_slot: None,
                     peer_id: 0,
+                    ref_count: 1,
                     path: [0; crate::socket::handle::UNIX_PATH_MAX],
                     path_len: 0,
                 };
@@ -127,6 +128,7 @@ pub mod table {
         entry1.in_use = true;
         entry1.is_connected = true;
         entry1.peer_id = id2;
+        entry1.ref_count = 1;
 
         let mut entry2 = SocketEntry::empty();
         entry2.id = id2;
@@ -137,6 +139,7 @@ pub mod table {
         entry2.in_use = true;
         entry2.is_connected = true;
         entry2.peer_id = id1;
+        entry2.ref_count = 1;
 
         SOCKET_TABLE[idx1] = entry1;
         SOCKET_TABLE[idx2] = entry2;
@@ -211,7 +214,8 @@ pub mod table {
                                 && other.id != id
                                 && other.domain == crate::socket::family::domains::AF_UNIX
                                 && other.path_len > 0
-                                && other.path[..other.path_len] == target_path[..other.path_len]
+                                && other.path_len == path_len
+                                && other.path[..path_len] == target_path[..path_len]
                             {
                                 target_id = Some(other.id);
                                 break;
@@ -563,6 +567,20 @@ pub mod table {
         Err("Invalid socket descriptor")
     }
 
+    /// Increment reference count for an open socket shared via `dup`/`fork`/`exec`.
+    ///
+    /// # Safety
+    /// Mutates slot in static `SOCKET_TABLE`.
+    pub unsafe fn dup_socket(sockfd: u64) {
+        let id = sockfd as u32;
+        for slot in SOCKET_TABLE.iter_mut() {
+            if slot.in_use && slot.id == id {
+                slot.ref_count = slot.ref_count.saturating_add(1);
+                return;
+            }
+        }
+    }
+
     /// Close and release a socket descriptor from the active table.
     ///
     /// # Safety
@@ -571,6 +589,10 @@ pub mod table {
         let id = sockfd as u32;
         for slot in SOCKET_TABLE.iter_mut() {
             if slot.in_use && slot.id == id {
+                if slot.ref_count > 1 {
+                    slot.ref_count -= 1;
+                    return Ok(());
+                }
                 let peer_id = slot.peer_id;
                 if let Some(tls_idx) = slot.tls_slot {
                     crate::tls::tls_close_slot(

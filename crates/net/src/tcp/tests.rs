@@ -13,6 +13,7 @@
 
 //! Unit tests for TCP flags and ephemeral port allocator.
 
+use super::stream::build_tcp_frame;
 use super::*;
 
 #[test]
@@ -30,4 +31,26 @@ fn test_get_next_src_port() {
     let p2 = get_next_src_port();
     assert!(p1 >= 49152);
     assert_ne!(p1, p2);
+}
+
+#[test]
+fn test_parse_tcp_payload_rejects_short_data_offset() {
+    let mut frame = [0u8; 60];
+    frame[12] = 0x08;
+    frame[13] = 0x00;
+    frame[14] = 0x45;
+    frame[16..18].copy_from_slice(&46u16.to_be_bytes());
+    frame[23] = 0x06;
+    frame[30..34].copy_from_slice(&[10, 0, 2, 15]);
+    frame[46] = 0x10; // invalid TCP data offset = 1 (4 bytes < 20)
+    assert!(parse_tcp_payload(&frame).is_none());
+}
+
+#[test]
+fn test_build_tcp_frame_clamps_oversized_payload() {
+    let mut out = [0u8; 1518];
+    let big = [0xAAu8; 2000];
+    let frame_len =
+        unsafe { build_tcp_frame([1, 1, 1, 1], 80, 50000, 1, 1, TCP_FLAG_ACK, &big, &mut out) };
+    assert_eq!(frame_len, 1518);
 }
