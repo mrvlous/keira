@@ -1,8 +1,7 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
-test_modules
-============
+test_modules Diagnostic Conformance Suite
+==========================================
 
 The ``test_modules`` diagnostic test runner verifies in-kernel module lifecycle management, system call interfaces and ProcFS telemetry conformance.
 

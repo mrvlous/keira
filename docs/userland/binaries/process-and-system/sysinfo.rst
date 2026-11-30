@@ -1,16 +1,18 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 sysinfo.elf System Telemetry Utility
 ====================================
 
-Displays hardware, kernel and runtime statistics retrieved via system calls and ProcFS.
+Utility Overview
+----------------
 
-Telemetry Fields
-================
+The ``sysinfo.elf`` utility displays comprehensive hardware, kernel, memory and runtime telemetry retrieved directly via system calls (such as ``sysinfo``) and the ``/proc`` pseudo-filesystem:
 
-* **Kernel Release**: Kernel name, version, architecture (``i686`` or ``x86_64``), build date.
-* **CPU Information**: Model string, core count, frequency, supported extensions (SSE, AVX).
-* **Memory Usage**: Total physical RAM, available memory, kernel heap usage, swap status.
-* **Storage Devices**: Detected ATA/AHCI drives, mounted VFS partitions, filesystem free space.
-* **Uptime**: Monotonic system uptime and clock synchronization status.
+Telemetry Information Categories
+--------------------------------
+
+* **Kernel Release & Identity**: Kernel release name, semantic version, target architecture (``i686`` or ``x86_64``) and build timestamp.
+* **CPU Topology & Capabilities**: Detected processor model, CPU core count, clock frequency and instruction set extensions (e.g. SSE, AVX, TSC).
+* **Physical & Virtual Memory**: Total installed physical RAM, free memory, kernel heap allocation, slab cache pages and swap usage.
+* **Storage & Filesystem Volumes**: Detected storage controllers (IDE, AHCI SATA, NVMe), active partition mount points and filesystem free space.
+* **System Uptime & Scheduler Metrics**: Monotonic uptime retrieved from HPET timer ticks, context switch counters and active task counts.
