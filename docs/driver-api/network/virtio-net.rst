@@ -1,7 +1,7 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 VirtIO Paravirtualized Network Driver (virtio-net)
-=================================================
+==================================================
 
 Subsystem Overview
 ------------------
