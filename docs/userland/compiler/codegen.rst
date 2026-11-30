@@ -1,14 +1,24 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
+KCC Machine Code Generation Engine
+==================================
 
-KCC Machine Code Generator (userland/toolchain/kcc/codegen/)
-============================================================
+Target Architectures & Code Emitters
+------------------------------------
 
-Translates the AST into native x86 machine instructions.
+The code generator in ``userland/toolchain/kcc/codegen/`` translates AST expressions directly into native x86 machine instructions without an intermediate assembly phase:
 
-Code Generation Strategy
-========================
+Dual-Architecture Calling Conventions
+-------------------------------------
 
-* **Stack Frame Management**: Standard function prologue (``push %ebp; mov %esp, %ebp; sub $N, %esp``) and epilogue (``mov %ebp, %esp; pop %ebp; ret``).
-* **Calling Convention**: System V x86 32-bit calling convention (arguments pushed right-to-left onto stack; return values in ``%eax``).
-* **Expression Evaluation**: Stack-based intermediate evaluation utilizing accumulator registers (``%eax``, ``%edx``, ``%ecx``).
+1. **x86_64 Long Mode (System V AMD64 ABI)**:
+
+   * Function parameters 1 through 6 are passed in registers: ``RDI``, ``RSI``, ``RDX``, ``RCX``, ``R8`` and ``R9``.
+   * Function return values are placed in ``RAX``.
+   * Stack frames maintain 16-byte alignment prior to ``call`` instructions.
+
+2. **i686 Protected Mode (CDECL ABI)**:
+
+   * Function arguments are pushed onto the stack in reverse order (right-to-left).
+   * Caller cleans up stack arguments upon return via ``add esp, N``.
+   * Function return values are placed in ``EAX``.

@@ -1,18 +1,20 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
+KCC Recursive Descent Parser & AST
+==================================
 
-KCC Recursive Descent Parser (userland/toolchain/kcc/parser/)
-=============================================================
+Grammar Parsing Strategy
+------------------------
 
-Transforms token streams into an Abstract Syntax Tree (AST) representing functions, control structures and expressions.
+The parser in ``userland/toolchain/kcc/parser/`` uses a predictive recursive descent grammar evaluator without requiring external parser generator tools (such as Yacc or Bison):
 
-Expression Parsing (Precedence Climbing)
-========================================
+Expression Evaluation & Precedence
+----------------------------------
 
-Operator precedence is resolved using Pratt / precedence climbing parsing:
+Expressions are parsed according to standard C operator precedence:
 
-1. Primary expressions (literals, variables, parenthesized sub-expressions).
-2. Postfix operators (function calls ``f()``, array indexing ``a[i]``, member access ``.``, ``->``).
-3. Unary operators (``*``, ``&``, ``-``, ``!``, ``~``, ``sizeof``).
-4. Multiplicative (``*``, ``/``, ``%``), Additive (``+``, ``-``).
-5. Shift (``<<``, ``>>``), Relational, Equality, Bitwise, Logical, Conditional (``?:``), Assignment.
+1. **Primary Expressions**: Variables, numeric literals, string constants and parenthesized expressions.
+2. **Postfix Expressions**: Array indexing (``a[i]``), function calls (``f(x)``) and post-increment/decrement (``i++``, ``i--``).
+3. **Unary Operations**: Logical NOT (``!``), bitwise NOT (``~``), unary minus (``-``), address-of (``&``), pointer dereference (``*``) and pre-increment/decrement.
+4. **Binary Arithmetic & Logic**: Multiplicative, additive, shift, relational, equality, bitwise and short-circuit logical operators (``&&``, ``||``).
+5. **Assignment Expressions**: Direct and compound assignments (``=``, ``+=``, ``-=``, ``*=``, ``/=``).

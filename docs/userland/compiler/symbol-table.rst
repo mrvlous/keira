@@ -1,18 +1,16 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
+KCC Symbol Table & Scope Management
+===================================
 
-KCC Recursive Descent Parser (userland/toolchain/kcc/parser/)
-=============================================================
+Scope Architecture
+------------------
 
-Transforms token streams into an Abstract Syntax Tree (AST) representing functions, control structures and expressions.
+The symbol table in ``userland/toolchain/kcc/symbols/`` tracks identifier bindings, data types and memory offsets across compilation scopes:
 
-Expression Parsing (Precedence Climbing)
-========================================
+Scope Levels
+------------
 
-Operator precedence is resolved using Pratt / precedence climbing parsing:
-
-1. Primary expressions (literals, variables, parenthesized sub-expressions).
-2. Postfix operators (function calls ``f()``, array indexing ``a[i]``, member access ``.``, ``->``).
-3. Unary operators (``*``, ``&``, ``-``, ``!``, ``~``, ``sizeof``).
-4. Multiplicative (``*``, ``/``, ``%``), Additive (``+``, ``-``).
-5. Shift (``<<``, ``>>``), Relational, Equality, Bitwise, Logical, Conditional (``?:``), Assignment.
+* **Global Scope**: Global variable definitions and function prototypes. Global symbols are assigned virtual addresses within the output binary's data segment.
+* **Local Scope**: Stack-allocated local variables and function parameters. Local symbols are assigned negative offsets relative to the base pointer (``RBP`` / ``EBP``).
+* **Control Scopes**: Tracks nested loops (``while``, ``do-while``, ``for``) and switch statements to resolve branch targets for ``break`` and ``continue`` statements.
