@@ -1,8 +1,24 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
+VGA 80x25 Monochrome & Color Text Driver
+========================================
 
-VGA Text Mode Console (80x25)
-=============================
+Hardware Console Architecture
+-----------------------------
 
-* **Physical Address**: ``0xB8000``.
-* **Palette**: Strict Standard 3 Linux Monochrome Console Palette.
+The VGA text console driver in ``crates/io/src/vga/`` provides primary diagnostic display output for early boot messages, kernel panics and the supervisor emergency console.
+
+Hardware Memory Mapping
+-----------------------
+
+* **Text Framebuffer Address**: Physical memory at ``0x000B8000``, mapped into kernel space.
+* **Dimensions**: 80 columns by 25 rows (2000 character cells total, 4000 bytes memory).
+* **Character Cell Structure**: Each 16-bit word consists of an 8-bit ASCII character code (low byte) and an 8-bit attribute byte (high byte) defining 4-bit foreground color and 4-bit background color.
+
+Hardware Cursor Manipulation
+----------------------------
+
+The hardware blinking cursor is controlled via the CRT Controller (CRTC) index register (I/O Port ``0x3D4``) and data register (I/O Port ``0x3D5``):
+
+* Register ``0x0E``: Cursor Location High byte.
+* Register ``0x0F``: Cursor Location Low byte.
