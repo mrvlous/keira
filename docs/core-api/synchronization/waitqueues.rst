@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Kernel Wait Queues (wait_queue_head_t)
 ======================================
 

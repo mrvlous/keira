@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Kernel Workqueues (workqueue_struct)
 ====================================
 
