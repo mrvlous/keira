@@ -1,13 +1,53 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
+Process Control Block (PCB) & Task Model Architecture
+======================================================
 
-Process Control Block (PCB) Layout
-==================================
+Task Representation (Task Structure)
+------------------------------------
 
-Each task is defined by a ``Task`` struct (``crates/task/src/types/task.rs``):
+Every execution context in Keira (both kernel background threads and Ring 3 userland processes) is represented by a ``Task`` structure defined in ``crates/task/src/types/task.rs``:
 
-* Process ID (``pid``) and Parent PID (``ppid``).
-* CPU Registers (``Context``).
-* Memory Space: ``CR3`` page table address and VMA table.
-* File Descriptors: Array of 32 open file/socket/pipe slots.
-* Credentials: UID, GID, effective UID/GID.
+Core PCB Fields
+~~~~~~~~~~~~~~~
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 25 55
+
+   * - Field
+     - Type
+     - Description & Role
+   * - ``id`` / ``pid``
+     - ``usize``
+     - Unique process identifier allocated from atomic PID counter.
+   * - ``ppid``
+     - ``usize``
+     - Parent process identifier for hierarchical process trees.
+   * - ``state``
+     - ``TaskState``
+     - Current state (``Ready``, ``Running``, ``Blocked``, ``Zombie``).
+   * - ``on_cpu``
+     - ``bool``
+     - Tracks whether task is actively executing on a CPU core, preventing exit UAF.
+   * - ``rsp``
+     - ``u64``
+     - Saved kernel stack pointer during context switches.
+   * - ``pml4_phys``
+     - ``u64``
+     - Physical address of root page table (PML4 on ``x86_64``; CR3 on ``i686``).
+   * - ``tls``
+     - ``u64``
+     - Thread Local Storage base address restored to ``IA32_FS_BASE_MSR``.
+   * - ``fds``
+     - ``[FileDescriptor; 64]``
+     - Per-process file descriptor table (sockets, pipes, files, devices).
+   * - ``uid`` / ``euid``
+     - ``u32``
+     - Real and effective User IDs for POSIX DAC permission enforcement.
+   * - ``gid`` / ``egid``
+     - ``u32``
+     - Real and effective Group IDs for access control.
+   * - ``cwd``
+     - ``[u8; 128]``
+     - Absolute canonical current working directory path.
