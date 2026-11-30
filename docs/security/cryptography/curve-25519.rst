@@ -1,7 +1,21 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
+Curve25519 Scalar Multiplication (X25519)
+=========================================
 
-X25519 Montgomery Curve Key Agreement
-=====================================
+Cryptographic Architecture
+--------------------------
 
-:math:`2^{255} - 19` constant-time scalar multiplication for TLS 1.3 ECDHE key exchange.
+The cryptographic library in ``crates/crypto/src/curve25519.rs`` provides constant-time Montgomery elliptic curve operations over the prime field :math:`\mathbb{F}_{2^{255}-19}`, implementing the X25519 Diffie-Hellman function specified in RFC 7748.
+
+Field Representation & Arithmetic
+---------------------------------
+
+* **Field Prime**: :math:`p = 2^{255} - 19`
+* **Montgomery Curve Equation**: :math:`y^2 = x^3 + 486662x^2 + x`
+* **Limbs Representation**: Field elements are represented using ten 32-bit limbs or four 64-bit limbs with redundant radix arithmetic to prevent carry propagation stalls during field additions, subtractions and modular reductions.
+
+Constant-Time Side-Channel Immunity
+-----------------------------------
+
+The Montgomery ladder executes a fixed sequence of point addition and point doubling operations regardless of secret scalar bit patterns. Conditional swaps use bitwise masks rather than data-dependent branches, ensuring immunity against timing attacks and CPU cache side channels.
