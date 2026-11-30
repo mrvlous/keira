@@ -1,21 +1,16 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
+POSIX Terminal Interface (termios)
+==================================
 
-Terminal Interface (userland/libc/src/termios/)
-===============================================
+Terminal Configuration Subsystem
+--------------------------------
 
-Controls terminal line disciplines and character attributes (``userland/libc/include/termios.h``).
+The termios interface in ``userland/libc/src/termios/`` controls terminal communication attributes, baud rates and line disciplines:
 
-Terminal Modes
-==============
+Functions & Control Operations
+------------------------------
 
-* **Canonical Mode**: Input buffered line-by-line; character editing (``backspace``) enabled.
-* **Raw Mode**: Characters delivered immediately to application without echo or line buffering (used by interactive Ring 3 terminal tools and shell line input loops).
-
-APIs
-====
-
-.. code-block:: c
-
-   int tcgetattr(int fd, struct termios *termios_p);
-   int tcsetattr(int fd, int optional_actions, const struct termios *termios_p);
+* ``tcgetattr(fd, termios_p)``: Queries active terminal attributes from the kernel via ``sys_ioctl`` with ``TCGETS`` (``0x5401``).
+* ``tcsetattr(fd, optional_actions, termios_p)``: Modifies terminal attributes via ``sys_ioctl`` with ``TCSETS`` (``0x5402``), configuring canonical input (``ICANON``), local echo (``ECHO``) and signal generation (``ISIG``).
+* ``cfsetispeed()`` / ``cfsetospeed()``: Sets standard serial transmission rates (such as ``B115200``).

@@ -1,19 +1,21 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
+Dynamic Memory Heap & Block Management
+======================================
 
-Low-Level Memory Management (userland/libc/src/mem/)
-====================================================
+Two-Tier Heap Allocator Architecture
+------------------------------------
 
-Direct virtual memory manipulation interfaces interacting with the kernel VMM.
+The heap allocator in ``userland/libc/src/mem/`` implements a high-performance, two-tiered memory allocation engine:
 
-Memory Mapping (mmap / munmap)
-==============================
+1. **Tier 1 (Large Allocations > 128 KiB)**: Large allocation requests bypass the process heap entirely and are satisfied using anonymous memory mappings via ``sys_mmap`` (Syscall 20).
+2. **Tier 2 (Small & Medium Allocations)**: Requests below 128 KiB are carved out of the process heap managed via ``sys_brk`` (Syscall 45).
 
-.. code-block:: c
+Block Headers & Heap Integrity
+------------------------------
 
-   void *mmap(void *addr, size_t length, int prot, int flags, int fd, off_t offset);
-   int munmap(void *addr, size_t length);
+Every heap block is preceded by a 32-byte ``BlockHeader``:
 
-* ``prot``: ``PROT_READ``, ``PROT_WRITE``, ``PROT_EXEC``, ``PROT_NONE``.
-* ``flags``: ``MAP_SHARED``, ``MAP_PRIVATE``, ``MAP_ANONYMOUS``, ``MAP_FIXED``.
-* Anonymous mappings provide the backing memory for userland heap expanders and thread stacks.
+* **Magic Canary (``HEAP_MAGIC = 0x5A4B4549``)**: Guard word verifying block integrity and detecting heap buffer overflows.
+* **Contiguous Block Coalescing**: Adjacent free blocks are merged automatically during ``free()``, combating heap fragmentation.
+* **16-Byte Alignment**: Payloads are strictly aligned to 16-byte boundaries (``ALIGN16``) to satisfy SIMD and AVX instruction alignment contracts.

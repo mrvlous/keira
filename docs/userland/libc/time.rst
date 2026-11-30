@@ -1,14 +1,17 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
+POSIX Time & Monotonic Clocks
+=============================
 
-Time & Clock Functions (userland/libc/src/time/)
-================================================
+Timekeeping Subsystem
+---------------------
 
-Provides POSIX time representations and timer utilities (``userland/libc/include/time.h``).
+The time library in ``userland/libc/src/time/`` provides standard time measurement, sleeping and calendar conversion:
 
-Key Routines
-============
+Standard API Functions
+----------------------
 
-* ``time(time_t *tloc)``: Retrieves current Unix epoch timestamp in seconds.
-* ``clock_gettime(clockid_t clk_id, struct timespec *tp)``: High-precision timestamp via ``CLOCK_REALTIME`` or ``CLOCK_MONOTONIC``.
-* ``nanosleep(const struct timespec *req, struct timespec *rem)``: High-resolution task suspension.
+* ``time(tloc)``: Returns the current epoch timestamp in seconds since January 1, 1970 UTC via ``sys_time`` (Syscall 13).
+* ``gettimeofday(tv, tz)``: Obtains microsecond-precision time via ``sys_gettimeofday`` (Syscall 96).
+* ``nanosleep(req, rem)``: Suspends execution for high-resolution intervals via ``sys_nanosleep`` (Syscall 35), utilizing the kernel HPET timer.
+* ``clock_gettime(clk_id, tp)``: Queries ``CLOCK_REALTIME`` (wall-clock time) or ``CLOCK_MONOTONIC`` (unadjusted uptime ticks).

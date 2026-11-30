@@ -1,15 +1,14 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
+POSIX Signal Management Interface
+=================================
 
-POSIX Signal Handling (userland/libc/src/signal/)
-=================================================
+Signal Control Functions
+------------------------
 
-Manages asynchronous process notifications and signal handler registration (``userland/libc/include/signal.h``).
+The signal interface in ``userland/libc/src/signal/`` coordinates software interrupt handlers and signal masks:
 
-Signal Interfaces
-=================
-
-* ``signal(int signum, sighandler_t handler)``: Installs basic signal handler.
-* ``sigaction(int signum, const struct sigaction *act, struct sigaction *oldact)``: Installs detailed handler with signal masks and flags (``SA_RESTART``, ``SA_SIGINFO``).
-* ``kill(pid_t pid, int sig)``: Sends signal to destination process.
-* Supported signals include: ``SIGHUP``, ``SIGINT``, ``SIGQUIT``, ``SIGILL``, ``SIGKILL``, ``SIGSEGV``, ``SIGPIPE``, ``SIGALRM``, ``SIGTERM``.
+* ``signal(signum, handler)``: Registers a signal disposition for asynchronous signals (such as ``SIGINT`` or ``SIGTERM``) via ``sys_signal`` (Syscall 47).
+* ``sigaction(signum, act, oldact)``: Inspects and configures signal handling options, flags and mask sets via ``sys_sigaction`` (Syscall 14).
+* ``kill(pid, sig)``: Transmits signals to target processes or process groups via ``sys_kill`` (Syscall 37).
+* ``raise(sig)``: Sends a signal directly to the calling thread via ``kill(getpid(), sig)``.

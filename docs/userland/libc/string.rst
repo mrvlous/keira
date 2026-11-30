@@ -1,26 +1,29 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
+POSIX String & Memory Operations (string)
+=========================================
 
-String & Memory Operations (userland/libc/src/string/)
-======================================================
+Memory & String Architecture
+----------------------------
 
-High-performance memory manipulation and string inspection routines.
+The string library in ``userland/libc/src/string/`` provides optimized byte block manipulation and null-terminated string inspection routines (``userland/libc/include/string.h``):
 
-Core Operations
-===============
+Raw Memory Manipulation
+-----------------------
 
-* **Memory Copy & Set**:
+* ``memcpy(dst, src, n)``: Copies ``n`` bytes from source to destination buffer, optimized using architecture-native word and register transfers.
+* ``memmove(dst, src, n)``: Copies ``n`` bytes between memory regions that may overlap, dynamically adjusting copying direction to prevent corruption.
+* ``memset(dst, c, n)``: Fills the first ``n`` bytes of memory with the specified byte value.
+* ``memcmp(s1, s2, n)``: Compares the first ``n`` bytes of two memory areas lexicographically.
+* ``memchr(s, c, n)``: Scans the first ``n`` bytes of memory for the first occurrence of character ``c``.
 
-  * ``memcpy(void *dst, const void *src, size_t n)``: Fast byte copy with word alignment optimizations.
-  * ``memmove(void *dst, const void *src, size_t n)``: Overlap-safe memory copying.
-  * ``memset(void *dst, int val, size_t n)``: Constant-fill memory routine.
-  * ``memcmp(const void *s1, const void *s2, size_t n)``: Lexicographical byte comparison.
+Null-Terminated String Primitives
+---------------------------------
 
-* **String Operations**:
-
-  * ``strlen(const char *s)``: Returns length of null-terminated string.
-  * ``strcpy``, ``strncpy``: Copies source string into destination buffer.
-  * ``strcmp``, ``strncmp``: Lexicographical string comparison.
-  * ``strchr``, ``strrchr``: Locates first or last occurrence of character in string.
-  * ``strstr(const char *haystack, const char *needle)``: Substring search.
-  * ``strtok(char *str, const char *delim)``: Tokenizes string using delimiters.
+* ``strlen(s)``: Computes the length of a null-terminated byte string excluding the terminating null character.
+* ``strcpy(dst, src)`` / ``strncpy(dst, src, n)``: Copies string data into destination buffers with bounded length safeguards.
+* ``strcat(dst, src)`` / ``strncat(dst, src, n)``: Appends source strings onto existing null-terminated destination strings.
+* ``strcmp(s1, s2)`` / ``strncmp(s1, s2, n)``: Performs lexicographical comparisons between strings.
+* ``strchr(s, c)`` / ``strrchr(s, c)``: Locates the first or last occurrence of a character within a string.
+* ``strstr(haystack, needle)``: Locates the first occurrence of a substring within another string.
+* ``strtok(str, delim)``: Breaks a string into tokens based on specified delimiter characters.
