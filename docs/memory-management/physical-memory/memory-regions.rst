@@ -1,14 +1,17 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
+Physical Memory Regions & Reservation Zones
+===========================================
 
-Physical Memory Regions & Reservation
-=====================================
+Boot-Time Memory Map Discovery
+------------------------------
 
-During boot, the PMM categorizes physical memory spans based on Multiboot2 memory tags.
+During early kernel initialization (``crates/mem/src/pmm/``), the Physical Memory Manager (PMM) iterates through the memory map provided by the Multiboot2 bootloader tags. Memory spans are categorized into usable and reserved ranges:
 
-Reserved Regions
-================
+Standard Physical Memory Regions
+--------------------------------
 
-* Low 1 MiB (``0x00000000..0x00100000``): Preserved for BIOS data, IVT and SMP AP trampolines.
-* Kernel Binary: Physical space occupied by the kernel ``.text``, ``.rodata``, ``.data`` and ``.bss`` segments.
-* Usable RAM: All remaining conventional physical frames available for allocation.
+1. **Low Real-Mode Memory (``0x00000000 .. 0x000FFFFF``)**: The first 1 MiB is reserved for BIOS data structures, Interrupt Vector Table (IVT), BIOS Data Area (BDA) and the 16-bit real-mode Application Processor (AP) SMP bootstrap trampoline code at ``0x00008000``.
+2. **Kernel Binary Footprint**: The physical memory range spanning the loaded kernel binary (including ``.text``, ``.rodata``, ``.data`` and ``.bss``) is registered as reserved in the global allocation bitmap.
+3. **Initrd RAM Disk Spans**: The physical memory region holding the initial USTAR RAM disk image is preserved until unmounting.
+4. **Usable Physical Frames**: All remaining conventional RAM reported by BIOS/UEFI e820 tables is registered with the binary buddy allocator for dynamic page allocation.
