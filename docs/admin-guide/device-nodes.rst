@@ -1,16 +1,45 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
+Device Nodes & Peripheral Character Special Files
+=================================================
 
-Character Device Implementation
-===============================
+Virtual Device Filesystem Layout
+--------------------------------
 
-* ``null``: Discards all writes and returns EOF on read.
-* ``zero``: Supplies continuous zero bytes on read.
-* ``random``: Provides pseudo-random entropy bytes.
-* ``urandom``: Provides cryptographically secure random bytes.
-* ``tty``: Interactive terminal character stream interface.
-* ``ptmx``: Pseudoterminal multiplexer master endpoint.
-* ``sda``: Primary storage block device node alias (``ahci0``).
-* ``sdb``: Secondary EXT4 block device node alias (``ahci1``, mounted on ``/mnt/ext4``).
+The device filesystem (DevFS mounted at ``/dev``) exposes hardware devices and standard character pseudo-devices through unified VFS path nodes:
 
-Virtual directory enumeration (``SYS_GETDENTS``) is supported over ``/dev``, returning canonical directory entries for all active device nodes.
+Standard Character & Pseudo Devices
+-----------------------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 20 60
+
+   * - Path
+     - Major/Minor
+     - Semantics & Device Role
+   * - ``/dev/null``
+     - (1, 3)
+     - Discards all written data; returns 0 (EOF) on reads.
+   * - ``/dev/zero``
+     - (1, 5)
+     - Provides an infinite stream of zero bytes (``\0``).
+   * - ``/dev/random``
+     - (1, 8)
+     - Cryptographic true hardware entropy harvested from CPU timing jitter.
+   * - ``/dev/urandom``
+     - (1, 9)
+     - Non-blocking cryptographic pseudorandom bytes.
+   * - ``/dev/tty``
+     - (5, 0)
+     - Controlling terminal stream for current process group.
+   * - ``/dev/fb0``
+     - (29, 0)
+     - Linear graphical framebuffer memory window.
+
+Storage Block Devices
+---------------------
+
+* ``/dev/sda``: Primary master IDE/ATA storage block device.
+* ``/dev/sdb``: Secondary IDE storage device hosting EXT4 persistent filesystem.
+* ``/dev/ahci0``: Primary AHCI SATA solid-state or hard drive controller.

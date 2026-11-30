@@ -1,15 +1,34 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
+ProcFS Telemetry & Operational Inspection
+=========================================
 
-System Telemetry Nodes
-======================
+System Monitoring via Standard Utilities
+----------------------------------------
 
-* ``/proc/uptime``: Seconds since kernel boot.
-* ``/proc/meminfo``: RAM total, used, free and heap statistics.
-* ``/proc/buddyinfo``: Binary buddy page order fragmentation across physical memory zones.
-* ``/proc/slabinfo``: Slab object caches, active objects, tunables and slab counts.
-* ``/proc/vmstat``: Virtual memory counters, page fault events and TLB metrics.
-* ``/proc/daemons``: Background Ring 0 daemon operational telemetry (``[kthreadd]``, ``[kswapd0]``, ``[kflushd]``).
-* ``/proc/waitqueue``: Registered kernel wait queues, active waiter counts and wakeup telemetry.
-* ``/proc/workqueues``: Deferred kernel workqueue pools (``system_wq``, ``events_unbound``) and ``[kworker/0:0]`` execution metrics.
-* ``/proc/cpuinfo``: CPU model, core topology and feature flags.
+System administrators inspect kernel runtime telemetry directly through standard command-line utilities (such as ``cat``, ``ps``, ``sysinfo`` and ``df``) targeting the pseudo-filesystem mounted at ``/proc``:
+
+Operational Inspection Commands
+-------------------------------
+
+.. code-block:: bash
+
+   # Display processor architecture and CPUID security mitigation flags
+   cat /proc/cpuinfo
+
+   # Monitor physical RAM allocation, buddy pages and active page cache
+   cat /proc/meminfo
+
+   # Verify active virtual filesystem mount points and block devices
+   cat /proc/mounts
+
+   # Inspect active background Ring 0 daemons and writeback passes
+   cat /proc/daemons
+
+   # Monitor network packet throughput, drop counters and interface status
+   cat /proc/net/dev
+
+Process-Specific Diagnostics
+----------------------------
+
+Process internals are inspected by traversing numeric process directory trees (``/proc/[pid]/``), examining memory mappings (``maps``), command line invocation parameters (``cmdline``) and execution credentials (``status``).
