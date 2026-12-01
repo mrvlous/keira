@@ -18,19 +18,19 @@ documentation architecture:
 
 .. toctree::
    :maxdepth: 2
-   :caption: System Administration & Operations
+   :caption: System Administration \& Operations
 
    admin-guide/index
 
 .. toctree::
    :maxdepth: 2
-   :caption: Hardware Architecture & Bootstrap
+   :caption: Hardware Architecture \& Bootstrap
 
    arch/index
 
 .. toctree::
    :maxdepth: 2
-   :caption: Core Infrastructure & Primitives
+   :caption: Core Infrastructure \& Primitives
 
    core-api/index
 
@@ -42,7 +42,7 @@ documentation architecture:
 
 .. toctree::
    :maxdepth: 2
-   :caption: Process Scheduler & Concurrency
+   :caption: Process Scheduler \& Concurrency
 
    scheduler/index
 
@@ -54,13 +54,13 @@ documentation architecture:
 
 .. toctree::
    :maxdepth: 2
-   :caption: Filesystems & Storage Layer
+   :caption: Filesystems \& Storage Layer
 
    filesystems/index
 
 .. toctree::
    :maxdepth: 2
-   :caption: Networking & BSD Sockets
+   :caption: Networking \& BSD Sockets
 
    networking/index
 
@@ -72,13 +72,13 @@ documentation architecture:
 
 .. toctree::
    :maxdepth: 2
-   :caption: Security, Hardening & Enclaves
+   :caption: Security, Hardening \& Enclaves
 
    security/index
 
 .. toctree::
    :maxdepth: 2
-   :caption: Userspace API & System Calls
+   :caption: Userspace API \& System Calls
 
    userspace-api/index
 
@@ -90,13 +90,13 @@ documentation architecture:
 
 .. toctree::
    :maxdepth: 2
-   :caption: Userland C SDK & Utilities
+   :caption: Userland C SDK \& Utilities
 
    userland/index
 
 .. toctree::
    :maxdepth: 2
-   :caption: Development Process & Style
+   :caption: Development Process \& Style
 
    process/index
 
