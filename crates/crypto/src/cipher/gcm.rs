@@ -96,6 +96,10 @@ pub fn aes128_gcm_encrypt(
     aad: &[u8],
     out: &mut [u8],
 ) -> [u8; 16] {
+    assert!(
+        out.len() >= plaintext.len(),
+        "GCM output buffer smaller than plaintext"
+    );
     let cipher = Aes128::new(key);
 
     let mut h_block = [0u8; 16];
@@ -140,6 +144,10 @@ pub fn aes128_gcm_decrypt(
     tag: &[u8; 16],
     out: &mut [u8],
 ) -> bool {
+    if out.len() < ciphertext.len() {
+        return false;
+    }
+
     let cipher = Aes128::new(key);
 
     let mut h_block = [0u8; 16];
@@ -148,6 +156,22 @@ pub fn aes128_gcm_decrypt(
     let mut j0 = [0u8; 16];
     j0[..12].copy_from_slice(iv);
     j0[12..16].copy_from_slice(&1u32.to_be_bytes());
+
+    let mut calc_tag = ghash(&h_block, aad, ciphertext);
+
+    let mut e_j0 = j0;
+    cipher.encrypt_block(&mut e_j0);
+    for i in 0..16 {
+        calc_tag[i] ^= e_j0[i];
+    }
+
+    let mut diff = 0u8;
+    for i in 0..16 {
+        diff |= calc_tag[i] ^ tag[i];
+    }
+    if diff != 0 {
+        return false;
+    }
 
     let mut counter = j0;
     let mut offset = 0;
@@ -163,20 +187,7 @@ pub fn aes128_gcm_decrypt(
         offset += 16;
     }
 
-    let mut calc_tag = ghash(&h_block, aad, ciphertext);
-
-    let mut e_j0 = j0;
-    cipher.encrypt_block(&mut e_j0);
-    for i in 0..16 {
-        calc_tag[i] ^= e_j0[i];
-    }
-
-    let mut diff = 0u8;
-    for i in 0..16 {
-        diff |= calc_tag[i] ^ tag[i];
-    }
-
-    diff == 0
+    true
 }
 
 #[cfg(test)]
