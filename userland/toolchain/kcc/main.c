@@ -112,8 +112,10 @@ int main(int argc, char **argv) {
         }
     }
     if (last_slash >= 0) {
-        k_memcpy(cur_dir, source_path, last_slash);
-        cur_dir[last_slash] = '\0';
+        int copy_len =
+            (last_slash < (int)sizeof(cur_dir)) ? last_slash : ((int)sizeof(cur_dir) - 1);
+        k_memcpy(cur_dir, source_path, copy_len);
+        cur_dir[copy_len] = '\0';
     } else {
         cur_dir[0] = '.';
         cur_dir[1] = '\0';

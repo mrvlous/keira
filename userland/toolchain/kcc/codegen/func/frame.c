@@ -63,55 +63,61 @@ void emit_func_epilogue(int is_main) {
 }
 
 void emit_param_save(int param_idx, int local_offset) {
+    int short_disp = (local_offset >= -128 && local_offset <= 127);
 #if defined(__i386__) || defined(__i686__)
     int caller_arg_offset = 8 + param_idx * 4;
     emit_u8(0x8b);
-    emit_u8(0x45);
-    emit_u8((unsigned char)caller_arg_offset);
+    if (caller_arg_offset <= 127) {
+        emit_u8(0x45);
+        emit_u8((unsigned char)caller_arg_offset);
+    } else {
+        emit_u8(0x85);
+        emit_u32((unsigned int)caller_arg_offset);
+    }
     emit_u8(0x89);
-    emit_u8(0x45);
-    emit_u8((unsigned char)local_offset);
-#else
-    /* Store incoming register into [rbp + local_offset] */
-    switch (param_idx) {
-    case 0: /* rdi */
-        emit_u8(0x48);
-        emit_u8(0x89);
-        emit_u8(0x7d);
-        emit_u8((unsigned char)local_offset);
-        break;
-    case 1: /* rsi */
-        emit_u8(0x48);
-        emit_u8(0x89);
-        emit_u8(0x75);
-        emit_u8((unsigned char)local_offset);
-        break;
-    case 2: /* rdx */
-        emit_u8(0x48);
-        emit_u8(0x89);
-        emit_u8(0x55);
-        emit_u8((unsigned char)local_offset);
-        break;
-    case 3: /* rcx */
-        emit_u8(0x48);
-        emit_u8(0x89);
-        emit_u8(0x4d);
-        emit_u8((unsigned char)local_offset);
-        break;
-    case 4: /* r8 */
-        emit_u8(0x4c);
-        emit_u8(0x89);
+    if (short_disp) {
         emit_u8(0x45);
         emit_u8((unsigned char)local_offset);
+    } else {
+        emit_u8(0x85);
+        emit_u32((unsigned int)local_offset);
+    }
+#else
+    /* Store incoming register into [rbp + local_offset] */
+    unsigned char modrm_disp8 = 0;
+    unsigned char rex = 0x48;
+    switch (param_idx) {
+    case 0: /* rdi */
+        modrm_disp8 = 0x7d;
+        break;
+    case 1: /* rsi */
+        modrm_disp8 = 0x75;
+        break;
+    case 2: /* rdx */
+        modrm_disp8 = 0x55;
+        break;
+    case 3: /* rcx */
+        modrm_disp8 = 0x4d;
+        break;
+    case 4: /* r8 */
+        rex = 0x4c;
+        modrm_disp8 = 0x45;
         break;
     case 5: /* r9 */
-        emit_u8(0x4c);
-        emit_u8(0x89);
-        emit_u8(0x4d);
-        emit_u8((unsigned char)local_offset);
+        rex = 0x4c;
+        modrm_disp8 = 0x4d;
         break;
     default:
-        break;
+        return;
+    }
+    emit_u8(rex);
+    emit_u8(0x89);
+    if (short_disp) {
+        emit_u8(modrm_disp8);
+        emit_u8((unsigned char)local_offset);
+    } else {
+        emit_u8((unsigned char)(modrm_disp8 + 0x40));
+        emit_u32((unsigned int)local_offset);
     }
 #endif
 }

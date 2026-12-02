@@ -48,9 +48,16 @@ void emit_call(const char *name, int arg_count) {
     emit_u32(0);
 
     if (arg_count > 0) {
-        emit_u8(0x83);
-        emit_u8(0xc4);
-        emit_u8((unsigned char)(arg_count * 4));
+        int bytes = arg_count * 4;
+        if (bytes <= 127) {
+            emit_u8(0x83);
+            emit_u8(0xc4);
+            emit_u8((unsigned char)bytes);
+        } else {
+            emit_u8(0x81);
+            emit_u8(0xc4);
+            emit_u32((unsigned int)bytes);
+        }
     }
 
     if (patch_count < MAX_PATCHES) {
