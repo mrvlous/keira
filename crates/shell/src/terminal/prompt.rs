@@ -23,7 +23,6 @@ pub mod display {
     /// Print the kernel monitor shell prompt and record cursor position.
     pub fn print_prompt() {
         unsafe {
-
             vga::set_color(vga::Color::White, vga::Color::Black);
             vga::print_str("ring0@");
             let hlen = core::cmp::min(HOSTNAME_LEN, 32);

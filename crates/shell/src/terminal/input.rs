@@ -29,7 +29,6 @@ pub mod keyboard {
     #[no_mangle]
     pub extern "C" fn shell_handle_keypress(c: u8) {
         unsafe {
-
             if let Some(fg_pid) = keira_task::signal::get_foreground_job_pid() {
                 let termios = keira_io::tty::get_termios();
                 let is_canon = (termios.c_lflag & keira_io::tty::ICANON) != 0;
