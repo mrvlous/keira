@@ -15,6 +15,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -245,6 +246,9 @@ static int builtin_fg(int argc, char **argv) {
     int status = 0;
     pid_t target_pid = job->pid;
     job->state = JOB_EMPTY;
+    if (target_pid > 0) {
+        kill(target_pid, SIGCONT);
+    }
 
     pid_t ret = waitpid(target_pid, &status, 0);
     if (ret > 0 && WIFEXITED(status)) {
@@ -276,6 +280,9 @@ static int builtin_bg(int argc, char **argv) {
     }
 
     job->state = JOB_RUNNING;
+    if (job->pid > 0) {
+        kill(job->pid, SIGCONT);
+    }
     printf("[%d]+ %s\n", job->id, job->cmd);
     fflush(stdout);
     return 0;
