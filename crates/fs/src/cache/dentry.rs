@@ -18,6 +18,10 @@
 //! caching to eliminate redundant disk I/O and least-recently-used (LRU) eviction.
 
 use crate::vfs::types::FilesystemType;
+use keira_core::sync::{IrqSpinLock, LockRank};
+
+/// Lock protecting the global dentry cache and telemetry counters.
+pub static DENTRY_CACHE_LOCK: IrqSpinLock = IrqSpinLock::with_rank(LockRank::Vfs);
 
 /// Maximum length of a cached canonical path string.
 pub const DENTRY_PATH_MAX: usize = 96;
@@ -167,6 +171,7 @@ pub fn dcache_lookup(path: &str) -> Option<DentryLookupResult> {
         return None;
     }
     let hash = dentry_hash(norm);
+    let _guard = DENTRY_CACHE_LOCK.lock();
 
     unsafe {
         for entry in DENTRY_CACHE.iter_mut() {
@@ -204,6 +209,7 @@ pub fn dcache_add(path: &str, is_dir: bool, file_size: usize, fs_type: Filesyste
         return;
     }
     let hash = dentry_hash(norm);
+    let _guard = DENTRY_CACHE_LOCK.lock();
 
     unsafe {
         DENTRY_CLOCK = DENTRY_CLOCK.wrapping_add(1);
@@ -256,6 +262,7 @@ pub fn dcache_add_negative(path: &str) {
         return;
     }
     let hash = dentry_hash(norm);
+    let _guard = DENTRY_CACHE_LOCK.lock();
 
     unsafe {
         DENTRY_CLOCK = DENTRY_CLOCK.wrapping_add(1);
@@ -326,6 +333,7 @@ fn fill_dentry_slot(
 pub fn dcache_invalidate(path: &str) {
     let norm = normalize_dentry_path(path);
     let hash = dentry_hash(norm);
+    let _guard = DENTRY_CACHE_LOCK.lock();
 
     unsafe {
         for entry in DENTRY_CACHE.iter_mut() {
@@ -356,6 +364,7 @@ pub fn dcache_invalidate(path: &str) {
 ///
 /// Modifies the global mutable dentry cache table.
 pub unsafe fn dcache_clear() {
+    let _guard = DENTRY_CACHE_LOCK.lock();
     for entry in DENTRY_CACHE.iter_mut() {
         entry.flags = 0;
         entry.path_len = 0;
@@ -365,6 +374,7 @@ pub unsafe fn dcache_clear() {
 /// Retrieves real-time dentry cache telemetry metrics:
 /// `(hits, misses, negative_hits, evictions, active_positive, active_negative)`.
 pub fn dcache_stats() -> (u64, u64, u64, u64, usize, usize) {
+    let _guard = DENTRY_CACHE_LOCK.lock();
     unsafe {
         let mut active_pos = 0;
         let mut active_neg = 0;

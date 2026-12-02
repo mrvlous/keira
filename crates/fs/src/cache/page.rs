@@ -16,6 +16,11 @@
 //! Provides a resident 4096-byte page cache bridging the Virtual Filesystem (VFS)
 //! with physical memory frame allocation (PMM) and demand-paged address spaces.
 
+use keira_core::sync::{IrqSpinLock, LockRank};
+
+/// Lock protecting the global unified page cache pool and telemetry counters.
+pub static PAGE_CACHE_LOCK: IrqSpinLock = IrqSpinLock::with_rank(LockRank::Vfs);
+
 /// Granular page size matching CPU architectural frame size (4 KiB).
 pub const PAGE_SIZE: usize = 4096;
 
@@ -107,6 +112,7 @@ pub static mut PAGE_WRITEBACKS: u64 = 0;
 
 /// Retrieves telemetry statistics: `(hits, misses, evictions, writebacks, active_pages)`.
 pub fn get_page_cache_stats() -> (u64, u64, u64, u64, usize) {
+    let _guard = PAGE_CACHE_LOCK.lock();
     unsafe {
         let active = PAGE_CACHE.iter().filter(|e| e.is_valid()).count();
         (
@@ -125,6 +131,7 @@ pub fn get_page_cache_stats() -> (u64, u64, u64, u64, usize) {
 ///
 /// Modifies the global mutable page cache table.
 pub unsafe fn clear_page_cache() {
+    let _guard = PAGE_CACHE_LOCK.lock();
     for entry in PAGE_CACHE.iter_mut() {
         entry.flags = 0;
         entry.valid_len = 0;
@@ -137,6 +144,7 @@ pub unsafe fn clear_page_cache() {
 ///
 /// Scans and modifies matching entries in the global mutable page cache.
 pub unsafe fn invalidate_inode(device: u8, inode: u32) {
+    let _guard = PAGE_CACHE_LOCK.lock();
     for entry in PAGE_CACHE.iter_mut() {
         if entry.is_valid() && entry.device == device && entry.inode == inode {
             entry.flags = 0;
@@ -145,12 +153,7 @@ pub unsafe fn invalidate_inode(device: u8, inode: u32) {
     }
 }
 
-/// Finds the slot index of a cached page matching device, inode and page offset.
-///
-/// # Safety
-///
-/// Reads the global mutable page cache table and advances the access clock.
-pub unsafe fn find_page_index(device: u8, inode: u32, page_index: u32) -> Option<usize> {
+unsafe fn find_page_index_locked(device: u8, inode: u32, page_index: u32) -> Option<usize> {
     PAGE_CLOCK = PAGE_CLOCK.wrapping_add(1);
     for (idx, entry) in PAGE_CACHE.iter_mut().enumerate() {
         if entry.is_valid()
@@ -166,6 +169,16 @@ pub unsafe fn find_page_index(device: u8, inode: u32, page_index: u32) -> Option
     }
     PAGE_MISSES = PAGE_MISSES.wrapping_add(1);
     None
+}
+
+/// Finds the slot index of a cached page matching device, inode and page offset.
+///
+/// # Safety
+///
+/// Reads the global mutable page cache table and advances the access clock.
+pub unsafe fn find_page_index(device: u8, inode: u32, page_index: u32) -> Option<usize> {
+    let _guard = PAGE_CACHE_LOCK.lock();
+    find_page_index_locked(device, inode, page_index)
 }
 
 /// Reads data from a cached page into a caller-provided destination slice.
@@ -186,7 +199,8 @@ pub unsafe fn read_page(
         return None;
     }
 
-    let slot = find_page_index(device, inode, page_index)?;
+    let _guard = PAGE_CACHE_LOCK.lock();
+    let slot = find_page_index_locked(device, inode, page_index)?;
     let entry = &PAGE_CACHE[slot];
 
     if offset_in_page >= entry.valid_len {
@@ -250,6 +264,7 @@ pub unsafe fn insert_page(
     src: &[u8],
     dirty: bool,
 ) -> usize {
+    let _guard = PAGE_CACHE_LOCK.lock();
     PAGE_CLOCK = PAGE_CLOCK.wrapping_add(1);
 
     // If already exists, overwrite
@@ -307,9 +322,10 @@ pub unsafe fn write_page(
         return Err("Page cache write offset exceeds 4096-byte page boundary");
     }
 
+    let _guard = PAGE_CACHE_LOCK.lock();
     PAGE_CLOCK = PAGE_CLOCK.wrapping_add(1);
 
-    let slot = match find_page_index(device, inode, page_index) {
+    let slot = match find_page_index_locked(device, inode, page_index) {
         Some(s) => s,
         None => {
             // Allocate empty page
@@ -352,17 +368,27 @@ where
 {
     let mut flushed_count = 0;
 
-    for entry in PAGE_CACHE.iter_mut() {
-        if entry.is_valid() && entry.is_dirty() {
-            entry.flags |= PAGE_FLAG_LOCKED;
-            let res = flush_fn(
-                entry.device,
-                entry.inode,
-                entry.page_index,
-                &entry.data[..entry.valid_len],
-            );
-            entry.flags &= !PAGE_FLAG_LOCKED;
+    #[allow(clippy::needless_range_loop)]
+    for idx in 0..PAGE_CACHE_CAPACITY {
+        let snapshot = {
+            let _guard = PAGE_CACHE_LOCK.lock();
+            let entry = &mut PAGE_CACHE[idx];
+            if entry.is_valid() && entry.is_dirty() {
+                entry.flags |= PAGE_FLAG_LOCKED;
+                let mut buf = [0u8; PAGE_SIZE];
+                let vlen = entry.valid_len.min(PAGE_SIZE);
+                buf[..vlen].copy_from_slice(&entry.data[..vlen]);
+                Some((entry.device, entry.inode, entry.page_index, vlen, buf))
+            } else {
+                None
+            }
+        };
 
+        if let Some((device, inode, page_index, vlen, buf)) = snapshot {
+            let res = flush_fn(device, inode, page_index, &buf[..vlen]);
+            let _guard = PAGE_CACHE_LOCK.lock();
+            let entry = &mut PAGE_CACHE[idx];
+            entry.flags &= !PAGE_FLAG_LOCKED;
             if res.is_ok() {
                 entry.flags &= !PAGE_FLAG_DIRTY;
                 flushed_count += 1;
@@ -398,6 +424,7 @@ pub static mut KFLUSHD_LAST_TICKS: u64 = 0;
 
 /// Counts the number of valid cached pages currently flagged dirty.
 pub fn count_dirty_pages() -> usize {
+    let _guard = PAGE_CACHE_LOCK.lock();
     unsafe {
         PAGE_CACHE
             .iter()
@@ -459,6 +486,7 @@ pub unsafe fn kflushd_step() -> usize {
 ///
 /// Mutates page cache slot allocations and clears resident frame tracking.
 pub unsafe fn evict_clean_pages(max_pages: usize) -> usize {
+    let _guard = PAGE_CACHE_LOCK.lock();
     let mut reclaimed = 0;
 
     for entry in PAGE_CACHE.iter_mut() {

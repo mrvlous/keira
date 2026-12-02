@@ -119,9 +119,8 @@ pub mod node {
 
     pub fn is_dir(path: &str) -> bool {
         let mut sym_buf = [0u8; 128];
-        let actual_path = match crate::vfs::ops::symlink::resolve_symlinks(path, &mut sym_buf) {
-            Ok(p) => p,
-            Err(_) => path,
+        let Ok(actual_path) = crate::vfs::ops::symlink::resolve_symlinks(path, &mut sym_buf) else {
+            return false;
         };
         if let Some(res) = crate::cache::dcache_lookup(actual_path) {
             match res {
@@ -163,10 +162,7 @@ pub mod node {
 
     pub fn get_file_size(path: &str) -> Result<usize, &'static str> {
         let mut sym_buf = [0u8; 128];
-        let actual_path = match crate::vfs::ops::symlink::resolve_symlinks(path, &mut sym_buf) {
-            Ok(p) => p,
-            Err(_) => path,
-        };
+        let actual_path = crate::vfs::ops::symlink::resolve_symlinks(path, &mut sym_buf)?;
         let (clean_path, fs_type) = route_path(actual_path);
         match fs_type {
             FilesystemType::Initrd => tar::get_file_size(clean_path),
@@ -459,10 +455,7 @@ pub mod read {
 
     pub fn read_file(path: &str, buf: &mut [u8]) -> Result<usize, &'static str> {
         let mut sym_buf = [0u8; 128];
-        let actual_path = match crate::vfs::ops::symlink::resolve_symlinks(path, &mut sym_buf) {
-            Ok(p) => p,
-            Err(_) => path,
-        };
+        let actual_path = crate::vfs::ops::symlink::resolve_symlinks(path, &mut sym_buf)?;
         let (clean_path, fs_type) = route_path(actual_path);
         match fs_type {
             FilesystemType::Initrd => tar::read_file_content(clean_path, buf),
@@ -486,10 +479,7 @@ pub mod read {
         buf: &mut [u8],
     ) -> Result<usize, &'static str> {
         let mut sym_buf = [0u8; 128];
-        let actual_path = match crate::vfs::ops::symlink::resolve_symlinks(path, &mut sym_buf) {
-            Ok(p) => p,
-            Err(_) => path,
-        };
+        let actual_path = crate::vfs::ops::symlink::resolve_symlinks(path, &mut sym_buf)?;
         let (clean_path, fs_type) = route_path(actual_path);
         match fs_type {
             FilesystemType::Initrd => tar::read_file_offset(clean_path, offset, buf),
@@ -744,10 +734,7 @@ pub mod write {
 
     pub fn write_file(path: &str, content: &[u8]) -> Result<usize, &'static str> {
         let mut sym_buf = [0u8; 128];
-        let actual_path = match crate::vfs::ops::symlink::resolve_symlinks(path, &mut sym_buf) {
-            Ok(p) => p,
-            Err(_) => path,
-        };
+        let actual_path = crate::vfs::ops::symlink::resolve_symlinks(path, &mut sym_buf)?;
         let (clean_path, fs_type) = route_path(actual_path);
         crate::cache::dcache_invalidate(actual_path);
         match fs_type {
@@ -769,10 +756,7 @@ pub mod write {
         content: &[u8],
     ) -> Result<usize, &'static str> {
         let mut sym_buf = [0u8; 128];
-        let actual_path = match crate::vfs::ops::symlink::resolve_symlinks(path, &mut sym_buf) {
-            Ok(p) => p,
-            Err(_) => path,
-        };
+        let actual_path = crate::vfs::ops::symlink::resolve_symlinks(path, &mut sym_buf)?;
         let (clean_path, fs_type) = route_path(actual_path);
         crate::cache::dcache_invalidate(actual_path);
         match fs_type {
