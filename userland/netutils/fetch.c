@@ -495,6 +495,27 @@ static int perform_fetch(const char *prog, const char *initial_url, const char *
                             total_payload_bytes += (ssize_t)body_in_header;
                         }
                     }
+                    if ((size_t)n > hdr_copied && !(is_chunked && dec.done)) {
+                        size_t tail_len = (size_t)n - hdr_copied;
+                        if (is_chunked) {
+                            ssize_t em =
+                                emit_chunked_bytes(&dec, out_fd, chunk + hdr_copied, tail_len);
+                            if (em < 0) {
+                                write_err = 1;
+                                break;
+                            }
+                            total_payload_bytes += em;
+                        } else {
+                            if (write_all(out_fd, chunk + hdr_copied, tail_len) < 0) {
+                                write_err = 1;
+                                break;
+                            }
+                            total_payload_bytes += (ssize_t)tail_len;
+                        }
+                    }
+                    if (is_chunked && dec.done) {
+                        break;
+                    }
                 } else if (header_buf_len >= sizeof(header_buf) - 1) {
                     headers_parsed = 1;
                     out_fd = out_file ? open(out_file, O_WRONLY | O_CREAT | O_TRUNC, 0644)
