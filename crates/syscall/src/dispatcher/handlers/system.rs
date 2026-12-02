@@ -247,17 +247,34 @@ pub fn handle_settimeofday(arg1: u64) -> u64 {
 }
 
 /// Syscall 66: POSIX clock_gettime.
+#[cfg(target_arch = "x86")]
+#[repr(C, packed(4))]
+#[derive(Clone, Copy)]
+struct UserTimespec {
+    tv_sec: i64,
+    tv_nsec: i32,
+}
+
+#[cfg(not(target_arch = "x86"))]
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct UserTimespec {
+    tv_sec: i64,
+    tv_nsec: i64,
+}
+
+/// Syscall 66: Retrieve current time with nanosecond precision.
 pub fn handle_clock_gettime(arg1: u64, arg2: u64) -> u64 {
     let _clock_id = arg1 as u32;
     let tp_ptr = arg2;
     if tp_ptr == 0 {
         return errno_to_ret(EFAULT);
     }
-    let align = core::mem::align_of::<keira_arch::timers::Timespec>() as u64;
+    let align = core::mem::align_of::<UserTimespec>() as u64;
     if !tp_ptr.is_multiple_of(align) {
         return errno_to_ret(EINVAL);
     }
-    let size = core::mem::size_of::<keira_arch::timers::Timespec>();
+    let size = core::mem::size_of::<UserTimespec>();
     if let Err(e) = unsafe { validate_user_ptr(tp_ptr, size as u64, true) } {
         return errno_to_ret(e);
     }
@@ -271,7 +288,13 @@ pub fn handle_clock_gettime(arg1: u64, arg2: u64) -> u64 {
         let uptime = unsafe { get_uptime_ms() };
         ((uptime / 1000) as i64, ((uptime % 1000) * 1_000_000) as i64)
     };
-    let ts = keira_arch::timers::Timespec {
+    #[cfg(target_arch = "x86")]
+    let ts = UserTimespec {
+        tv_sec: sec,
+        tv_nsec: nsec as i32,
+    };
+    #[cfg(not(target_arch = "x86"))]
+    let ts = UserTimespec {
         tv_sec: sec,
         tv_nsec: nsec,
     };
@@ -284,31 +307,30 @@ pub fn handle_clock_gettime(arg1: u64, arg2: u64) -> u64 {
 
 /// Syscall 67: High resolution sleep with nanoseconds precision.
 pub fn handle_nanosleep(arg1: u64) -> u64 {
-    let req_ptr = arg1 as *const keira_arch::timers::Timespec;
-    if req_ptr.is_null() {
+    if arg1 == 0 {
         return errno_to_ret(EFAULT);
     }
-    let align = core::mem::align_of::<keira_arch::timers::Timespec>() as u64;
+    let align = core::mem::align_of::<UserTimespec>() as u64;
     if !arg1.is_multiple_of(align) {
         return errno_to_ret(EINVAL);
     }
-    let size = core::mem::size_of::<keira_arch::timers::Timespec>();
+    let size = core::mem::size_of::<UserTimespec>();
     if let Err(e) = unsafe { validate_user_ptr(arg1, size as u64, false) } {
         return errno_to_ret(e);
     }
-    let mut ts_bytes = [0u8; core::mem::size_of::<keira_arch::timers::Timespec>()];
+    let mut ts_bytes = [0u8; core::mem::size_of::<UserTimespec>()];
     if unsafe { copy_from_user(&mut ts_bytes, arg1) }.is_err() {
         return errno_to_ret(EFAULT);
     }
-    let req = unsafe {
-        core::ptr::read_unaligned(ts_bytes.as_ptr() as *const keira_arch::timers::Timespec)
-    };
-    if req.tv_sec < 0 || req.tv_nsec < 0 || req.tv_nsec >= 1_000_000_000 {
+    let req = unsafe { core::ptr::read_unaligned(ts_bytes.as_ptr() as *const UserTimespec) };
+    let tv_sec = req.tv_sec;
+    let tv_nsec = req.tv_nsec as i64;
+    if tv_sec < 0 || !(0..1_000_000_000).contains(&tv_nsec) {
         return errno_to_ret(EINVAL);
     }
-    let total_nanos = (req.tv_sec as u64)
+    let total_nanos = (tv_sec as u64)
         .saturating_mul(1_000_000_000)
-        .saturating_add(req.tv_nsec as u64);
+        .saturating_add(tv_nsec as u64);
     if total_nanos == 0 {
         return 0;
     }

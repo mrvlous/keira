@@ -277,7 +277,10 @@ pub fn handle_read(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         let task = &mut TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
             if t.fds[fd].is_open {
-                if t.fds[fd].is_pipe && !t.fds[fd].pipe_write {
+                if t.fds[fd].is_pipe {
+                    if t.fds[fd].pipe_write {
+                        return errno_to_ret(EBADF);
+                    }
                     let mut kernel_buf = [0u8; 1024];
                     let to_read = (len as usize).min(kernel_buf.len());
                     let pipe_id = t.fds[fd].pipe_id;

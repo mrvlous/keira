@@ -561,12 +561,14 @@ pub mod dispatch {
                     {
                         (*mut_frame).eip = handler as u32;
                         let new_esp = (rsp.saturating_sub(16)) & !0xF;
-                        let stack_ptr = (new_esp as usize) as *mut u32;
-                        if !stack_ptr.is_null() {
+                        if crate::user_copy::validate_user_ptr(new_esp as u64, 8, true).is_ok() {
+                            let stack_ptr = (new_esp as usize) as *mut u32;
                             *stack_ptr.add(1) = sig;
+                            (*mut_frame).user_esp = new_esp as u32;
+                            return;
                         }
-                        (*mut_frame).user_esp = new_esp as u32;
                     }
+                    #[cfg(target_arch = "x86_64")]
                     return;
                 }
             }
