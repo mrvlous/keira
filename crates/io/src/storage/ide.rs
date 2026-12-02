@@ -162,9 +162,10 @@ pub mod driver {
             }
         }
 
-        let buf_u16 = buffer.as_mut_ptr() as *mut u16;
         for i in 0..256 {
-            *buf_u16.add(i) = inw(IDE_DATA);
+            let bytes = inw(IDE_DATA).to_le_bytes();
+            buffer[i * 2] = bytes[0];
+            buffer[i * 2 + 1] = bytes[1];
         }
 
         Ok(())
@@ -206,9 +207,9 @@ pub mod driver {
             }
         }
 
-        let buf_u16 = buffer.as_ptr() as *const u16;
         for i in 0..256 {
-            outw(IDE_DATA, *buf_u16.add(i));
+            let word = u16::from_le_bytes([buffer[i * 2], buffer[i * 2 + 1]]);
+            outw(IDE_DATA, word);
         }
 
         ide_wait_ready()?;

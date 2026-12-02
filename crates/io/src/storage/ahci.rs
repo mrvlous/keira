@@ -64,6 +64,7 @@ pub mod device {
         }
 
         fn flush(&self) -> Result<(), &'static str> {
+            let _guard = AHCI_IO_LOCK.lock();
             unsafe { sata_flush_cache_slot(self.dev_index, self.port_num) }
         }
     }
