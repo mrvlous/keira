@@ -330,7 +330,7 @@ pub mod wait {
                 continue;
             }
 
-            core::arch::asm!("sti; int 32; cli");
+            core::arch::asm!("sti; int 32");
             crate::wait::CHILD_EXIT_WQ.finish_wait(parent_idx);
         }
     }

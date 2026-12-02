@@ -54,6 +54,16 @@ pub mod tick {
         };
 
         let core_id = keira_arch::cpu::get_current_core_id();
+        #[cfg(target_arch = "x86_64")]
+        let current_idx = {
+            let percpu_idx = keira_arch::cpu::get_current_percpu().current_task_id as usize;
+            if percpu_idx < TASKS.len() {
+                percpu_idx
+            } else {
+                CURRENT_TASK_IDX
+            }
+        };
+        #[cfg(not(target_arch = "x86_64"))]
         let current_idx = CURRENT_TASK_IDX;
 
         if let Some(ref mut task) = TASKS[current_idx] {

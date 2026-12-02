@@ -238,7 +238,7 @@ pub mod clone {
                 && ptid != 0
                 && ptid.is_multiple_of(4)
                 && (0x1000..0x0000_8000_0000_0000).contains(&ptid)
-                && vmm::handle_page_fault(ptid, 2, 0)
+                && vmm::handle_page_fault(ptid, 3, 0)
             {
                 let uptr = ptid as *mut u32;
                 core::ptr::write(uptr, slot_idx as u32);
@@ -248,7 +248,7 @@ pub mod clone {
                 && ctid != 0
                 && ctid.is_multiple_of(4)
                 && (0x1000..0x0000_8000_0000_0000).contains(&ctid)
-                && vmm::handle_page_fault(ctid, 2, 0)
+                && vmm::handle_page_fault(ctid, 3, 0)
             {
                 let uptr = ctid as *mut u32;
                 core::ptr::write(uptr, slot_idx as u32);
