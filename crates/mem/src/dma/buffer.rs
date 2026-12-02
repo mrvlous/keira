@@ -30,7 +30,16 @@ pub mod allocator {
     }
 
     pub fn alloc_dma_buffer(size: usize) -> Result<DmaBuffer, &'static str> {
-        let frame = pmm::alloc_frame().ok_or("Out of physical frames for DMA buffer")?;
+        if size == 0 {
+            return Err("DMA buffer size must be non-zero");
+        }
+        let pages = size.div_ceil(pmm::PAGE_SIZE as usize);
+        let frame = if pages <= 1 {
+            pmm::alloc_frame()
+        } else {
+            pmm::alloc_contiguous_frames(pages)
+        }
+        .ok_or("Out of physical frames for DMA buffer")?;
         Ok(DmaBuffer {
             vaddr: frame,
             paddr: frame,
