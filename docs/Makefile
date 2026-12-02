@@ -75,7 +75,8 @@ linkcheck: ## Verify integrity of external hyperlinks in documentation
 latexpdf pdf pdfdocs: ## Compile PDF documentation via LaTeX (if pdflatex is installed)
 	@$(LOG_INFO) "Compiling PDF documentation via Sphinx LaTeX builder..."
 	$(Q)$(SPHINXBUILD) -b latex "$(SOURCEDIR)" "$(BUILDDIR)/latex" $(SPHINXOPTS) $(O)
-	$(Q)$(MAKE) -C "$(BUILDDIR)/latex" all-pdf
+	$(Q)sed -i 's/\\RequirePackage{array}\[=v2.6\]/\\RequirePackage{array}/g' "$(BUILDDIR)/latex/sphinxlatextables.sty"
+	$(Q)$(MAKE) -C "$(BUILDDIR)/latex" all-pdf LATEXMKOPTS="-interaction=nonstopmode"
 	@$(LOG_DONE) "PDF documentation build complete: $(BUILDDIR)/latex/"
 
 lint check-style: ## Verify all documentation files for SPDX and style compliance
