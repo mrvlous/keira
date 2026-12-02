@@ -6,7 +6,7 @@ Interactive Line Editor & History Buffer
 Line Editing Architecture
 -------------------------
 
-The supervisor console line editor in ``crates/shell/src/editor/`` provides interactive command editing across serial UART and VGA text displays.
+The supervisor console line editor in ``crates/shell/src/terminal/input.rs`` and ``crates/shell/src/history/`` provides interactive command editing across serial UART and VGA text displays.
 
 Interactive Editing Keystrokes
 ------------------------------

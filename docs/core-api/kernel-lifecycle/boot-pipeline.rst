@@ -6,7 +6,7 @@ Kernel Boot Sequence & Initialization Pipeline
 Multistage Bootstrap Architecture
 ---------------------------------
 
-The kernel boot pipeline in ``crates/kernel/src/`` transitions the machine from bare-metal firmware state into a fully preemptive multitasking operating system:
+The kernel boot pipeline in ``crates/kernel/src/`` transitions the machine from bare-metal firmware state into a fully preemptive multitasking monolithic kernel environment:
 
 1. **Firmware Entry & Trampolines**: GRUB/Multiboot2 loads the kernel binary into physical RAM, passing pointer to Multiboot2 information tags in ``EBX``.
 2. **Early GDT & IDT Configuration**: Constructs 64-bit Global Descriptor Table (GDT), Task State Segment (TSS) and Interrupt Descriptor Table (IDT) with exception trap gates.
