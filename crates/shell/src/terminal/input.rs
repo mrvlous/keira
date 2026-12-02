@@ -18,11 +18,10 @@ pub mod keyboard {
 
     use super::keys::{KEY_DOWN, KEY_UP};
     use crate::autocomplete::handle_autocomplete;
-    use crate::editor::editor_handle_keypress;
     use crate::history::history_load;
     use crate::state::session::{
         BUFFER_LEN, BUFFER_SIZE, COMMAND_READY, HISTORY_COUNT, HISTORY_INDEX, HISTORY_SIZE,
-        INPUT_BUFFER, IN_EDITOR_MODE, PROMPT_COL, PROMPT_ROW,
+        INPUT_BUFFER, PROMPT_COL, PROMPT_ROW,
     };
     use crate::terminal::prompt::display::print_prompt;
 
@@ -30,10 +29,6 @@ pub mod keyboard {
     #[no_mangle]
     pub extern "C" fn shell_handle_keypress(c: u8) {
         unsafe {
-            if IN_EDITOR_MODE {
-                editor_handle_keypress(c);
-                return;
-            }
 
             if let Some(fg_pid) = keira_task::signal::get_foreground_job_pid() {
                 let termios = keira_io::tty::get_termios();

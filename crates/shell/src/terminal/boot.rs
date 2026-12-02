@@ -18,9 +18,7 @@ pub mod pending {
 
     use crate::executor::dispatch::entry::execute_command;
     use crate::history::storage::history_push;
-    use crate::state::session::{
-        BUFFER_LEN, COMMAND_READY, HISTORY_INDEX, INPUT_BUFFER, IN_EDITOR_MODE,
-    };
+    use crate::state::session::{BUFFER_LEN, COMMAND_READY, HISTORY_INDEX, INPUT_BUFFER};
     use crate::terminal::prompt::display::print_prompt;
 
     /// Process any pending shell commands and reap orphaned zombies.
@@ -57,10 +55,7 @@ pub mod pending {
             keira_io::tty::flush_tty();
             keira_io::ps2::flush_input_queue();
 
-            let in_ed = &raw const IN_EDITOR_MODE;
-            if !*in_ed {
-                print_prompt();
-            }
+            print_prompt();
         }
     }
 }

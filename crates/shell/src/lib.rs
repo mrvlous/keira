@@ -11,7 +11,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 // GNU General Public License for more details.
 
-//! Interactive system shell, text editor, tab auto-completion and native commands.
+//! Interactive supervisor shell, tab auto-completion and native diagnostic commands.
 
 #![no_std]
 #![allow(static_mut_refs)]
@@ -19,7 +19,6 @@
 pub mod args;
 pub mod autocomplete;
 pub mod cmds;
-pub mod editor;
 pub mod executor;
 pub mod history;
 pub mod state;
@@ -31,7 +30,6 @@ mod tests;
 pub use args::{CliArgs, MAX_ARG_TOKENS};
 pub use autocomplete::handle_autocomplete;
 pub use cmds::proc::task::run::run_user_program;
-pub use editor::{editor_handle_keypress, editor_redraw, editor_save_file, editor_start};
 pub use executor::{
     execute_command, execute_command_inner, execute_pipeline, execute_with_redirection,
 };

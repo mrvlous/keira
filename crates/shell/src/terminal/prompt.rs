@@ -17,16 +17,12 @@ pub mod display {
     use keira_io::vga;
 
     use crate::state::session::{
-        HOSTNAME, HOSTNAME_LEN, IN_EDITOR_MODE, PROMPT_COL, PROMPT_ROW, SHELL_PATH, SHELL_PATH_LEN,
+        HOSTNAME, HOSTNAME_LEN, PROMPT_COL, PROMPT_ROW, SHELL_PATH, SHELL_PATH_LEN,
     };
 
     /// Print the kernel monitor shell prompt and record cursor position.
     pub fn print_prompt() {
         unsafe {
-            let in_ed = &raw const IN_EDITOR_MODE;
-            if *in_ed {
-                return;
-            }
 
             vga::set_color(vga::Color::White, vga::Color::Black);
             vga::print_str("ring0@");
