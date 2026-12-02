@@ -144,7 +144,8 @@ int vsscanf(const char *str, const char *format, va_list ap) {
                 break;
             char *out = va_arg(ap, char *);
             if (out)
-                *out = *str++;
+                *out = *str;
+            str++;
             matched++;
             format++;
         } else {

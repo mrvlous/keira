@@ -98,13 +98,16 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap) {
                 num_buf[nidx++] = '0';
             } else {
                 int neg = 0;
+                unsigned long long uval;
                 if (val < 0) {
                     neg = 1;
-                    val = -val;
+                    uval = (unsigned long long)(-(val + 1)) + 1ULL;
+                } else {
+                    uval = (unsigned long long)val;
                 }
-                while (val > 0 && nidx < 30) {
-                    num_buf[nidx++] = '0' + (val % 10);
-                    val /= 10;
+                while (uval > 0 && nidx < 30) {
+                    num_buf[nidx++] = '0' + (int)(uval % 10);
+                    uval /= 10;
                 }
                 if (neg)
                     num_buf[nidx++] = '-';
@@ -156,6 +159,7 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap) {
             }
             format++;
         } else if (*format == 'x' || *format == 'X' || *format == 'p') {
+            int upper = (*format == 'X');
             unsigned long long val = is_long_long ? va_arg(ap, unsigned long long)
                                      : is_long    ? (unsigned long long)va_arg(ap, unsigned long)
                                      : (*format == 'p')
@@ -168,7 +172,7 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap) {
             } else {
                 while (val > 0 && nidx < 30) {
                     int d = val & 0xF;
-                    num_buf[nidx++] = (d < 10) ? ('0' + d) : ('a' + d - 10);
+                    num_buf[nidx++] = (d < 10) ? ('0' + d) : ((upper ? 'A' : 'a') + d - 10);
                     val >>= 4;
                 }
             }

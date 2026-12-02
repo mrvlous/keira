@@ -20,6 +20,9 @@ int fseek(FILE *stream, long offset, int whence) {
     if (!stream)
         return -1;
 
+    if (whence == SEEK_CUR && stream->rend > stream->rpos)
+        offset -= (long)(stream->rend - stream->rpos);
+
     fflush(stream);
     stream->rpos = 0;
     stream->rend = 0;
