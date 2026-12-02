@@ -446,12 +446,16 @@ pub mod runtime {
             #[cfg(all(target_os = "none", target_arch = "x86_64"))]
             {
                 let active = keira_mem::vmm::active_pml4();
-                if RINGS[slot].sq_frame != 0 && RINGS[slot].pml4_phys == active {
-                    let _ = keira_mem::vmm::unmap_page(RINGS[slot].user_sq_va);
-                    keira_arch::cpu::invlpg(RINGS[slot].user_sq_va as usize);
-                    let _ = keira_mem::vmm::unmap_page(RINGS[slot].user_cq_va);
-                    keira_arch::cpu::invlpg(RINGS[slot].user_cq_va as usize);
+                if RINGS[slot].sq_frame != 0 {
+                    if RINGS[slot].pml4_phys == active {
+                        let _ = keira_mem::vmm::unmap_page(RINGS[slot].user_sq_va);
+                        keira_arch::cpu::invlpg(RINGS[slot].user_sq_va as usize);
+                        let _ = keira_mem::vmm::unmap_page(RINGS[slot].user_cq_va);
+                        keira_arch::cpu::invlpg(RINGS[slot].user_cq_va as usize);
+                    }
                     keira_mem::pmm::free_frame(RINGS[slot].sq_frame);
+                }
+                if RINGS[slot].cq_frame != 0 {
                     keira_mem::pmm::free_frame(RINGS[slot].cq_frame);
                 }
             }
@@ -583,7 +587,7 @@ pub mod runtime {
                 let len = sqe.len as usize;
                 let off = sqe.off;
 
-                if !is_valid_user_buf(sqe.addr, len, true) {
+                if !is_valid_user_buf(sqe.addr, len, false) {
                     cqe.res = -14; // -EFAULT
                     return cqe;
                 }
@@ -729,6 +733,9 @@ pub mod runtime {
             let ring = &mut RINGS[slot];
             if !ring.in_use {
                 return Err("Ring not initialized");
+            }
+            if ring.owner_pid != 0 && ring.owner_pid != keira_task::scheduler::CURRENT_TASK_IDX {
+                return Err("Permission denied");
             }
 
             let sq_head = ring.sq_head.load(Ordering::Acquire);
