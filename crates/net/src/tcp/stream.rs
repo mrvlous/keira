@@ -179,7 +179,12 @@ pub mod client {
                     if (tcp_flags & 0x04) != 0 {
                         return Err("Connection refused by peer");
                     }
-                    if (tcp_flags & 0x12) == 0x12 || (tcp_flags & 0x02) != 0 {
+                    if (tcp_flags & 0x12) == 0x12 {
+                        let ack_num =
+                            u32::from_be_bytes([rx_buf[42], rx_buf[43], rx_buf[44], rx_buf[45]]);
+                        if ack_num != initial_seq.wrapping_add(1) {
+                            continue;
+                        }
                         let server_seq =
                             u32::from_be_bytes([rx_buf[38], rx_buf[39], rx_buf[40], rx_buf[41]]);
                         let ack_seq = server_seq.wrapping_add(1);

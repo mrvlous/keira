@@ -17,6 +17,7 @@
 pub mod table {
     use crate::socket::handle::{SocketEntry, MAX_SOCKETS, SOCKET_BUF_SIZE, SOCKET_TX_BUF_SIZE};
     use crate::tcp::state::{get_next_src_port, TcpState};
+    use crate::SOCK_STREAM;
 
     pub static mut SOCKET_TABLE: [SocketEntry; MAX_SOCKETS] = [SocketEntry::empty(); MAX_SOCKETS];
     pub static mut NEXT_SOCKET_ID: u32 = 1;
@@ -260,7 +261,7 @@ pub mod table {
                         slot.local_ip = crate::driver::loopback::LOOPBACK_IP;
                     } else {
                         slot.local_ip = [10, 0, 2, 15];
-                        if crate::driver::e1000::E1000_FOUND {
+                        if crate::driver::e1000::E1000_FOUND && slot.socket_type == SOCK_STREAM {
                             match crate::tcp::stream::client::tcp_connect(
                                 ip,
                                 port,
@@ -435,7 +436,7 @@ pub mod table {
                     return Ok(to_write);
                 }
 
-                if crate::driver::e1000::E1000_FOUND && len > 0 {
+                if crate::driver::e1000::E1000_FOUND && len > 0 && slot.socket_type == SOCK_STREAM {
                     if slot.remote_seq == 0 {
                         let _ = crate::tcp::stream::client::tcp_connect(
                             slot.remote_ip,
@@ -643,7 +644,7 @@ pub mod table {
         let id = sockfd as u32;
         for slot in SOCKET_TABLE.iter() {
             if slot.in_use && slot.id == id {
-                return slot.rx_len > 0 || slot.is_connected;
+                return slot.rx_len > 0 || slot.fin_received;
             }
         }
         false

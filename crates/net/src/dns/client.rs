@@ -255,15 +255,17 @@ pub mod client {
             NEXT_DNS_EVICT_SLOT.fetch_add(1, Ordering::Relaxed) % cap
         });
 
-        let len = core::cmp::min(domain_bytes.len(), 64);
-        DNS_CACHE[target_slot].domain[..len].copy_from_slice(&domain_bytes[..len]);
-        DNS_CACHE[target_slot].domain_len = len;
-        DNS_CACHE[target_slot].ip = final_ip;
-        DNS_CACHE[target_slot].hits = 1;
-        DNS_CACHE[target_slot].valid = true;
+        if domain_bytes.len() <= 64 {
+            let len = domain_bytes.len();
+            DNS_CACHE[target_slot].domain[..len].copy_from_slice(&domain_bytes[..len]);
+            DNS_CACHE[target_slot].domain_len = len;
+            DNS_CACHE[target_slot].ip = final_ip;
+            DNS_CACHE[target_slot].hits = 1;
+            DNS_CACHE[target_slot].valid = true;
 
-        if target_slot >= DNS_CACHE_COUNT {
-            DNS_CACHE_COUNT = target_slot + 1;
+            if target_slot >= DNS_CACHE_COUNT {
+                DNS_CACHE_COUNT = target_slot + 1;
+            }
         }
 
         Ok(final_ip)
