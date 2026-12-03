@@ -292,6 +292,8 @@ static int is_space(char c) {
     return c == ' ' || c == '\t' || c == '\r' || c == '\n';
 }
 
+static int sh_tok_quoted[SH_MAX_ARGS];
+
 static int tokenize_line(char *line, char **argv, int max_args) {
     int argc = 0;
     char *p = line;
@@ -309,21 +311,29 @@ static int tokenize_line(char *line, char **argv, int max_args) {
             break;
         }
 
-        if (*p == '"' || *p == '\'') {
-            char quote = *p++;
-            argv[argc++] = p;
-            while (*p && *p != quote) {
+        char *dst = p;
+        int saw_quote = 0;
+        char quote = 0;
+        argv[argc] = dst;
+        while (*p && (quote || !is_space(*p))) {
+            if (!quote && (*p == '"' || *p == '\'')) {
+                quote = *p++;
+                saw_quote = 1;
+            } else if (quote && *p == quote) {
+                quote = 0;
                 p++;
-            }
-            if (*p) {
-                *p++ = '\0';
-            }
-        } else {
-            argv[argc++] = p;
-            while (*p && !is_space(*p)) {
-                p++;
+            } else {
+                *dst++ = *p++;
             }
         }
+        if (*p) {
+            p++;
+        }
+        *dst = '\0';
+        if (argc < SH_MAX_ARGS) {
+            sh_tok_quoted[argc] = saw_quote;
+        }
+        argc++;
     }
     argv[argc] = NULL;
     return argc;
@@ -838,7 +848,7 @@ static int execute_single_command(int argc, char **argv, int is_background) {
         return 0;
     }
 
-    if (argc > 0 && strcmp(argv[argc - 1], "&") == 0) {
+    if (argc > 0 && strcmp(argv[argc - 1], "&") == 0 && !sh_tok_quoted[argc - 1]) {
         is_background = 1;
         argv[argc - 1] = NULL;
         argc--;
