@@ -242,7 +242,13 @@ pub fn reload_cr3() {
 /// If `vaddr == 0`, flushes the entire TLB via CR3 reload on all cores.
 pub fn tlb_shootdown(vaddr: u64) {
     TLB_SHOOTDOWN_COUNT.fetch_add(1, Ordering::Relaxed);
-    let online_cores = unsafe { SMP_CORES_COUNT };
+    let online_cores = unsafe {
+        SMP_CORES[..SMP_CORES_COUNT]
+            .iter()
+            .filter(|c| matches!(c, Some(info) if info.status == CoreStatus::Online))
+            .count()
+            .max(1)
+    };
 
     if online_cores <= 1 {
         // Fast path for uniprocessor mode: local invalidation only
