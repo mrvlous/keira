@@ -50,6 +50,7 @@ pub mod types {
         pub item_count: usize,
         pub active: bool,
         pub total_polls: u64,
+        pub owner_pid: usize,
     }
 }
 
@@ -76,12 +77,41 @@ pub mod engine {
                         item_count: 0,
                         active: true,
                         total_polls: 0,
+                        owner_pid: keira_task::scheduler::CURRENT_TASK_IDX,
                     });
                     return Ok(epfd as u64);
                 }
             }
         }
         Err("Max epoll instances reached")
+    }
+
+    /// Closes an epoll instance by descriptor ID, freeing its slot in `EPOLL_TABLE`.
+    pub fn close_epoll(epfd: i32) -> bool {
+        unsafe {
+            for slot in EPOLL_TABLE.iter_mut() {
+                if let Some(inst) = slot {
+                    if inst.epfd == epfd {
+                        *slot = None;
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    /// Releases any active epoll instances owned by `pid` during task teardown.
+    pub fn cleanup_epoll_for_pid(pid: usize) {
+        unsafe {
+            for slot in EPOLL_TABLE.iter_mut() {
+                if let Some(inst) = slot {
+                    if inst.owner_pid == pid {
+                        *slot = None;
+                    }
+                }
+            }
+        }
     }
 
     pub fn sys_epoll_ctl(epfd: i32, op: i32, fd: i32, event_ptr: u64) -> Result<u64, &'static str> {

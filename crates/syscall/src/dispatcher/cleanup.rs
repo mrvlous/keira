@@ -41,5 +41,6 @@ pub fn syscall_task_cleanup_hook(pid: usize) {
         }
         keira_ipc::cleanup_futex_waiters_for_pid(pid as u32);
         keira_ipc::uring::cleanup_rings_for_pid(pid);
+        keira_ipc::event::cleanup_epoll_for_pid(pid);
     }
 }
