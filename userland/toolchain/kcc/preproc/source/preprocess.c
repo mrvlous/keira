@@ -32,7 +32,13 @@ static int is_ident_start(char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
 }
 
-static void get_dir_of_path(const char *path, char *out_dir) {
+static void get_dir_of_path(const char *path, char *out_dir, int out_cap) {
+    if (out_cap <= 1) {
+        if (out_cap == 1) {
+            out_dir[0] = '\0';
+        }
+        return;
+    }
     int len = k_strlen(path);
     int last_slash = -1;
     int i;
@@ -42,12 +48,37 @@ static void get_dir_of_path(const char *path, char *out_dir) {
         }
     }
     if (last_slash >= 0) {
-        k_memcpy(out_dir, path, last_slash);
-        out_dir[last_slash] = '\0';
+        int copy_len = (last_slash < out_cap) ? last_slash : (out_cap - 1);
+        k_memcpy(out_dir, path, copy_len);
+        out_dir[copy_len] = '\0';
     } else {
         out_dir[0] = '.';
         out_dir[1] = '\0';
     }
+}
+
+static int join_bounded_path(char *dst, int cap, const char *prefix, int add_slash,
+                             const char *suffix) {
+    int pos = 0;
+    int plen = prefix ? k_strlen(prefix) : 0;
+    int slen = suffix ? k_strlen(suffix) : 0;
+    int need_slash = (add_slash && plen > 0 && prefix[plen - 1] != '/') ? 1 : 0;
+    if (plen + need_slash + slen >= cap) {
+        return -1;
+    }
+    if (plen > 0) {
+        k_memcpy(dst, prefix, plen);
+        pos += plen;
+    }
+    if (need_slash) {
+        dst[pos++] = '/';
+    }
+    if (slen > 0) {
+        k_memcpy(dst + pos, suffix, slen);
+        pos += slen;
+    }
+    dst[pos] = '\0';
+    return 0;
 }
 
 static int is_current_branch_active(void) {
@@ -263,37 +294,29 @@ int preprocess_source(const char *input, char *output, int max_out, const char *
                     continue;
                 }
 
-                char full_path[160];
+                char full_path[160] = {0};
                 int in_fd = -1;
 
                 if (term == '"') {
                     int c_len = k_strlen(cur_dir);
-                    if (c_len > 0 && cur_dir[0] != '.') {
-                        k_strcpy(full_path, cur_dir);
-                        if (full_path[c_len - 1] != '/') {
-                            full_path[c_len] = '/';
-                            full_path[c_len + 1] = '\0';
-                        }
-                        int fl = k_strlen(full_path);
-                        k_strcpy(full_path + fl, target);
+                    if (c_len > 0 && cur_dir[0] != '.' &&
+                        join_bounded_path(full_path, sizeof(full_path), cur_dir, 1, target) == 0) {
                         in_fd = sys_open(full_path, 0, 0);
                     }
                 }
 
-                if (in_fd < 0) {
-                    k_strcpy(full_path, "/include/");
-                    k_strcpy(full_path + 9, target);
+                if (in_fd < 0 &&
+                    join_bounded_path(full_path, sizeof(full_path), "/include/", 0, target) == 0) {
                     in_fd = sys_open(full_path, 0, 0);
                 }
 
-                if (in_fd < 0) {
-                    k_strcpy(full_path, "/include/sys/");
-                    k_strcpy(full_path + 13, target);
+                if (in_fd < 0 && join_bounded_path(full_path, sizeof(full_path), "/include/sys/", 0,
+                                                   target) == 0) {
                     in_fd = sys_open(full_path, 0, 0);
                 }
 
-                if (in_fd < 0) {
-                    k_strcpy(full_path, target);
+                if (in_fd < 0 &&
+                    join_bounded_path(full_path, sizeof(full_path), "", 0, target) == 0) {
                     in_fd = sys_open(full_path, 0, 0);
                 }
 
@@ -305,7 +328,7 @@ int preprocess_source(const char *input, char *output, int max_out, const char *
 
                     if (r > 0) {
                         char next_dir[128];
-                        get_dir_of_path(full_path, next_dir);
+                        get_dir_of_path(full_path, next_dir, sizeof(next_dir));
 
                         include_depth++;
                         int sub_len = preprocess_source(inc_buf, output + out_idx,
