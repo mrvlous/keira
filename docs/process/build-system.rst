@@ -71,10 +71,10 @@ Keira provides native support for both 64-bit Long Mode (``x86_64``) and 32-bit 
 Cargo Target Specifications & Compiler Flags
 ============================================
 
-Because Keira runs directly on bare metal without an underlying host operating system, it uses custom JSON target specifications located in ``targets/x86/``:
+Because Keira runs directly on bare metal without an underlying host kernel, it uses custom JSON target specifications located in ``targets/x86/``:
 
-Key Compiler Flags (.cargo/config.toml & Make invocations):
------------------------------------------------------------
+Key Compiler Flags (Make Invocations):
+---------------------------------------
 
 * ``-Zjson-target-spec``: Enables loading of custom target definition files without requiring upstream Rust compiler target additions.
 * ``-Zbuild-std=core,compiler_builtins``: Compiles pure ``core`` and ``compiler_builtins`` from source for the target architecture.
