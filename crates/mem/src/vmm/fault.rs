@@ -209,6 +209,7 @@ pub mod handler {
                 if (vma.prot & PROT_WRITE) != 0 {
                     flags |= PAGE_WRITABLE;
                 }
+                #[cfg(target_arch = "x86_64")]
                 if (vma.prot & PROT_EXEC) == 0 {
                     flags |= PAGE_NO_EXECUTE;
                 }

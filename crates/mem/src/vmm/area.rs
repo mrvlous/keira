@@ -692,6 +692,7 @@ pub mod ops {
         if (prot & PROT_WRITE) != 0 {
             page_flags |= PAGE_WRITABLE;
         }
+        #[cfg(target_arch = "x86_64")]
         if (prot & PROT_EXEC) == 0 {
             page_flags |= PAGE_NO_EXECUTE;
         }
@@ -1019,6 +1020,7 @@ pub mod ops {
         if (prot & PROT_WRITE) != 0 {
             page_flags |= PAGE_WRITABLE;
         }
+        #[cfg(target_arch = "x86_64")]
         if (prot & PROT_EXEC) == 0 {
             page_flags |= PAGE_NO_EXECUTE;
         }
@@ -1028,6 +1030,7 @@ pub mod ops {
             if (orig_vma.prot & PROT_WRITE) != 0 {
                 f |= PAGE_WRITABLE;
             }
+            #[cfg(target_arch = "x86_64")]
             if (orig_vma.prot & PROT_EXEC) == 0 {
                 f |= PAGE_NO_EXECUTE;
             }
