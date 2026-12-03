@@ -170,6 +170,23 @@ pub mod driver {
         core::arch::asm!("mfence", options(nostack, preserves_flags));
     }
 
+    unsafe fn recover_port_cmd_engine(port: usize) {
+        let cmd = read_port(port, PORT_REG_CMD);
+        if (cmd & (1 << 0)) != 0 {
+            write_port(port, PORT_REG_CMD, cmd & !(1 << 0));
+            for _ in 0..500_000 {
+                if (read_port(port, PORT_REG_CMD) & (1 << 15)) == 0 {
+                    break;
+                }
+                io_delay();
+            }
+        }
+        write_port(port, PORT_REG_IS, 0xFFFFFFFF);
+        write_port(port, PORT_REG_SERR, 0xFFFFFFFF);
+        let cmd2 = read_port(port, PORT_REG_CMD);
+        write_port(port, PORT_REG_CMD, cmd2 | (1 << 0));
+    }
+
     /// Executes a single-sector SATA DMA read or write command on the specified AHCI slot and port.
     ///
     /// # Safety
@@ -255,6 +272,7 @@ pub mod driver {
 
             let tfd = read_port(port, 0x20);
             if (tfd & (1 << 0)) != 0 {
+                recover_port_cmd_engine(port);
                 return Err("AHCI: SATA Task File Error during transfer");
             }
 
@@ -262,11 +280,13 @@ pub mod driver {
             t -= 1;
         }
         if t == 0 {
+            recover_port_cmd_engine(port);
             return Err("AHCI: SATA DMA transfer timeout");
         }
 
         let tfd = read_port(port, 0x20);
         if (tfd & (1 << 0)) != 0 {
+            recover_port_cmd_engine(port);
             return Err("AHCI: SATA Task File Error post-transfer");
         }
 
@@ -342,6 +362,7 @@ pub mod driver {
 
             let tfd = read_port(port, 0x20);
             if (tfd & (1 << 0)) != 0 {
+                recover_port_cmd_engine(port);
                 return Err("AHCI: SATA Task File Error during flush");
             }
 
@@ -349,11 +370,13 @@ pub mod driver {
             t -= 1;
         }
         if t == 0 {
+            recover_port_cmd_engine(port);
             return Err("AHCI: SATA cache flush timeout");
         }
 
         let tfd = read_port(port, 0x20);
         if (tfd & (1 << 0)) != 0 {
+            recover_port_cmd_engine(port);
             return Err("AHCI: SATA Task File Error post-flush");
         }
 
