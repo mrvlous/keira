@@ -78,7 +78,6 @@ pub mod node {
         }
 
         if crate::vfs::ops::symlink::is_symlink(path) {
-            crate::cache::dcache_add(path, false, 0, FilesystemType::Tmpfs, 0);
             return true;
         }
         let (clean_path, fs_type) = route_path(path);
