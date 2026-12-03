@@ -30,6 +30,10 @@ use crate::ext4::inode::{
 use crate::ext4::superblock::{
     get_ext4_superblock, is_disk_mounted, read_block_4k, sync_superblock, write_block_4k,
 };
+use keira_core::sync::{IrqSpinLock, LockRank};
+
+/// Lock serializing EXT4 metadata, extent and [kflushd] writeback operations.
+pub static EXT4_LOCK: IrqSpinLock = IrqSpinLock::with_rank(LockRank::Vfs);
 
 fn ensure_ready() -> Result<(), &'static str> {
     if !is_disk_mounted() {
@@ -43,6 +47,7 @@ fn ensure_ready() -> Result<(), &'static str> {
 
 /// Check whether `path` exists in the mounted EXT4 filesystem.
 pub fn ext4_exists(path: &str) -> bool {
+    let _guard = EXT4_LOCK.lock();
     if ensure_ready().is_err() {
         return false;
     }
@@ -51,6 +56,7 @@ pub fn ext4_exists(path: &str) -> bool {
 
 /// Check whether `path` is a directory in the mounted EXT4 filesystem.
 pub fn ext4_is_dir(path: &str) -> bool {
+    let _guard = EXT4_LOCK.lock();
     let clean = path.trim_matches('/');
     if ensure_ready().is_err() {
         return clean.is_empty();
@@ -63,13 +69,13 @@ pub fn ext4_is_dir(path: &str) -> bool {
 
 /// Query file size in bytes for `path` in the mounted EXT4 filesystem.
 pub fn ext4_get_file_size(path: &str) -> Result<usize, &'static str> {
+    let _guard = EXT4_LOCK.lock();
     ensure_ready()?;
     let (_, _, inode) = disk_lookup_path(path)?;
     Ok(inode.file_size() as usize)
 }
 
-/// Create a regular empty file at `path` inside the mounted EXT4 filesystem.
-pub fn ext4_create_file(path: &str) -> Result<(), &'static str> {
+fn ext4_create_file_locked(path: &str) -> Result<(), &'static str> {
     ensure_ready()?;
     if disk_lookup_path(path).is_ok() {
         return Err("EXT4: File already exists");
@@ -96,8 +102,15 @@ pub fn ext4_create_file(path: &str) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// Create a regular empty file at `path` inside the mounted EXT4 filesystem.
+pub fn ext4_create_file(path: &str) -> Result<(), &'static str> {
+    let _guard = EXT4_LOCK.lock();
+    ext4_create_file_locked(path)
+}
+
 /// Create a directory at `path` with `.` and `..` entries inside the mounted EXT4 filesystem.
 pub fn ext4_create_dir(path: &str) -> Result<(), &'static str> {
+    let _guard = EXT4_LOCK.lock();
     ensure_ready()?;
     if disk_lookup_path(path).is_ok() {
         return Err("EXT4: Directory already exists");
@@ -144,6 +157,7 @@ pub fn ext4_create_dir(path: &str) -> Result<(), &'static str> {
 
 /// Unlink a regular file or empty directory at `path` and reclaim its extents and inode.
 pub fn ext4_remove_entry(path: &str) -> Result<(), &'static str> {
+    let _guard = EXT4_LOCK.lock();
     ensure_ready()?;
     let trimmed = path.trim_matches('/');
     if trimmed.is_empty() {
@@ -201,6 +215,7 @@ pub fn ext4_read_file_offset(
     offset: u64,
     buf: &mut [u8],
 ) -> Result<usize, &'static str> {
+    let _guard = EXT4_LOCK.lock();
     ensure_ready()?;
     let (_, ino, inode) = disk_lookup_path(path)?;
     if !inode.is_regular_file() {
@@ -267,14 +282,14 @@ pub fn ext4_read_file(path: &str, buf: &mut [u8]) -> Result<usize, &'static str>
 }
 
 /// Write `content` at `offset` into EXT4 file `path` staging dirty pages in unified cache.
-pub fn ext4_write_file_offset(
+fn ext4_write_file_offset_locked(
     path: &str,
     offset: u64,
     content: &[u8],
 ) -> Result<usize, &'static str> {
     ensure_ready()?;
     if disk_lookup_path(path).is_err() {
-        ext4_create_file(path)?;
+        ext4_create_file_locked(path)?;
     }
 
     let (_, ino, mut inode) = disk_lookup_path(path)?;
@@ -338,11 +353,22 @@ pub fn ext4_write_file_offset(
     Ok(written)
 }
 
+/// Write `content` to EXT4 regular file `path` at byte `offset` through unified page cache.
+pub fn ext4_write_file_offset(
+    path: &str,
+    offset: u64,
+    content: &[u8],
+) -> Result<usize, &'static str> {
+    let _guard = EXT4_LOCK.lock();
+    ext4_write_file_offset_locked(path, offset, content)
+}
+
 /// Truncate or overwrite EXT4 regular file `path` with `content` via dirty page cache.
 pub fn ext4_write_file(path: &str, content: &[u8]) -> Result<usize, &'static str> {
+    let _guard = EXT4_LOCK.lock();
     ensure_ready()?;
     if disk_lookup_path(path).is_err() {
-        ext4_create_file(path)?;
+        ext4_create_file_locked(path)?;
     } else {
         let (_, ino, mut inode) = disk_lookup_path(path)?;
         if inode.file_size() > content.len() as u64 {
@@ -356,7 +382,7 @@ pub fn ext4_write_file(path: &str, content: &[u8]) -> Result<usize, &'static str
         }
     }
 
-    let written = ext4_write_file_offset(path, 0, content)?;
+    let written = ext4_write_file_offset_locked(path, 0, content)?;
     let (_, ino, mut inode) = disk_lookup_path(path)?;
     if inode.file_size() != content.len() as u64 {
         inode.i_size_lo = (content.len() as u64 & 0xFFFF_FFFF) as u32;
@@ -368,6 +394,7 @@ pub fn ext4_write_file(path: &str, content: &[u8]) -> Result<usize, &'static str
 
 /// Flush one dirty 4 KiB page from page cache back onto physical EXT4 disk blocks.
 pub fn writeback_page(inode_num: u32, page_index: u32, data: &[u8]) -> Result<(), &'static str> {
+    let _guard = EXT4_LOCK.lock();
     ensure_ready()?;
     let mut inode = read_inode_disk(inode_num)?;
     let phys_block = alloc_and_map_block_disk(inode_num, &mut inode, page_index)?;
@@ -389,6 +416,7 @@ pub fn writeback_page(inode_num: u32, page_index: u32, data: &[u8]) -> Result<()
 
 /// Synchronize dirty EXT4 superblock metadata and flush underlying storage device caches.
 pub fn sync_filesystem() -> Result<(), &'static str> {
+    let _guard = EXT4_LOCK.lock();
     sync_superblock()
 }
 
@@ -397,6 +425,7 @@ pub fn ext4_get_dir_entry_by_path(
     path: &str,
     index: usize,
 ) -> Result<Option<Ext4DirTuple>, &'static str> {
+    let _guard = EXT4_LOCK.lock();
     ensure_ready()?;
     let (_, dir_ino, _) = disk_lookup_path(path)?;
     disk_get_dir_entry(dir_ino, index)
@@ -404,6 +433,7 @@ pub fn ext4_get_dir_entry_by_path(
 
 /// Verify whether directory `path` contains a child entry named `child` on disk.
 pub fn ext4_dir_has_child(path: &str, child: &str) -> bool {
+    let _guard = EXT4_LOCK.lock();
     if ensure_ready().is_err() {
         return false;
     }
@@ -415,6 +445,7 @@ pub fn ext4_dir_has_child(path: &str, child: &str) -> bool {
 
 /// Return `(block_size, total_blocks, free_blocks)` telemetry for mounted EXT4 volume.
 pub fn ext4_statfs() -> (u64, u64, u64) {
+    let _guard = EXT4_LOCK.lock();
     if let Some(sb) = get_ext4_superblock() {
         (
             sb.block_size() as u64,
