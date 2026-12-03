@@ -398,40 +398,41 @@ pub mod table {
 
                 if crate::driver::loopback::is_loopback_addr(&slot.remote_ip) {
                     let avail = SOCKET_TX_BUF_SIZE.saturating_sub(slot.tx_len);
-                    let to_write = core::cmp::min(len, avail);
+                    let mut to_write = core::cmp::min(len, avail);
                     if to_write > 0 {
-                        let dst = slot.tx_buf.as_mut_ptr().add(slot.tx_len);
-                        core::ptr::copy_nonoverlapping(buf, dst, to_write);
-                        slot.tx_len += to_write;
-                        let lo_slice = core::slice::from_raw_parts(buf, to_write);
-                        let _ = crate::driver::loopback::transmit_loopback_packet(lo_slice);
-
                         let target_port = slot.remote_port;
                         let sender_id = slot.id;
                         let mut delivered = false;
                         for peer in SOCKET_TABLE.iter_mut() {
                             if peer.in_use && peer.id != sender_id && peer.local_port == target_port
                             {
-                                let rx_avail = SOCKET_BUF_SIZE - peer.rx_len;
-                                let copy_sz = core::cmp::min(to_write, rx_avail);
-                                if copy_sz > 0 {
-                                    let rx_dst = peer.rx_buf.as_mut_ptr().add(peer.rx_len);
-                                    core::ptr::copy_nonoverlapping(buf, rx_dst, copy_sz);
-                                    peer.rx_len += copy_sz;
+                                let rx_avail = SOCKET_BUF_SIZE.saturating_sub(peer.rx_len);
+                                if rx_avail == 0 {
+                                    return Err("Socket buffer full");
                                 }
+                                to_write = core::cmp::min(to_write, rx_avail);
+                                let rx_dst = peer.rx_buf.as_mut_ptr().add(peer.rx_len);
+                                core::ptr::copy_nonoverlapping(buf, rx_dst, to_write);
+                                peer.rx_len += to_write;
                                 delivered = true;
                                 break;
                             }
                         }
                         if !delivered && slot.remote_port == slot.local_port {
-                            let rx_avail = SOCKET_BUF_SIZE - slot.rx_len;
-                            let copy_sz = core::cmp::min(to_write, rx_avail);
-                            if copy_sz > 0 {
-                                let rx_dst = slot.rx_buf.as_mut_ptr().add(slot.rx_len);
-                                core::ptr::copy_nonoverlapping(buf, rx_dst, copy_sz);
-                                slot.rx_len += copy_sz;
+                            let rx_avail = SOCKET_BUF_SIZE.saturating_sub(slot.rx_len);
+                            if rx_avail == 0 {
+                                return Err("Socket buffer full");
                             }
+                            to_write = core::cmp::min(to_write, rx_avail);
+                            let rx_dst = slot.rx_buf.as_mut_ptr().add(slot.rx_len);
+                            core::ptr::copy_nonoverlapping(buf, rx_dst, to_write);
+                            slot.rx_len += to_write;
                         }
+                        let dst = slot.tx_buf.as_mut_ptr().add(slot.tx_len);
+                        core::ptr::copy_nonoverlapping(buf, dst, to_write);
+                        slot.tx_len += to_write;
+                        let lo_slice = core::slice::from_raw_parts(buf, to_write);
+                        let _ = crate::driver::loopback::transmit_loopback_packet(lo_slice);
                     }
                     return Ok(to_write);
                 }
