@@ -482,9 +482,10 @@ pub mod ops {
     #[cfg(not(test))]
     use super::super::mapping::map_page;
     use super::super::mapping::{free_and_unmap_page, mprotect_page};
+    #[cfg(target_arch = "x86_64")]
+    use super::super::table::PAGE_NO_EXECUTE;
     use super::super::table::{
-        active_pml4, is_page_mapped_in_pml4, PAGE_NO_EXECUTE, PAGE_PRESENT, PAGE_USER,
-        PAGE_WRITABLE,
+        active_pml4, is_page_mapped_in_pml4, PAGE_PRESENT, PAGE_USER, PAGE_WRITABLE,
     };
     #[cfg(not(test))]
     use super::super::table::{get_pte_mut_in_pml4, PAGE_DIRTY};

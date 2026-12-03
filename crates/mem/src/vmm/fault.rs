@@ -20,9 +20,11 @@ pub mod handler {
         find_active_vma, get_file_read_hook, PROT_EXEC, PROT_READ, PROT_WRITE,
     };
     use super::super::mapping::map_page;
+    #[cfg(target_arch = "x86_64")]
+    use super::super::table::PAGE_NO_EXECUTE;
     use super::super::table::{
-        active_pml4, get_pte_mut_in_pml4, PAGE_COW, PAGE_NO_EXECUTE, PAGE_PRESENT, PAGE_USER,
-        PAGE_WRITABLE, PTE_ADDR_MASK,
+        active_pml4, get_pte_mut_in_pml4, PAGE_COW, PAGE_PRESENT, PAGE_USER, PAGE_WRITABLE,
+        PTE_ADDR_MASK,
     };
     use crate::pmm;
     use keira_arch::cpu::invlpg;
