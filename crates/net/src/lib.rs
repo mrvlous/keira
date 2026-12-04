@@ -27,6 +27,7 @@ pub mod ip;
 pub mod socket;
 pub mod tcp;
 pub mod tls;
+pub mod wifi;
 
 #[cfg(test)]
 mod tests;
