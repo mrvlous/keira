@@ -14,6 +14,7 @@ Subtopics & Specifications
 
    atheros-ath9k
    intel-e1000
+   intel-iwlwifi
    loopback
    realtek-rtl8139
    virtio-net
