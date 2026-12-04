@@ -13,6 +13,7 @@
 
 //! Network interface device drivers (Intel e1000, Realtek RTL8139, VirtIO-Net).
 
+pub mod ath9k;
 pub mod e1000;
 pub mod loopback;
 pub mod rtl8139;
@@ -22,6 +23,8 @@ pub use virtio as virtio_net;
 
 #[cfg(test)]
 mod tests;
+
+pub use ath9k::{init as ath9k_init, Ath9kDevice, ATHEROS_VENDOR_ID, ATH9K_DEVICE, ATH9K_DEVICE_IDS};
 
 pub use e1000::{
     init as e1000_init, receive_raw_frame, transmit_raw_frame, E1000RxDesc, E1000TxDesc,
