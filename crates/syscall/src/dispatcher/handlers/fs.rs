@@ -860,6 +860,55 @@ pub fn handle_ioctl(arg2: u64, arg3: u64) -> u64 {
             keira_io::tty::set_termios(&term);
             0
         }
+        0x8B18 => {
+            keira_net::wifi::wifi_start_scan();
+            0
+        }
+        0x8B1A => {
+            #[repr(C)]
+            struct WifiConnectReq {
+                ssid: [u8; 32],
+                ssid_len: u8,
+                psk: [u8; 64],
+                psk_len: u8,
+            }
+            let mut req = WifiConnectReq {
+                ssid: [0u8; 32],
+                ssid_len: 0,
+                psk: [0u8; 64],
+                psk_len: 0,
+            };
+            let req_bytes = unsafe {
+                core::slice::from_raw_parts_mut(
+                    &mut req as *mut _ as *mut u8,
+                    core::mem::size_of::<WifiConnectReq>(),
+                )
+            };
+            if unsafe { copy_from_user(req_bytes, argp) }.is_err() {
+                return errno_to_ret(EFAULT);
+            }
+            let slen = (req.ssid_len as usize).min(32);
+            let plen = (req.psk_len as usize).min(64);
+            let Ok(ssid) = core::str::from_utf8(&req.ssid[..slen]) else {
+                return errno_to_ret(EINVAL);
+            };
+            let psk = if plen > 0 {
+                match core::str::from_utf8(&req.psk[..plen]) {
+                    Ok(s) => Some(s),
+                    Err(_) => return errno_to_ret(EINVAL),
+                }
+            } else {
+                None
+            };
+            match keira_net::wifi::wifi_connect(ssid, psk) {
+                Ok(()) => 0,
+                Err(_) => errno_to_ret(EINVAL),
+            }
+        }
+        0x8B1B => {
+            keira_net::wifi::wifi_disconnect();
+            0
+        }
         _ => errno_to_ret(EINVAL),
     }
 }
