@@ -45,10 +45,6 @@ pub use driver::ath9k::{
     self as ath9k, init as ath9k_init, Ath9kDevice, ATH9K_DEVICE, ATH9K_DEVICE_IDS,
     ATHEROS_VENDOR_ID,
 };
-pub use driver::iwlwifi::{
-    self as iwlwifi, init as iwlwifi_init, IwlDevice, INTEL_VENDOR_ID, IWLWIFI_DEVICE_IDS,
-    IWL_DEVICE,
-};
 pub use driver::e1000::{
     self, init as e1000_init, receive_raw_frame, transmit_raw_frame, E1000RxDesc, E1000TxDesc,
     BYTES_RECEIVED, BYTES_SENT, E1000_FOUND, E1000_IO_BASE, E1000_MAC, E1000_MEM_BASE,
