@@ -4,7 +4,7 @@
 Network Interface Drivers
 =========================
 
-Hardware Ethernet controllers, VirtIO and virtual loopback.
+Hardware Ethernet controllers, IEEE 802.11 wireless adapters, VirtIO and virtual loopback.
 
 Subtopics & Specifications
 ==========================

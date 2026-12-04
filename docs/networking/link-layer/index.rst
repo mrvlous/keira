@@ -4,7 +4,7 @@
 Link Layer Protocols
 ====================
 
-Ethernet frame demultiplexing and ARP neighbor cache.
+Ethernet frame demultiplexing, ARP neighbor cache and IEEE 802.11 wireless LAN.
 
 Subtopics & Specifications
 ==========================

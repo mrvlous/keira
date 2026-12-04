@@ -28,6 +28,9 @@ Operational Inspection Commands
    # Monitor network packet throughput, drop counters and interface status
    cat /proc/net/dev
 
+   # Inspect IEEE 802.11 wireless LAN telemetry and link quality
+   cat /proc/net/wireless
+
 Process-Specific Diagnostics
 ----------------------------
 
