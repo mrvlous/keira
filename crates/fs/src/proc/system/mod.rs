@@ -55,7 +55,7 @@ pub use self::meminfo::read_meminfo;
 pub use self::modules::read_modules;
 pub use self::mounts::read_mounts;
 pub use self::netarp::read_net_arp;
-pub use self::netdev::read_net_dev;
+pub use self::netdev::{read_net_dev, read_net_wireless};
 pub use self::netraw::read_net_raw;
 pub use self::netroute::read_net_route;
 pub use self::nettcp::read_net_tcp;

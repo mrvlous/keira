@@ -13,9 +13,27 @@
 
 //! Dynamic `/proc/net/dev` node reporting network interface metrics and telemetry.
 
-use crate::proc::system::hooks::NET_DEV_HOOK;
+use crate::proc::system::hooks::{NET_DEV_HOOK, NET_WIRELESS_HOOK};
 use crate::proc::writer::BufWriter;
 use core::fmt::Write;
+
+/// Reads formatted wireless interface telemetry (`/proc/net/wireless`) into destination buffer.
+pub fn read_net_wireless(buf: &mut [u8]) -> Result<usize, &'static str> {
+    if let Some(hook) = unsafe { NET_WIRELESS_HOOK } {
+        return Ok(hook(buf));
+    }
+
+    let mut writer = BufWriter::new(buf);
+    let _ = writeln!(
+        writer,
+        "Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE"
+    );
+    let _ = writeln!(
+        writer,
+        " face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | 22"
+    );
+    Ok(writer.len())
+}
 
 /// Reads formatted network device telemetry into destination buffer.
 pub fn read_net_dev(buf: &mut [u8]) -> Result<usize, &'static str> {

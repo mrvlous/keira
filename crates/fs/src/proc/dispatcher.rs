@@ -18,9 +18,9 @@ pub mod read {
         read_buddyinfo, read_cmdline, read_cpuinfo, read_daemons, read_ip_tables_names,
         read_ip_tables_rules, read_kallsyms, read_loadavg, read_meminfo, read_modules, read_mounts,
         read_net_arp, read_net_dev, read_net_raw, read_net_route, read_net_tcp, read_net_udp,
-        read_net_unix, read_nf_conntrack_stat, read_partitions, read_randomize_va_space,
-        read_slabinfo, read_sockstat, read_uptime, read_version, read_vmstat, read_waitqueue,
-        read_workqueues,
+        read_net_unix, read_net_wireless, read_nf_conntrack_stat, read_partitions,
+        read_randomize_va_space, read_slabinfo, read_sockstat, read_uptime, read_version,
+        read_vmstat, read_waitqueue, read_workqueues,
     };
     use crate::proc::task::hooks::CURRENT_PID_HOOK;
     use crate::proc::task::{
@@ -68,6 +68,7 @@ pub mod read {
                 | "self"
                 | "net"
                 | "net/dev"
+                | "net/wireless"
                 | "net/route"
                 | "net/arp"
                 | "net/tcp"
@@ -143,6 +144,7 @@ pub mod read {
             "kallsyms" => read_kallsyms(buf),
             "partitions" => read_partitions(buf),
             "net/dev" => read_net_dev(buf),
+            "net/wireless" => read_net_wireless(buf),
             "net/route" => read_net_route(buf),
             "net/arp" => read_net_arp(buf),
             "net/tcp" => read_net_tcp(buf),

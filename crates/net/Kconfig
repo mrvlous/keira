@@ -39,4 +39,13 @@ config NET_TLS
 	  ECDH, HKDF-SHA256 key schedule, AES-128-GCM AEAD and X.509
 	  hostname validation for HTTPS clients.
 
+config NET_WIFI
+	bool "Bare-Metal IEEE 802.11 Wireless LAN & WPA2-PSK (ath9k)"
+	default y
+	depends on NET_STACK
+	help
+	  Enable IEEE 802.11 MAC framing, LLC/SNAP bridge, MLME state
+	  machine, WPA2-PSK AES-CCMP encryption and bare-metal Atheros
+	  ath9k PCIe wireless NIC support.
+
 endmenu
