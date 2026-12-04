@@ -472,6 +472,29 @@ pub mod read {
         }
     }
 
+    /// Loads a device firmware binary named `name` from `/lib/firmware/` or `/initrd/lib/firmware/`.
+    pub fn request_firmware(name: &str, buf: &mut [u8]) -> Result<usize, &'static str> {
+        if name.is_empty() || name.contains("..") || name.starts_with('/') {
+            return Err("Invalid firmware name");
+        }
+        let mut path_buf = [0u8; 128];
+        let prefixes = ["/lib/firmware/", "/initrd/lib/firmware/"];
+        for prefix in prefixes {
+            let plen = prefix.len();
+            let nlen = name.len();
+            if plen + nlen <= path_buf.len() {
+                path_buf[..plen].copy_from_slice(prefix.as_bytes());
+                path_buf[plen..plen + nlen].copy_from_slice(name.as_bytes());
+                if let Ok(path) = core::str::from_utf8(&path_buf[..plen + nlen]) {
+                    if let Ok(sz) = read_file(path, buf) {
+                        return Ok(sz);
+                    }
+                }
+            }
+        }
+        Err("Firmware file not found")
+    }
+
     pub fn read_file_offset(
         path: &str,
         offset: u64,

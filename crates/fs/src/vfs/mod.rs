@@ -35,8 +35,8 @@ pub use self::mount::{
 pub use self::ops::{
     check_access, create_dir, create_file, create_symlink, exists, get_file_size, get_metadata,
     is_dir, is_symlink, read_file, read_file_offset, read_symlink, remove_entry, remove_symlink,
-    resolve_symlinks, set_ownership, set_permissions, write_file, write_file_offset, R_OK, W_OK,
-    X_OK,
+    request_firmware, resolve_symlinks, set_ownership, set_permissions, write_file,
+    write_file_offset, R_OK, W_OK, X_OK,
 };
 pub use self::path::{resolve_alias_path, route_path};
 pub use self::types::{FileStat, FilesystemType, NodeKind, VirtualDirEntry};
