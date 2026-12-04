@@ -14,7 +14,9 @@
 //! Cryptographic hashing algorithms and message authentication.
 
 pub mod hmac;
+pub mod sha1;
 pub mod sha256;
 
 pub use self::hmac::*;
+pub use self::sha1::*;
 pub use self::sha256::*;

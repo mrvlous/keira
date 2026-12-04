@@ -14,7 +14,9 @@
 //! Symmetric block ciphers and authenticated encryption algorithms.
 
 pub mod aes;
+pub mod ccmp;
 pub mod gcm;
 
 pub use aes::*;
+pub use ccmp::*;
 pub use gcm::*;
