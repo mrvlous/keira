@@ -36,6 +36,41 @@ pub use loopback::{
 pub use rtl8139::{Rtl8139Device, RTL8139_DEVICE_ID, RTL8139_VENDOR_ID};
 pub use virtio::{VirtioNetDevice, VIRTIO_NET_DEVICE_ID, VIRTIO_NET_VENDOR_ID};
 
+/// Packet and byte counters reported by a network device driver.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct NetStats {
+    pub rx_bytes: u64,
+    pub rx_packets: u64,
+    pub tx_bytes: u64,
+    pub tx_packets: u64,
+}
+
+/// Unified network interface driver abstraction for wired and wireless hardware.
+pub trait NetDevice {
+    /// Returns the interface name (e.g. `eth0` or `wlan0`).
+    fn name(&self) -> &'static str;
+
+    /// Returns the 6-byte hardware MAC address.
+    fn mac_addr(&self) -> [u8; 6];
+
+    /// Returns the Maximum Transmission Unit (MTU) in bytes.
+    fn mtu(&self) -> u16 {
+        1500
+    }
+
+    /// Transmits a raw link-layer frame onto the medium.
+    fn transmit(&self, frame: &[u8]) -> Result<(), &'static str>;
+
+    /// Polls for one incoming frame, returning its byte length if available.
+    fn poll_rx(&self, out: &mut [u8]) -> Option<usize>;
+
+    /// Returns `true` when physical/association link carrier is up.
+    fn is_link_up(&self) -> bool;
+
+    /// Returns current RX/TX telemetry counters.
+    fn stats(&self) -> NetStats;
+}
+
 /// Formats live in-kernel network device metrics into canonical `/proc/net/dev` format.
 pub fn format_proc_dev(buf: &mut [u8]) -> usize {
     use core::fmt::Write;
