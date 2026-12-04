@@ -16,6 +16,7 @@ Subtopics & Specifications
    fetch
    ifconfig
    iptables
+   iw
    netstat
    ping
    route

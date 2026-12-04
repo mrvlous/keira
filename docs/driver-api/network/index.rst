@@ -12,6 +12,7 @@ Subtopics & Specifications
 .. toctree::
    :maxdepth: 1
 
+   atheros-ath9k
    intel-e1000
    loopback
    realtek-rtl8139

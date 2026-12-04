@@ -1,0 +1,35 @@
+.. SPDX-License-Identifier: GPL-2.0-only
+
+
+IEEE 802.11 Wireless LAN
+========================
+
+Keira implements a freestanding IEEE 802.11 wireless MAC layer, MLME state
+machine and WPA2-PSK (RSN AES-128-CCMP) cryptographic pipeline in
+``crates/net/src/wifi/`` and ``crates/crypto/``.
+
+Protocol Stack Overview
+-----------------------
+
+1. **802.11 MAC Frame Codec** (``crates/net/src/wifi/frame.rs``): Parses and
+   serializes 24-byte 802.11 headers (Frame Control, Duration/ID, Address 1-3
+   and Sequence Control) across Management, Control and Data frames.
+2. **LLC/SNAP Ethernet Bridge**: Translates between 802.11 Data frames
+   carrying RFC 1042 LLC/SNAP headers (``AA AA 03 00 00 00`` + EtherType) and
+   standard Ethernet II frames consumed by the IPv4, ARP, TCP, UDP and TLS 1.3
+   stack.
+3. **MLME State Machine** (``crates/net/src/wifi/mlme.rs``): Manages scanning
+   (Beacon/Probe Response BSS table), Open System Authentication, Association
+   Request/Response and state transitions (``Disconnected`` -> ``Scanning`` ->
+   ``Authenticating`` -> ``Associating`` -> ``Associated`` -> ``Connected``).
+4. **WPA2-PSK & AES-128-CCMP** (``crates/net/src/wifi/eapol.rs``,
+   ``crates/crypto/src/hash/sha1.rs``, ``crates/crypto/src/cipher/ccmp.rs``):
+   Derives the 256-bit PMK via PBKDF2-HMAC-SHA1 (4096 iterations), computes the
+   PTK via PRF-512, verifies EAPOL-Key MICs and encrypts/decrypts data payloads
+   with AES-128-CCMP (8-byte MIC).
+
+Telemetry Interface
+-------------------
+
+Wireless state and link quality are exported via ``/proc/net/wireless`` through
+``NET_WIRELESS_HOOK`` and ``format_proc_wireless()``.
