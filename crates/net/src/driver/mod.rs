@@ -15,6 +15,7 @@
 
 pub mod ath9k;
 pub mod e1000;
+pub mod iwlwifi;
 pub mod loopback;
 pub mod rtl8139;
 pub mod virtio;
@@ -26,6 +27,9 @@ mod tests;
 
 pub use ath9k::{
     init as ath9k_init, Ath9kDevice, ATH9K_DEVICE, ATH9K_DEVICE_IDS, ATHEROS_VENDOR_ID,
+};
+pub use iwlwifi::{
+    init as iwlwifi_init, IwlDevice, INTEL_VENDOR_ID, IWLWIFI_DEVICE_IDS, IWL_DEVICE,
 };
 
 pub use e1000::{

@@ -13,7 +13,7 @@
 
 //! Network interface card discovery and network stack bringup.
 
-use keira_net::driver::{ath9k, e1000};
+use keira_net::driver::{ath9k, e1000, iwlwifi};
 
 /// Initialize PCI network controller and configure network stack protocols.
 ///
@@ -23,15 +23,28 @@ pub unsafe fn init_network() {
     keira_fs::proc::register_unix_net_hook(Some(keira_net::socket::format_proc_unix));
     keira_fs::proc::register_wireless_net_hook(Some(keira_net::wifi::format_proc_wireless));
 
-    if ath9k::init() {
+    let ath9k_ok = ath9k::init();
+    if ath9k_ok {
         keira_core::pr_info!(
             "ath9k",
             "Qualcomm Atheros PCIe IEEE 802.11n Wi-Fi NIC initialized"
         );
     }
 
-    if e1000::init() {
+    let iwl_ok = iwlwifi::init_with_firmware(Some(keira_fs::request_firmware));
+    if iwl_ok {
+        keira_core::pr_info!(
+            "iwlwifi",
+            "Intel Wireless 7260/7265/3160/8260 PCIe Wi-Fi NIC initialized"
+        );
+    }
+
+    let e1000_ok = e1000::init();
+    if e1000_ok {
         keira_core::pr_info!("e1000", "Intel 82540EM Gigabit Ethernet NIC initialized");
+    }
+
+    if e1000_ok || ath9k_ok || iwl_ok {
         keira_core::pr_info!(
             "net",
             "network stack active (Ethernet/ARP/IPv4/ICMP/TCP/UDP)"
