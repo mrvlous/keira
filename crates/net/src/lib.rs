@@ -42,8 +42,8 @@ pub use dns::resolver::{
     DNS_CACHE_COUNT,
 };
 pub use driver::ath9k::{
-    self as ath9k, init as ath9k_init, Ath9kDevice, ATHEROS_VENDOR_ID, ATH9K_DEVICE,
-    ATH9K_DEVICE_IDS,
+    self as ath9k, init as ath9k_init, Ath9kDevice, ATH9K_DEVICE, ATH9K_DEVICE_IDS,
+    ATHEROS_VENDOR_ID,
 };
 pub use driver::e1000::{
     self, init as e1000_init, receive_raw_frame, transmit_raw_frame, E1000RxDesc, E1000TxDesc,

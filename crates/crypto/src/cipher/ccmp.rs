@@ -15,12 +15,7 @@
 
 use crate::cipher::aes::Aes128;
 
-fn ccm_cbc_mac(
-    cipher: &Aes128,
-    nonce: &[u8; 13],
-    aad: &[u8],
-    plaintext: &[u8],
-) -> [u8; 8] {
+fn ccm_cbc_mac(cipher: &Aes128, nonce: &[u8; 13], aad: &[u8], plaintext: &[u8]) -> [u8; 8] {
     let mut b0 = [0u8; 16];
     // Flags: Adata (bit 6) if aad non-empty, M'=3 (8-byte MIC -> (8-2)/2 << 3 = 0x18), L'=1 (2-byte len)
     b0[0] = (if !aad.is_empty() { 0x40 } else { 0x00 }) | 0x18 | 0x01;
@@ -184,7 +179,9 @@ mod tests {
 
         let mut bad_mic = mic;
         bad_mic[0] ^= 1;
-        assert!(!aes128_ccmp_decrypt(&key, &nonce, &ct, aad, &bad_mic, &mut dec));
+        assert!(!aes128_ccmp_decrypt(
+            &key, &nonce, &ct, aad, &bad_mic, &mut dec
+        ));
         assert_eq!(dec, [0u8; 31]);
     }
 }
