@@ -122,7 +122,7 @@ PROC_BINS       := $(filter kill pmap ps,$(bin-y))
 SYS_BINS        := $(filter df dmesg hostname id mount sleep su umount uname whoami,$(bin-y))
 INIT_BINS       := $(filter init poweroff reboot,$(bin-y))
 SHELL_BINS      := $(filter sh,$(bin-y))
-NET_BINS        := $(filter arp fetch ifconfig iptables netstat ping route,$(bin-y))
+NET_BINS        := $(filter arp fetch ifconfig iptables iw netstat ping route,$(bin-y))
 TESTS_BINS      := $(filter test_job_control test_modules test_pipe test_poll test_select test_sh_scripting test_threads,$(bin-y))
 MULTI_BINS      := $(multi-bin-y)
 

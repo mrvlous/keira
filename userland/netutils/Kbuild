@@ -9,6 +9,7 @@ bin-y		+= arp \
 		   fetch \
 		   ifconfig \
 		   iptables \
+		   iw \
 		   netstat \
 		   ping \
 		   route
