@@ -11,7 +11,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 // GNU General Public License for more details.
 
-//! Network interface device drivers (Intel e1000, Realtek RTL8139, VirtIO-Net).
+//! Network interface device drivers (Intel e1000, Realtek RTL8139, VirtIO-Net, Atheros ath9k and Intel iwlwifi).
 
 pub mod ath9k;
 pub mod e1000;
