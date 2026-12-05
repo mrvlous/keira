@@ -81,6 +81,6 @@ fn test_tpm2_measured_boot_primitives() {
     assert!(res_initrd.is_ok());
 
     let fake_elf = [0x7Fu8, b'E', b'L', b'F'];
-    let res_bin = tpm::measure_binary(&fake_elf, "sysinfo.elf");
+    let res_bin = tpm::measure_binary(&fake_elf, "sysinfo");
     assert!(res_bin.is_ok());
 }

@@ -160,10 +160,10 @@ pub mod descriptor {
                 on_cpu: false,
             };
             assert_eq!(task.comm_str(), "user_app");
-            task.set_comm("/bin/curl.elf");
-            assert_eq!(task.comm_str(), "curl.elf");
-            task.set_cmdline(&["/bin/curl.elf", "http://icanhazip.com"]);
-            assert_eq!(task.cmdline_bytes(), b"/bin/curl.elf http://icanhazip.com");
+            task.set_comm("/bin/curl");
+            assert_eq!(task.comm_str(), "curl");
+            task.set_cmdline(&["/bin/curl", "http://icanhazip.com"]);
+            assert_eq!(task.cmdline_bytes(), b"/bin/curl http://icanhazip.com");
         }
     }
 }

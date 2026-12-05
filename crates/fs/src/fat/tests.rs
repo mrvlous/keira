@@ -33,13 +33,13 @@ fn test_filename_to_8_3() {
 #[test]
 fn test_format_filename() {
     let mut name = [b' '; 11];
-    name[0..4].copy_from_slice(b"INIT");
-    name[8..11].copy_from_slice(b"ELF");
+    name[0..4].copy_from_slice(b"TEST");
+    name[8..11].copy_from_slice(b"TXT");
 
     let mut dest = [0u8; 12];
     let len = format_filename(&name, &mut dest);
     let s = core::str::from_utf8(&dest[..len]).expect("valid utf8");
-    assert_eq!(s, "init.elf");
+    assert_eq!(s, "test.txt");
 }
 
 #[test]

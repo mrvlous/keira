@@ -123,7 +123,7 @@ mod tests {
         let n = copy_boot_cmdline(&mut buf);
         assert_eq!(&buf[..n], b"console=tty0 quiet");
 
-        set_boot_cmdline("  console=ring0 init=/bin/sh.elf quiet  ");
+        set_boot_cmdline("  console=ring0 init=/bin/sh quiet  ");
         assert!(is_boot_cmdline_set());
         assert!(has_boot_cmdline_flag("console=ring0"));
         assert!(has_boot_cmdline_flag("quiet"));
@@ -132,7 +132,7 @@ mod tests {
         let mut val_buf = [0u8; 64];
         assert_eq!(
             get_boot_cmdline_value("init", &mut val_buf),
-            Some("/bin/sh.elf")
+            Some("/bin/sh")
         );
         assert_eq!(get_boot_cmdline_value("root", &mut val_buf), None);
 

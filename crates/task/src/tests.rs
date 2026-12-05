@@ -94,7 +94,7 @@ fn test_mac_type_enforcement() {
 fn test_user_stack_and_auxv_setup() {
     let mut page = [0u8; 4096];
     let top_vaddr = 0x7FFFFFE00000 - 4096;
-    let args = ["/bin/test_abi.elf", "arg1", "arg2"];
+    let args = ["/bin/test_abi", "arg1", "arg2"];
     let rsp = unsafe { setup_user_stack_64(page.as_mut_ptr(), top_vaddr, &args, 0x400000) };
     assert!(rsp > top_vaddr);
     assert!(rsp < top_vaddr + 4096);

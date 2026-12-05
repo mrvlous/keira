@@ -410,11 +410,11 @@ mod tests {
             dcache_clear();
         }
 
-        assert_eq!(dcache_lookup("/bin/sh.elf"), None);
+        assert_eq!(dcache_lookup("/bin/sh"), None);
 
-        dcache_add("/bin/sh.elf", false, 12345, FilesystemType::Fat, 42);
+        dcache_add("/bin/sh", false, 12345, FilesystemType::Fat, 42);
 
-        let res = dcache_lookup("/bin/sh.elf");
+        let res = dcache_lookup("/bin/sh");
         assert_eq!(
             res,
             Some(DentryLookupResult::Positive {
@@ -431,8 +431,8 @@ mod tests {
             Some(DentryLookupResult::Negative)
         );
 
-        dcache_invalidate("/bin/sh.elf");
-        assert_eq!(dcache_lookup("/bin/sh.elf"), None);
+        dcache_invalidate("/bin/sh");
+        assert_eq!(dcache_lookup("/bin/sh"), None);
     }
 
     #[test]
@@ -443,16 +443,16 @@ mod tests {
 
         dcache_add("/tmp/a.txt", false, 10, FilesystemType::Tmpfs, 1);
         dcache_add("/tmp/b.txt", false, 20, FilesystemType::Tmpfs, 2);
-        dcache_add("/bin/cat.elf", false, 50, FilesystemType::Fat, 3);
+        dcache_add("/bin/cat", false, 50, FilesystemType::Fat, 3);
 
         assert!(dcache_lookup("/tmp/a.txt").is_some());
         assert!(dcache_lookup("/tmp/b.txt").is_some());
-        assert!(dcache_lookup("/bin/cat.elf").is_some());
+        assert!(dcache_lookup("/bin/cat").is_some());
 
         dcache_invalidate("/tmp");
 
         assert_eq!(dcache_lookup("/tmp/a.txt"), None);
         assert_eq!(dcache_lookup("/tmp/b.txt"), None);
-        assert!(dcache_lookup("/bin/cat.elf").is_some());
+        assert!(dcache_lookup("/bin/cat").is_some());
     }
 }

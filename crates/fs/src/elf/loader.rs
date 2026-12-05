@@ -597,9 +597,9 @@ pub mod shebang {
 
         #[test]
         fn test_parse_shebang_with_spaces() {
-            let data = b"#!  /bin/sh.elf\r\n";
+            let data = b"#!  /bin/sh\r\n";
             let res = parse_shebang(data);
-            assert_eq!(res, Some(("/bin/sh.elf", None)));
+            assert_eq!(res, Some(("/bin/sh", None)));
         }
 
         #[test]
