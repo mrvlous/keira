@@ -3,7 +3,7 @@
 # Privilege Separation & Userland Subsystem Configuration
 #
 # Configures optional Ring 3 userspace runtime execution, freestanding C compiler
-# (kcc.elf) and automated POSIX ABI verification test suites.
+# (kcc) and automated POSIX ABI verification test suites.
 
 menu "Privilege Separation & Userland Subsystem"
 
@@ -12,11 +12,11 @@ config USERLAND
 	default y
 	help
 	  Staging of optional Ring 3 userspace binaries, canonical init
-	  (PID 1), standalone shell (sh.elf) and core utilities. If disabled,
+	  (PID 1), standalone shell (sh) and core utilities. If disabled,
 	  produces a pure freestanding Ring 0 supervisor kernel image.
 
 config USERLAND_COMPILER_KCC
-	bool "Build Native Freestanding C Compiler (kcc.elf)"
+	bool "Build Native Freestanding C Compiler (kcc)"
 	default y
 	depends on USERLAND
 	help

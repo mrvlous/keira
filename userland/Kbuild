@@ -16,13 +16,13 @@ include sysutils/Kbuild
 # Canonical userspace initialization and power management (init, reboot, poweroff)
 include init/Kbuild
 
-# Standalone interactive userspace shell (sh.elf)
+# Standalone interactive userspace shell (sh)
 include shell/Kbuild
 
 # Network diagnostics, packet filtering and fetch utilities (ifconfig, ping, fetch, etc.)
 include netutils/Kbuild
 
-# Native freestanding C compiler toolchain (kcc.elf)
+# Native freestanding C compiler toolchain (kcc)
 include toolchain/Kbuild
 
 # Automated POSIX ABI verification and security test suites

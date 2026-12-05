@@ -127,7 +127,7 @@ TESTS_BINS      := $(filter test_job_control test_modules test_pipe test_poll te
 MULTI_BINS      := $(multi-bin-y)
 
 BINS            := $(sort $(bin-y) $(multi-bin-y))
-BIN_ELFS        := $(patsubst %,$(BIN_DIR)/%.elf,$(BINS))
+BIN_TARGETS     := $(patsubst %,$(BIN_DIR)/%,$(BINS))
 
 # Uniform logging definitions matching kernel master build system
 LOG_INFO        := printf "[INFO]  %s\n"
@@ -174,10 +174,10 @@ $$(OBJ_DIR)/$(1)/%.o: $(1)/%.c ../Cargo.toml Makefile | dirs
 	$$(Q)mkdir -p $$(dir $$@)
 	$$(Q)$$(CC) $$(CFLAGS) -c $$< -o $$@
 
-$$(BIN_DIR)/$(2).elf: $$(CRT_OBJ) $$(OBJ_DIR)/$(1)/$(2).o $$(LIBC_A) $$(LINKER_SCRIPT) | dirs
-	@$$(LOG_LD) "Linking user binary: $(2).elf ($$(ARCH))..."
+$$(BIN_DIR)/$(2): $$(CRT_OBJ) $$(OBJ_DIR)/$(1)/$(2).o $$(LIBC_A) $$(LINKER_SCRIPT) | dirs
+	@$$(LOG_LD) "Linking user binary: $(2) ($$(ARCH))..."
 	$$(Q)$$(CC) $$(CFLAGS) $$(CRT_OBJ) $$(OBJ_DIR)/$(1)/$(2).o $$(LIBC_A) $$(LDFLAGS) -o $$@
-	@$$(LOG_DONE) "$$(BIN_DIR)/$(2).elf ready"
+	@$$(LOG_DONE) "$$(BIN_DIR)/$(2) ready"
 endef
 
 $(foreach b,$(CORE_BINS),$(eval $(call SINGLE_BIN_RULE,$(CORE_DIR),$(b))))
@@ -194,10 +194,10 @@ $$(OBJ_DIR)/$(1)/%.o: $(1)/%.c ../Cargo.toml Makefile | dirs
 	$$(Q)mkdir -p $$(dir $$@)
 	$$(Q)$$(CC) $$(CFLAGS) -c $$< -o $$@
 
-$$(BIN_DIR)/$(2).elf: $$(CRT_OBJ) $$(patsubst $(1)/%.c,$$(OBJ_DIR)/$(1)/%.o,$$(shell find $(1) -type f -name "*.c")) $$(LIBC_A) $$(LINKER_SCRIPT) | dirs
-	@$$(LOG_LD) "Linking user binary: $(2).elf ($$(ARCH))..."
+$$(BIN_DIR)/$(2): $$(CRT_OBJ) $$(patsubst $(1)/%.c,$$(OBJ_DIR)/$(1)/%.o,$$(shell find $(1) -type f -name "*.c")) $$(LIBC_A) $$(LINKER_SCRIPT) | dirs
+	@$$(LOG_LD) "Linking user binary: $(2) ($$(ARCH))..."
 	$$(Q)$$(CC) $$(CFLAGS) $$(CRT_OBJ) $$(patsubst $(1)/%.c,$$(OBJ_DIR)/$(1)/%.o,$$(shell find $(1) -type f -name "*.c")) $$(LIBC_A) $$(LDFLAGS) -o $$@
-	@$$(LOG_DONE) "$$(BIN_DIR)/$(2).elf ready"
+	@$$(LOG_DONE) "$$(BIN_DIR)/$(2) ready"
 endef
 
 $(eval $(call MULTI_BIN_RULE,$(SYS_DIR)/sysinfo,sysinfo))
@@ -209,7 +209,7 @@ $(eval $(call MULTI_BIN_RULE,$(TESTS_DIR)/fuzz_abi,fuzz_abi))
 DEPS            := $(shell find $(OBJ_DIR) -type f -name "*.d" 2>/dev/null)
 -include $(DEPS)
 
-bins: $(BIN_ELFS) ## Build all user space utility binaries
+bins: $(BIN_TARGETS) ## Build all user space utility binaries
 
 install: all ## Install userland libraries, headers and binaries into DESTDIR
 	@if [ -z "$(DESTDIR)" ]; then \
@@ -224,12 +224,9 @@ install: all ## Install userland libraries, headers and binaries into DESTDIR
 	$(Q)cp $(ETC_DIR)/init.sh $(DESTDIR)/etc/init.sh
 	$(Q)cp $(ETC_DIR)/test_scripting.sh $(DESTDIR)/etc/test_scripting.sh
 	$(Q)for b in $(BINS); do \
-	    cp $(BIN_DIR)/$$b.elf $(DESTDIR)/bin/$$b.elf; \
-	    cp $(BIN_DIR)/$$b.elf $(DESTDIR)/bin/$$b; \
+	    cp $(BIN_DIR)/$$b $(DESTDIR)/bin/$$b; \
 	done
-	$(Q)cp $(DESTDIR)/bin/fetch.elf $(DESTDIR)/bin/curl.elf
 	$(Q)cp $(DESTDIR)/bin/fetch $(DESTDIR)/bin/curl
-	$(Q)cp $(DESTDIR)/bin/test.elf $(DESTDIR)/bin/[.elf
 	$(Q)cp $(DESTDIR)/bin/test $(DESTDIR)/bin/[
 	@$(LOG_DONE) "Userland installation complete ($(ARCH))"
 
@@ -247,12 +244,12 @@ size: libc bins ## Display sizes of libc.a and all compiled userland ELF binarie
 	@printf "\n  Userland Library Size ($(ARCH)):\n"
 	$(Q)size $(LIBC_A) 2>/dev/null | sed 's/^/    /' || true
 	@printf "\n  Compiled Executables Sample ($(ARCH)):\n"
-	$(Q)size $(BIN_DIR)/*.elf 2>/dev/null | head -n 15 | sed 's/^/    /' || true
+	$(Q)size $(BIN_DIR)/* 2>/dev/null | head -n 15 | sed 's/^/    /' || true
 	@printf "    ... (total %d binaries compiled in $(BIN_DIR))\n\n" $(words $(BINS))
 
-test: libc $(filter %/test_abi.elf %/test_job_control.elf %/test_modules.elf %/test_pipe.elf %/test_poll.elf %/test_select.elf %/test_sh_scripting.elf %/test_threads.elf %/fuzz_abi.elf,$(BIN_ELFS)) ## Compile and verify userland diagnostic and ABI test binaries
+test: libc $(filter %/test_abi %/test_job_control %/test_modules %/test_pipe %/test_poll %/test_select %/test_sh_scripting %/test_threads %/fuzz_abi,$(BIN_TARGETS)) ## Compile and verify userland diagnostic and ABI test binaries
 	@$(LOG_INFO) "Verifying userland test binaries ($(ARCH))..."
-	$(Q)for t in $(BIN_DIR)/test_*.elf $(BIN_DIR)/fuzz_*.elf; do \
+	$(Q)for t in $(BIN_DIR)/test_* $(BIN_DIR)/fuzz_*; do \
 	    if [ -f "$$t" ]; then \
 	        printf "  [OK]    %s (ELF executable verified)\n" "$$(basename $$t)"; \
 	    fi; \
