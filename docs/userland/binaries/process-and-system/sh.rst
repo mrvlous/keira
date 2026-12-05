@@ -4,7 +4,7 @@
 sh Canonical Ring 3 Userspace Shell
 ===================================
 
-The canonical Ring 3 userspace shell executable (``/bin/sh`` and ``/bin/sh``) provides a freestanding POSIX-compliant command-line environment running unprivileged in Ring 3 userspace.
+The canonical Ring 3 userspace shell executable (``/bin/sh``) provides a freestanding POSIX-compliant command-line environment running unprivileged in Ring 3 userspace.
 
 1. Architectural Purpose
 ========================
@@ -13,7 +13,7 @@ Keira establishes a clear architectural boundary between kernel-space supervisor
 
 1. **Ring 3 Privilege Isolation**: Runs entirely in unprivileged Ring 3 with memory paging and system call vector protections, preventing userspace crashes from compromising kernel stability.
 2. **POSIX Process Control**: Dispatches executable programs using canonical ``fork()``, ``execve()`` and ``waitpid()`` system calls rather than supervisor-level kernel execution routines.
-3. **$PATH Binary Resolution**: Automatically resolves command names without explicit directory paths by searching ``/bin/<cmd>`` and ``/bin/<cmd>.elf`` via the POSIX ``access()`` system call.
+3. **$PATH Binary Resolution**: Automatically resolves command names without explicit directory paths by searching ``/bin/<cmd>`` and ``/bin/<cmd>.sh`` via the POSIX ``access()`` system call.
 4. **Interactive & Non-Interactive Modes**: Provides both an interactive REPL (``keira:<path>$`` ) as the primary user shell upon system boot and non-interactive command string execution via the ``-c`` flag.
 5. **Pipelines & Redirection**: Streams standard input and output between processes and files using kernel pipes (``sys_pipe``) and descriptor duplication (``sys_dup2``).
 

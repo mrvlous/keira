@@ -27,8 +27,8 @@ Complete Compilation Pipeline
 
        subgraph Autonomous Userland Runtime
            USER_MAKE["userland/Makefile (Autonomous Orchestrator)"] --> USER_CRT["crt0.o & libc.a"]
-           USER_MAKE --> USER_BINS["53 Userland Binaries & Tests"]
-           USER_BINS --> USER_ELFS["build/x86/<arch>/staging/fs_root/bin/*.elf"]
+           USER_MAKE --> USER_BINS["54 Userland Binaries & Tests"]
+           USER_BINS --> USER_ELFS["build/x86/<arch>/staging/fs_root/bin/*"]
        end
 
        ASM_OBJ --> LINKER["GNU ld Linker (-T linker.ld)"]
@@ -232,13 +232,13 @@ Compilation artifacts are strictly isolated in ``build/`` by architecture:
        │   ├── disk/              # initrd.tar and disk.img (FAT16 rootfs)
        │   ├── iso/               # keira-i686-<date>.iso and keira-bare-i686-<date>.iso
        │   ├── obj/               # compiled *.asm.o object files
-       │   └── userland/          # libc.a, crt0.o and 53 *.elf binaries
+       │   └── userland/          # libc.a, crt0.o and 54 userland ELF binaries
        └── x86_64/
            ├── bin/               # keira.bin kernel ELF binary
            ├── disk/              # initrd.tar and disk.img (FAT16 rootfs)
            ├── iso/               # keira-x86_64-<date>.iso and keira-bare-x86_64-<date>.iso
            ├── obj/               # compiled *.asm.o object files
-           └── userland/          # libc.a, crt0.o and 53 *.elf binaries
+           └── userland/          # libc.a, crt0.o and 54 userland ELF binaries
 
 Host Environment Compatibility
 ==============================
