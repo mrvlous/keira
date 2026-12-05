@@ -54,10 +54,6 @@ int main(int argc, char **argv) {
         char *const init_argv[] = {"/bin/sh", "/etc/init.sh", NULL};
         char *const init_envp[] = {"PATH=/bin", NULL};
         pid_t pid = execve("/bin/sh", init_argv, init_envp);
-        if (pid < 0) {
-            char *const init_elf_argv[] = {"/bin/sh.elf", "/etc/init.sh", NULL};
-            pid = execve("/bin/sh.elf", init_elf_argv, init_envp);
-        }
 
         if (pid > 0) {
             int status = 0;

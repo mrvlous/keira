@@ -46,7 +46,7 @@ int main(int argc, char **argv) {
             print_str("Description:\n");
             print_str("  Keira native freestanding C compiler toolchain.\n\n");
             print_str("Options:\n");
-            print_str("  -o <path>      Specify output ELF binary (default: /bin/app.elf)\n");
+            print_str("  -o <path>      Specify output ELF binary (default: /bin/app)\n");
             print_str("  -v, --version  Display compiler version\n");
             print_str("  -h, --help     Display this help reference and exit\n");
             return 0;
@@ -68,7 +68,7 @@ int main(int argc, char **argv) {
     }
 
     if (!output_path) {
-        output_path = "/bin/app.elf";
+        output_path = "/bin/app";
     }
 
     FILE *in_fp = fopen(source_path, "r");

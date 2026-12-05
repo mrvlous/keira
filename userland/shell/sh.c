@@ -663,7 +663,7 @@ static int eval_test(int argc, char **argv) {
 }
 
 static int builtin_test(int argc, char **argv) {
-    if (argc > 0 && (strcmp(argv[0], "[") == 0 || strcmp(argv[0], "[.elf") == 0)) {
+    if (argc > 0 && strcmp(argv[0], "[") == 0) {
         if (argc < 2 || strcmp(argv[argc - 1], "]") != 0) {
             fprintf(stderr, "sh: [: missing `]'\n");
             return 2;
@@ -805,10 +805,6 @@ static int resolve_binary_path(const char *cmd, char *out_path, size_t out_size)
         if (access(out_path, F_OK) == 0) {
             return 0;
         }
-        snprintf(out_path, out_size, "%s.elf", cmd);
-        if (access(out_path, F_OK) == 0) {
-            return 0;
-        }
         snprintf(out_path, out_size, "%s.sh", cmd);
         if (access(out_path, F_OK) == 0) {
             return 0;
@@ -817,11 +813,6 @@ static int resolve_binary_path(const char *cmd, char *out_path, size_t out_size)
     }
 
     snprintf(out_path, out_size, "/bin/%s", cmd);
-    if (access(out_path, F_OK) == 0) {
-        return 0;
-    }
-
-    snprintf(out_path, out_size, "/bin/%s.elf", cmd);
     if (access(out_path, F_OK) == 0) {
         return 0;
     }
@@ -840,7 +831,7 @@ static int is_sh_binary(const char *cmd) {
     }
     const char *base = strrchr(cmd, '/');
     const char *name = base ? base + 1 : cmd;
-    return (strcmp(name, "sh") == 0 || strcmp(name, "sh.elf") == 0);
+    return (strcmp(name, "sh") == 0);
 }
 
 static int execute_single_command(int argc, char **argv, int is_background) {

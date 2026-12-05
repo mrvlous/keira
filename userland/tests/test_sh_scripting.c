@@ -103,7 +103,7 @@ static int test_script_file(void) {
     printf("  [FAIL] Script file execution failed, status=%d\n", WEXITSTATUS(status));
     return 1;
 #else
-    puts("  [INFO] Subprocess script test skipped on i686 (run /bin/sh.elf /etc/test_scripting.sh "
+    puts("  [INFO] Subprocess script test skipped on i686 (run /bin/sh /etc/test_scripting.sh "
          "directly)");
     return 0;
 #endif

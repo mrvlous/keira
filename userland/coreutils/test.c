@@ -186,7 +186,7 @@ int main(int argc, char **argv) {
         prog = slash + 1;
     }
 
-    int is_bracket = (strcmp(prog, "[") == 0 || strcmp(prog, "[.elf") == 0);
+    int is_bracket = (strcmp(prog, "[") == 0);
 
     if (is_bracket) {
         if (argc < 2 || strcmp(argv[argc - 1], "]") != 0) {
