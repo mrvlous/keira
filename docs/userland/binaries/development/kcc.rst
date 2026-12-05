@@ -1,8 +1,8 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-kcc.elf Compiler Executable
-===========================
+kcc Compiler Executable
+=======================
 
 ``kcc`` compiles C source code directly to freestanding Ring 3 ELF executables within the Keira environment.
 
@@ -29,7 +29,7 @@ A. Help and Version Reference
      Keira native freestanding C compiler toolchain.
 
    Options:
-     -o <path>      Specify output ELF binary (default: /bin/app.elf)
+     -o <path>      Specify output ELF binary (default: /bin/app)
      -v, --version  Display compiler version
      -h, --help     Display this help reference and exit
 
@@ -42,15 +42,15 @@ B. Standard Compilation
 .. code-block:: bash
 
    # Compile C source into executable ELF binary:
-   keira:/# kcc /tmp/main.c -o /bin/app.elf
-   [INFO] Compiling source: /tmp/main.c -> /bin/app.elf
+   keira:/# kcc /tmp/main.c -o /bin/app
+   [INFO] Compiling source: /tmp/main.c -> /bin/app
    [DONE] Compilation Successful!
      Code size: 402 bytes, Data size: 69 bytes
      Functions compiled: 2
-     Executable written to /bin/app.elf
+     Executable written to /bin/app
 
    # Execute the generated binary:
-   keira:/# /bin/app.elf
+   keira:/# /bin/app
 
 2. Compilation & Execution Workflow
 ===================================
@@ -63,4 +63,4 @@ B. Standard Compilation
 
 .. code-block:: bash
 
-      run /bin/app.elf
+      run /bin/app

@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-kill.elf Freestanding Core Utility
-==================================
+kill Freestanding Core Utility
+==============================
 
-The ``kill.elf`` executable (``/bin/kill.elf`` and ``/bin/kill``) is a freestanding Ring 3 core utility that sends POSIX signals to specified processes.
+The ``kill`` executable (``/bin/kill`` and ``/bin/kill``) is a freestanding Ring 3 core utility that sends POSIX signals to specified processes.
 
 1. Architectural Purpose
 ========================
@@ -60,6 +60,6 @@ Signal transmission is delegated to userspace, utilizing the standard ``sys_kill
 ===========================
 
 - **Source Path**: ``userland/procutils/kill.c``
-- **Binary Locations**: ``/bin/kill.elf``, ``/bin/kill``
+- **Binary Locations**: ``/bin/kill``, ``/bin/kill``
 - **Privilege Level**: Ring 3 unprivileged
 - **System Call**: ``sys_kill`` (vector 18)

@@ -129,4 +129,4 @@ Add the match arm to ``crates/syscall/src/dispatcher/router.rs``:
      assert(getuptime(&ms) == 0);
      assert(ms > 0);
 
-* Run ``fuzz_abi.elf`` to ensure passing ``NULL``, ``(void*)0xC0000000`` or ``len = 1`` safely returns ``-EFAULT`` or ``-EINVAL`` without triggering a kernel panic.
+* Run ``fuzz_abi`` to ensure passing ``NULL``, ``(void*)0xC0000000`` or ``len = 1`` safely returns ``-EFAULT`` or ``-EINVAL`` without triggering a kernel panic.

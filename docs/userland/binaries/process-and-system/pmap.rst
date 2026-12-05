@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-pmap.elf Freestanding Core Utility
-==================================
+pmap Freestanding Core Utility
+==============================
 
-The ``pmap.elf`` executable (``/bin/pmap.elf`` and ``/bin/pmap``) is a freestanding Ring 3 core utility that reports the virtual memory map and address space layout of a process.
+The ``pmap`` executable (``/bin/pmap`` and ``/bin/pmap``) is a freestanding Ring 3 core utility that reports the virtual memory map and address space layout of a process.
 
 1. Architectural Purpose
 ========================
@@ -50,11 +50,11 @@ Inspecting Current Process
 
 .. code-block:: bash
 
-   keira:/# pmap.elf 1
-   1: /bin/init.elf
-   0000000000400000      16K r-xp 00000000 00:00 0 /bin/init.elf
-   0000000000404000       4K r--p 00004000 00:00 0 /bin/init.elf
-   0000000000405000       4K rw-p 00005000 00:00 0 /bin/init.elf
+   keira:/# pmap 1
+   1: /bin/init
+   0000000000400000      16K r-xp 00000000 00:00 0 /bin/init
+   0000000000404000       4K r--p 00004000 00:00 0 /bin/init
+   0000000000405000       4K rw-p 00005000 00:00 0 /bin/init
    0000000000406000      64K rw-p 00000000 00:00 0 [heap]
    00007fffffdde000     128K rw-p 00000000 00:00 0 [stack]
     total               216K

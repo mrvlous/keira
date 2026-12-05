@@ -97,7 +97,7 @@ B. Linux-Grade Telemetry Synthesis (crates/fs/src/proc/task/)
 - **``statm.rs`` (``read_task_statm``)**: Formats 7 page-metric integers: total program size, resident set size, shared pages, text size, library size, data + stack size and dirty pages.
 
 C. Zero-Allocation Dynamic Directory Dispatching (crates/fs/src/proc/dispatcher.rs)
-----------------------------------------------------------------------------------------
+-----------------------------------------------------------------------------------
 
 To satisfy ``#![no_std]`` constraints where ``VirtualDirEntry`` requires ``'static`` name references, a pre-computed array of static decimal strings (``PID_STRS: [&'static str; 64] = ["0", "1", ..., "63"]``) allows :math:`O(1)` zero-allocation conversion of numeric PIDs to directory names.
 
@@ -105,7 +105,7 @@ To satisfy ``#![no_std]`` constraints where ``VirtualDirEntry`` requires ``'stat
 - ``get_pid_dir_entry(index)``: Yields directory entries for ``/proc/[pid]/`` (``status``, ``cmdline``, ``stat``, ``statm``, ``mounts``).
 
 D. Ring 0 Supervisor pidinfo Command (crates/shell/src/cmds/proc.rs)
-----------------------------------------------------------------------------
+--------------------------------------------------------------------
 
 - Without arguments: Renders a compact, monochrome table of all active tasks across the system showing PID, PPID, execution state, process name, virtual memory size, resident set size and voluntary context switch counts.
 - With PID argument (``pidinfo <pid>``): Queries the task control block, formatting full process telemetry including Thread Group ID, numerical UID/GID, effective credentials, virtual memory, program break range (``brk_start -> brk_current``), open file descriptor counts, CPU ticks, switch counts and signal bitmasks.
@@ -118,6 +118,6 @@ Milestone 42 was fully verified on bare-metal QEMU simulation across both 64-bit
 
 1. **Userland ProcFS Telemetry**: Executed ``cat /proc/0/stat``, ``cat /proc/0/statm`` and ``cat /proc/0/status`` in Ring 3 userspace, validating field formatting and page-level metrics.
 2. **Network Stack Validation**: Verified ICMP echo (``ping``), HTTP REST API fetching (``fetch -v http://10.0.2.2:8080/api/status``) and file downloads (``fetch ... > /tmp/dl.txt``).
-3. **Native C Compiler Execution**: Compiled ``/tmp/main.c`` to freestanding ELF binary ``/tmp/proc_test.elf`` using ``/bin/kcc.elf`` and executed successfully in Ring 3.
+3. **Native C Compiler Execution**: Compiled ``/tmp/main.c`` to freestanding ELF binary ``/tmp/proc_test`` using ``/bin/kcc`` and executed successfully in Ring 3.
 4. **Shell Pipelines & Directory Traversal**: Verified ``ls /proc/self`` directory enumeration, pipeline filtering (``ps | grep sh``) and word count calculations (``wc -w``).
 5. **Supervisor Console Diagnostics**: Switched to Ring 0 emergency shell and executed ``pidinfo`` and ``pidinfo 0``, displaying clean process tables and hexadecimal memory addresses.

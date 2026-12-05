@@ -71,7 +71,7 @@ Assembly (.asm, .inc):
    ; the Free Software Foundation; version 2 of the License.
 
 Makefile, Shell, Python, Kconfig, TOML & Config (Makefile, .sh, .py, Kconfig*, .toml, .pylintrc):
---------------------------------------------------------------------------------------------------
+-------------------------------------------------------------------------------------------------
 
 .. code-block:: text
 
@@ -216,7 +216,7 @@ The root ``.editorconfig`` file serves as the single source of truth for text ed
 
 All runtime and VFS paths must adhere to the 100% Standard UNIX Filesystem Hierarchy Standard (FHS):
 
-* ``/bin``: Core system and userland executable ELF binaries (``/bin/kcc.elf``, ``/bin/sysinfo.elf``, ``/bin/test_abi.elf``, ``/bin/fuzz_abi.elf``, ``/bin/test_threads.elf``, ``/bin/keira``).
+* ``/bin``: Core system and userland executable ELF binaries (``/bin/kcc``, ``/bin/sysinfo``, ``/bin/test_abi``, ``/bin/fuzz_abi``, ``/bin/test_threads``, ``/bin/keira``).
 * ``/dev``: DevFS virtual character device nodes (``/dev/tty``, ``/dev/null``, ``/dev/zero``, ``/dev/random``, ``/dev/urandom``, ``/dev/ptmx``, ``/dev/sda``).
 * ``/proc``: ProcFS kernel status, process metrics and telemetry endpoints (``/proc/uptime``, ``/proc/meminfo``, ``/proc/cpuinfo``, ``/proc/version``, ``/proc/loadavg``, ``/proc/self/status``).
 * ``/sys``: SysFS hardware and subsystem hierarchy.

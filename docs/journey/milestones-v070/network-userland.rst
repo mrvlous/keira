@@ -20,9 +20,9 @@ Milestone 25 achieves four key engineering milestones:
 3. **Freestanding Network & System Identity Core Utilities (``/bin``)**:
    Three standard system utilities have been implemented from first principles in ``userland/bin/`` as freestanding Ring 3 C executables:
 
-   - ``/bin/ping.elf`` (``/bin/ping``): ICMP echo request utility featuring configurable probe counts (``-c``), sequence tracking, round-trip time (RTT) calculation and packet loss statistics.
-   - ``/bin/ifconfig.elf`` (``/bin/ifconfig``): Network interface enumeration and configuration inspection utility parsing ``/proc/net/dev``, displaying interface flags (``UP``, ``LOOPBACK``, ``RUNNING``, ``BROADCAST``, ``MULTICAST``), IPv4 addresses, netmasks, MAC hardware addresses, MTU and RX/TX traffic counters.
-   - ``/bin/uname.elf`` (``/bin/uname``): Standard POSIX system identity interrogation tool supporting ``-a``, ``-s``, ``-n``, ``-r``, ``-v`` and ``-m`` flags, extracting live system state from ``/proc/version`` and ``/etc/hostname``.
+   - ``/bin/ping`` (``/bin/ping``): ICMP echo request utility featuring configurable probe counts (``-c``), sequence tracking, round-trip time (RTT) calculation and packet loss statistics.
+   - ``/bin/ifconfig`` (``/bin/ifconfig``): Network interface enumeration and configuration inspection utility parsing ``/proc/net/dev``, displaying interface flags (``UP``, ``LOOPBACK``, ``RUNNING``, ``BROADCAST``, ``MULTICAST``), IPv4 addresses, netmasks, MAC hardware addresses, MTU and RX/TX traffic counters.
+   - ``/bin/uname`` (``/bin/uname``): Standard POSIX system identity interrogation tool supporting ``-a``, ``-s``, ``-n``, ``-r``, ``-v`` and ``-m`` flags, extracting live system state from ``/proc/version`` and ``/etc/hostname``.
 
 4. **Symmetrical Dual-Architecture Verification**:
    The entire kernel tree—including the 12 kernel crates, the standalone C runtime library (``libc.a``) and the expanded userspace suite—compiles cleanly with zero warnings and zero errors across both ``x86_64`` (64-bit Long Mode) and ``i686`` (32-bit Protected Mode).
@@ -34,10 +34,10 @@ Architectural Interaction
 
    graph TD
        subgraph Ring3["Ring 3 Userspace (/bin)"]
-           Ping["/bin/ping.elf<br/><i>ICMP Echo Client</i>"]
-           Ifconfig["/bin/ifconfig.elf<br/><i>Interface Reporter</i>"]
-           Uname["/bin/uname.elf<br/><i>System Identity</i>"]
-           Fetch["/bin/fetch.elf<br/><i>HTTP/HTTPS Client</i>"]
+           Ping["/bin/ping<br/><i>ICMP Echo Client</i>"]
+           Ifconfig["/bin/ifconfig<br/><i>Interface Reporter</i>"]
+           Uname["/bin/uname<br/><i>System Identity</i>"]
+           Fetch["/bin/fetch<br/><i>HTTP/HTTPS Client</i>"]
        end
 
        subgraph Syscall["Syscall Layer"]

@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-iptables.elf Freestanding Core Utility
-======================================
+iptables Freestanding Core Utility
+==================================
 
-The ``iptables.elf`` executable (``/bin/iptables.elf`` and ``/bin/iptables``) is a freestanding Ring 3 core network security utility that queries kernel virtual filesystem telemetry and invokes Syscall 76 (``SYS_NETFILTER``) to inspect, append, delete, flush and monitor in-kernel Netfilter packet filtering rules.
+The ``iptables`` executable (``/bin/iptables`` and ``/bin/iptables``) is a freestanding Ring 3 core network security utility that queries kernel virtual filesystem telemetry and invokes Syscall 76 (``SYS_NETFILTER``) to inspect, append, delete, flush and monitor in-kernel Netfilter packet filtering rules.
 
 1. Architectural Purpose
 ========================
@@ -118,7 +118,7 @@ In accordance with Keira's pure freestanding kernel ideology, network packet fil
 4. Verification and Security
 ============================
 
-The ``iptables.elf`` utility is verified across both ``x86_64`` and ``i686`` target architectures through:
+The ``iptables`` utility is verified across both ``x86_64`` and ``i686`` target architectures through:
 
 - Host unit tests verifying ``/proc/net/ip_tables_names``, ``/proc/net/stat/nf_conntrack`` and ``/proc/net/iptables`` synthesis.
 - Syscall 76 validation confirming safe pointer bounds checking with ``read_user_string``.

@@ -1,15 +1,15 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-echo.elf Freestanding Core Utility
-==================================
+echo Freestanding Core Utility
+==============================
 
-The ``echo.elf`` executable (``/bin/echo.elf`` and ``/bin/echo``) is a freestanding Ring 3 core utility that outputs string arguments to standard output, separated by spaces and terminated with a newline character.
+The ``echo`` executable (``/bin/echo`` and ``/bin/echo``) is a freestanding Ring 3 core utility that outputs string arguments to standard output, separated by spaces and terminated with a newline character.
 
 1. Architectural Purpose
 ========================
 
-As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``echo.elf`` serves as an essential source producer for stream pipelines:
+As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``echo`` serves as an essential source producer for stream pipelines:
 
 1. **Ring 3 Privilege Isolation**: Executes entirely in unprivileged userspace, outputting bytes via ``sys_write(1, ...)``.
 2. **Stream Source Generation**: Enables script automation and pipeline source data feeding (e.g. ``echo "keira" | grep k``).
@@ -72,7 +72,7 @@ Escape Sequences & Pipeline Sourcing
 ===========================
 
 - **Source Path**: ``userland/coreutils/echo.c``
-- **Binary Locations**: ``/bin/echo.elf``, ``/bin/echo``
+- **Binary Locations**: ``/bin/echo``, ``/bin/echo``
 - **Privilege Level**: Ring 3 unprivileged
 - **Supported Architectures**: ``x86_64`` (64-bit Long Mode), ``i686`` (32-bit Protected Mode)
 - **Standard Library Dependency**: ``libc.a`` (freestanding minimal C runtime)

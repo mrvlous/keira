@@ -44,7 +44,7 @@ Milestone 32 delivers five primary achievements:
      - ``-v``, ``--verbose``: Print link confirmation output (``'link' -> 'target'``).
      - ``-h``, ``--help``: Display usage manual.
 
-   - Integrated binary into ``Makefile`` (``LN_ELF``) and packaged into canonical root filesystem (``/bin/ln.elf`` and ``/bin/ln``).
+   - Integrated binary into ``Makefile`` (``LN_ELF``) and packaged into canonical root filesystem (``/bin/ln`` and ``/bin/ln``).
    - Updated userspace shell manual (``/bin/sh``) to list ``ln`` in the core utilities directory table.
 
 5. **Universal Verification & Dual-Architecture Parity**:

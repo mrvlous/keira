@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-rm.elf Freestanding Core Utility
-================================
+rm Freestanding Core Utility
+============================
 
-The ``rm.elf`` executable (``/bin/rm.elf`` and ``/bin/rm``) is a freestanding Ring 3 core utility that removes files and directories from the virtual filesystem.
+The ``rm`` executable (``/bin/rm`` and ``/bin/rm``) is a freestanding Ring 3 core utility that removes files and directories from the virtual filesystem.
 
 1. Architectural Purpose
 ========================
@@ -63,6 +63,6 @@ Filesystem cleanup is handled cleanly from userspace via Syscall 87 (``SYS_UNLIN
 ===========================
 
 - **Source Path**: ``userland/coreutils/rm.c``
-- **Binary Locations**: ``/bin/rm.elf``, ``/bin/rm``
+- **Binary Locations**: ``/bin/rm``, ``/bin/rm``
 - **System Call**: Syscall 87 (``SYS_UNLINK``)
 - **Privilege Level**: Ring 3 unprivileged

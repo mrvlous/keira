@@ -14,4 +14,4 @@ The kernel boot pipeline in ``crates/kernel/src/`` transitions the machine from 
 4. **Hardware Driver Probing**: Enumerates PCI bus controllers, initializes serial UART COM1, VGA text console, AHCI SATA, IDE storage and network adapters.
 5. **SMP AP Bootstrap**: Wakes secondary CPU application processors using real-mode 16-bit INIT-SIPI-SIPI trampolines at physical address ``0x00008000``.
 6. **Filesystem Mounting**: Mounts initial USTAR RAM disk (``/initrd``), dynamic DevFS (``/dev``), ProcFS (``/proc``) and root FAT/EXT4 block storage.
-7. **Init Spawning**: Spawns PID 1 (``/bin/init.elf``) or directly launches the supervisor console if userland is disabled.
+7. **Init Spawning**: Spawns PID 1 (``/bin/init``) or directly launches the supervisor console if userland is disabled.

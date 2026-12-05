@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-sh.elf Canonical Ring 3 Userspace Shell
-=======================================
+sh Canonical Ring 3 Userspace Shell
+===================================
 
-The canonical Ring 3 userspace shell executable (``/bin/sh.elf`` and ``/bin/sh``) provides a freestanding POSIX-compliant command-line environment running unprivileged in Ring 3 userspace.
+The canonical Ring 3 userspace shell executable (``/bin/sh`` and ``/bin/sh``) provides a freestanding POSIX-compliant command-line environment running unprivileged in Ring 3 userspace.
 
 1. Architectural Purpose
 ========================
@@ -150,7 +150,7 @@ C. Conditional Command Chaining
 
 .. code-block:: bash
 
-     pwd ; sysinfo.elf
+     pwd ; sysinfo
 
 D. Interactive Line Editing & Command History Navigation
 --------------------------------------------------------
@@ -162,7 +162,7 @@ D. Interactive Line Editing & Command History Navigation
 E. Interactive Shell Idempotency & Clean Exit Semantics
 -------------------------------------------------------
 
-- **Subshell Nesting Prevention**: When running interactively inside ``/bin/sh``, invoking ``sh``, ``sh.elf`` or ``/bin/sh`` with no arguments does not spawn a redundant child process. The shell resets its exit status and displays a fresh prompt in place without consuming scheduler task slots or memory.
+- **Subshell Nesting Prevention**: When running interactively inside ``/bin/sh``, invoking ``sh``, ``sh`` or ``/bin/sh`` with no arguments does not spawn a redundant child process. The shell resets its exit status and displays a fresh prompt in place without consuming scheduler task slots or memory.
 - **Immediate Supervisor Console Return**: Because interactive shells do not nest redundantly when spamming ``sh``, issuing a single ``exit`` command immediately terminates the Ring 3 shell and returns execution directly to the Ring 0 supervisor rescue console.
 - **Child Exit Propagation**: If a nested interactive shell process terminates, the parent shell propagates the exit code and terminates synchronously, ensuring operators never encounter trapped subshell loops.
 
@@ -187,7 +187,7 @@ F. Background Jobs (&) and Terminal Job Control
 4. Shell Scripting Language Engine
 ==================================
 
-Starting with Milestone 61, ``sh.elf`` provides a structured POSIX shell scripting language interpreter:
+Starting with Milestone 61, ``sh`` provides a structured POSIX shell scripting language interpreter:
 
 A. Parameter & Variable Expansion
 ---------------------------------
@@ -247,7 +247,7 @@ In interactive mode, when a compound statement block begins (e.g. ``for``, ``if`
 Supervisor Command Bridge (sh)
 ------------------------------
 
-The supervisor console provides a first-class ``sh`` command that launches ``/bin/sh.elf``:
+The supervisor console provides a first-class ``sh`` command that launches ``/bin/sh``:
 
 .. code-block:: bash
 
@@ -257,7 +257,7 @@ The supervisor console provides a first-class ``sh`` command that launches ``/bi
 
    # I/O redirection:
    ring0@keira:/# sh -c echo m22_success > /tmp/out.txt
-   ring0@keira:/# cat.elf /tmp/out.txt
+   ring0@keira:/# cat /tmp/out.txt
    m22_success
 
    # Conditional chaining:
@@ -280,12 +280,12 @@ The supervisor console provides a first-class ``sh`` command that launches ``/bi
 Direct $PATH & Shebang Script Execution
 ---------------------------------------
 
-Users can invoke ``sh`` or ``sh.elf`` directly from the supervisor prompt without typing ``run`` and execute ``.sh`` scripts directly via shebang:
+Users can invoke ``sh`` or ``sh`` directly from the supervisor prompt without typing ``run`` and execute ``.sh`` scripts directly via shebang:
 
 .. code-block:: bash
 
    # Direct binary execution:
-   ring0@keira:/# sh.elf -c 'echo "Keira Standalone Userspace Shell (sh v0.10.0)"'
+   ring0@keira:/# sh -c 'echo "Keira Standalone Userspace Shell (sh v0.10.0)"'
    Keira Standalone Userspace Shell (sh v0.10.0)
 
    # Direct shebang script execution:
@@ -302,7 +302,7 @@ Users can invoke ``sh`` or ``sh.elf`` directly from the supervisor prompt withou
 ===========================
 
 - **Source Path**: ``userland/shell/sh.c``
-- **Binary Locations**: ``/bin/sh.elf``, ``/bin/sh``
+- **Binary Locations**: ``/bin/sh``, ``/bin/sh``
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a`` (``<stdio.h>``, ``<stdlib.h>``, ``<string.h>``, ``<unistd.h>``, ``<sys/stat.h>``, ``<sys/wait.h>``)
 - **System Calls**: ``sys_open``, ``sys_close``, ``sys_read``, ``sys_write``, ``sys_pipe``, ``sys_dup2``, ``sys_fork``, ``sys_execve``, ``sys_waitpid``, ``sys_setpgid``, ``sys_getpgrp``, ``sys_getpgid``, ``sys_setsid``, ``sys_chdir``, ``sys_getcwd`` and ``sys_exit``

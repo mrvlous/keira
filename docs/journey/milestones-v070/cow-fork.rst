@@ -121,7 +121,7 @@ When a process attempts to write to a page marked ``PAGE_COW``:
 The verification battery (``scratch/verify_m49_cow.py``) validated complete end-to-end functionality:
 
 1. **Host Unit Tests**: All 82 unit tests in ``keira-mem`` passed with 0 errors, validating hash collisions, cluster compaction, multi-process refcounts and capacity boundaries.
-2. **KCC Compiler**: Native userland C compilation (``/bin/kcc.elf /etc/main.c -o /tmp/hello.elf``) compiled and executed cleanly in Ring 3 userspace.
-3. **Network Download**: HTTP fetch (``/bin/fetch.elf``) retrieved synthetic API payload via loopback network stack.
-4. **ABI Stress & CoW Churn**: Full execution of ``/bin/test_abi.elf`` (36/36 tests passed) generated 91 CoW faults, 276 peak shared frames (1,104 KiB), 46 replications and 45 zero-allocation in-place promotions, returning to 0 active shared frames with zero memory leaks.
+2. **KCC Compiler**: Native userland C compilation (``/bin/kcc /etc/main.c -o /tmp/hello``) compiled and executed cleanly in Ring 3 userspace.
+3. **Network Download**: HTTP fetch (``/bin/fetch``) retrieved synthetic API payload via loopback network stack.
+4. **ABI Stress & CoW Churn**: Full execution of ``/bin/test_abi`` (36/36 tests passed) generated 91 CoW faults, 276 peak shared frames (1,104 KiB), 46 replications and 45 zero-allocation in-place promotions, returning to 0 active shared frames with zero memory leaks.
 5. **Dual Architecture**: ``make full`` cleanly built kernel and ISO boot artifacts for both ``x86_64`` and ``i686``.

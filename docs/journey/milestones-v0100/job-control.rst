@@ -9,7 +9,7 @@ Milestone 57 introduces POSIX process groups, session leader management and cano
 1. Architectural Motivation
 ===========================
 
-Modern POSIX kernel environments manage groups of related processes using Process Group Identifiers (PGID) and Session Identifiers (SID). Prior to Milestone 57, each task possessed credentials (UID, EUID, GID and EGID) but lacked group and session identifiers. This prevented the standalone userspace shell (``sh.elf``) from tracking background jobs, organizing pipelines into distinct execution groups or bringing asynchronous tasks back to the foreground.
+Modern POSIX kernel environments manage groups of related processes using Process Group Identifiers (PGID) and Session Identifiers (SID). Prior to Milestone 57, each task possessed credentials (UID, EUID, GID and EGID) but lacked group and session identifiers. This prevented the standalone userspace shell (``sh``) from tracking background jobs, organizing pipelines into distinct execution groups or bringing asynchronous tasks back to the foreground.
 
 With Milestone 57:
 1. **Task Control Block Tracking**: Every task maintains ``pgid: usize`` and ``sid: usize`` in its task control block.
@@ -83,7 +83,7 @@ The ``fg`` builtin brings a background task into the foreground and waits synchr
 4. Dual-Architecture Verification
 =================================
 
-Verification is validated by ``test_job_control.elf``, asserting:
+Verification is validated by ``test_job_control``, asserting:
 1. Retrieval of current process group and session identity.
 2. Mutation of calling process group via ``setpgid(0, 0)``.
 3. Child process group isolation across ``fork()`` boundaries.

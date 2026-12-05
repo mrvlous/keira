@@ -45,7 +45,7 @@ Milestone 16 refactors the entire VFS router, pseudo-filesystems (ProcFS and Dev
      - Primary namespace root; initial shell landing path (``keira:/#``)
    * - ``/bin``
      - FAT16 / Ext4
-     - Executable binaries (``test_threads.elf``, ``sysinfo.elf``, ``kcc.elf``, ``app.elf``)
+     - Executable binaries (``test_threads``, ``sysinfo``, ``kcc``, ``app``)
    * - ``/dev``
      - DevFS
      - Character and pseudo-device nodes (``/dev/tty``, ``/dev/null``, ``/dev/zero``, ``/dev/urandom``)
@@ -108,8 +108,8 @@ Milestone 16 refactors the entire VFS router, pseudo-filesystems (ProcFS and Dev
    keira:/# view /etc/hostname
    keira-node-01
 
-   keira:/# run /bin/sysinfo.elf
-   Loading ELF binary: /bin/sysinfo.elf
+   keira:/# run /bin/sysinfo
+   Loading ELF binary: /bin/sysinfo
    --- Keira System Telemetry Utility ---
    Kernel Version : Keira 0.6.0 (x86_64)
    Online Processors: 2 Cores Active

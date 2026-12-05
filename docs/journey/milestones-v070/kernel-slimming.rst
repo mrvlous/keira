@@ -13,8 +13,8 @@ In accordance with classical UNIX architecture, the Ring 0 kernel acts exclusive
 
 Milestone 23 introduces four pivotal advancements:
 
-1. **In-Kernel Compiler Elimination**: The embedded Ring 0 C compiler (``kcc``) was decommissioned from the supervisor command router. Invocations of ``kcc`` now route dynamically to the freestanding Ring 3 compiler binary ``/bin/kcc.elf`` via the kernel binary execution fallback path.
-2. **Freestanding Ring 3 HTTP Fetch Utility (``/bin/fetch.elf``)**: High-level web clients (``download``, ``fetch`` and ``https``) were removed from Ring 0 supervisor mode. In their place, a freestanding Ring 3 network utility was engineered at ``userland/netutils/fetch.c``, providing a lightweight curl and wget equivalent supporting URL retrieval, ``-o <file>`` disk streaming, ``-I``/``--head`` response inspections and verbose telemetry.
+1. **In-Kernel Compiler Elimination**: The embedded Ring 0 C compiler (``kcc``) was decommissioned from the supervisor command router. Invocations of ``kcc`` now route dynamically to the freestanding Ring 3 compiler binary ``/bin/kcc`` via the kernel binary execution fallback path.
+2. **Freestanding Ring 3 HTTP Fetch Utility (``/bin/fetch``)**: High-level web clients (``download``, ``fetch`` and ``https``) were removed from Ring 0 supervisor mode. In their place, a freestanding Ring 3 network utility was engineered at ``userland/netutils/fetch.c``, providing a lightweight curl and wget equivalent supporting URL retrieval, ``-o <file>`` disk streaming, ``-I``/``--head`` response inspections and verbose telemetry.
 3. **Supervisor Console Modernization (Hardware & Kernel Diagnostic Monitor)**: Redundant job control (``jobs``, ``fg``, ``bg``) and filesystem inspection (``list``, ``fileinfo``, ``search``) commands were pruned from Ring 0. The supervisor console is now standardized to 51 primary diagnostic commands (58 including canonical aliases) covering CPU, SMP, memory, tasks, eBPF, TPM, block devices, VFS mounts, network link diagnostics, filesystem sync and machine reset.
 4. **Kernel TTY Line Discipline & FAT16 Path Resolution Fixes**:
 
@@ -38,11 +38,11 @@ Architectural Motivation: Separation of Kernel & Userspace
        end
 
        subgraph Ring3["Ring 3: Freestanding Unprivileged Userspace"]
-           Init["Init Process (/bin/init.elf)"]
-           Shell["POSIX Userspace Shell (/bin/sh.elf)"]
-           CoreUtils["Core Utilities (/bin/cat.elf, /bin/ls.elf)"]
-           NetClient["HTTP Fetch Utility (/bin/fetch.elf)"]
-           Toolchain["Native C Compiler (/bin/kcc.elf)"]
+           Init["Init Process (/bin/init)"]
+           Shell["POSIX Userspace Shell (/bin/sh)"]
+           CoreUtils["Core Utilities (/bin/cat, /bin/ls)"]
+           NetClient["HTTP Fetch Utility (/bin/fetch)"]
+           Toolchain["Native C Compiler (/bin/kcc)"]
        end
 
        Supervisor -.->|"Fallback Exec"| Shell
@@ -67,11 +67,11 @@ The legacy in-kernel compiler source ``crates/shell/src/cmds/proc.rs`` and its a
 
 1. The supervisor router fails to find an internal command named ``kcc``.
 2. The router detects ``kcc`` in ``/bin`` and directs execution via ``run /bin/kcc`` or interactive launch from the canonical Ring 3 userspace shell (``/bin/sh``).
-3. The binary launcher resolves the path and locates ``/bin/kcc.elf``.
+3. The binary launcher resolves the path and locates ``/bin/kcc``.
 4. The kernel loads the ELF executable into a fresh Ring 3 address space and transfers control to the unprivileged process.
 
-2. Freestanding Ring 3 Fetch Utility (/bin/fetch.elf)
------------------------------------------------------
+2. Freestanding Ring 3 Fetch Utility (/bin/fetch)
+-------------------------------------------------
 
 A new freestanding C network client was implemented in ``userland/netutils/fetch.c``:
 
@@ -101,7 +101,7 @@ The binary interacts with the kernel's network socket layer through ``sys_http_g
 Bug Analysis
 ~~~~~~~~~~~~
 
-When users entered ``sh`` at the supervisor prompt, keystrokes were concurrently buffered into the shell line discipline buffer, the TTY cooked queue (``tty::COOKED_QUEUE``) and the PS/2 keyboard buffer (``ps2::KBD_QUEUE``). When the supervisor spawned ``/bin/sh.elf``, the new unprivileged shell immediately consumed the unconsumed trailing keystrokes from standard input (``stdin``), spawning a recursive subshell which in turn consumed the fallback hardware queue, resulting in exactly three nested invocations of ``sh``.
+When users entered ``sh`` at the supervisor prompt, keystrokes were concurrently buffered into the shell line discipline buffer, the TTY cooked queue (``tty::COOKED_QUEUE``) and the PS/2 keyboard buffer (``ps2::KBD_QUEUE``). When the supervisor spawned ``/bin/sh``, the new unprivileged shell immediately consumed the unconsumed trailing keystrokes from standard input (``stdin``), spawning a recursive subshell which in turn consumed the fallback hardware queue, resulting in exactly three nested invocations of ``sh``.
 
 Resolution
 ~~~~~~~~~~
@@ -116,7 +116,7 @@ Resolution
 Bug Analysis
 ~~~~~~~~~~~~
 
-Invoking ``/bin/ls.elf`` without arguments defaults to reading the current directory via ``opendir(".")``. In FAT16 root directory clusters, the filesystem does not store explicit ``.`` or ``..`` directory entries on disk. Passing ``"."`` to the path resolver failed because ``find_entry`` could not match the literal dot name.
+Invoking ``/bin/ls`` without arguments defaults to reading the current directory via ``opendir(".")``. In FAT16 root directory clusters, the filesystem does not store explicit ``.`` or ``..`` directory entries on disk. Passing ``"."`` to the path resolver failed because ``find_entry`` could not match the literal dot name.
 
 Resolution
 ~~~~~~~~~~

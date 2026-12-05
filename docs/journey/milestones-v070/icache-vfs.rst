@@ -11,7 +11,7 @@ Milestone 41 establishes the third and final foundational pillar of Virtual File
 
 1. **The Three-Tier VFS Cache Trinity**:
 
-   - **Tier 1 - Dentry Cache (``dcache``)**: Accelerates path string lookups (``/bin/sh.elf`` -> inode index) to :math:`O(1)` in-memory hash searches with negative dentry elimination.
+   - **Tier 1 - Dentry Cache (``dcache``)**: Accelerates path string lookups (``/bin/sh`` -> inode index) to :math:`O(1)` in-memory hash searches with negative dentry elimination.
    - **Tier 2 - Inode Cache (``icache``)**: Accelerates metadata access (permissions, ownership, real file size, timestamps, link counts) to :math:`O(1)` memory queries, bypassing redundant storage descriptor decoding.
    - **Tier 3 - Unified Page Cache (``page_cache``)**: Caches 4096-byte file data frames in physical memory, supporting demand paging and dirty writeback.
 
@@ -31,7 +31,7 @@ Milestone 41 establishes the third and final foundational pillar of Virtual File
 
    graph TD
        subgraph PathResolution["Tier 1: Path Resolution (dcache)"]
-           UserPath["Path: /tmp/app.elf"] --> DLookup["dcache_lookup()"]
+           UserPath["Path: /tmp/app"] --> DLookup["dcache_lookup()"]
            DLookup -- Hit --> DentryNode["Dentry { inode: 42, is_dir: false }"]
        end
 
@@ -76,7 +76,7 @@ B. Storage Synchronization Integration
 - In ``crates/shell/src/cmds/sys.rs``: The supervisor ``sync`` command reports flushed dirty inode counts alongside storage sectors.
 
 C. Ring 0 Supervisor Command (crates/shell/src/cmds/fs.rs)
------------------------------------------------------------------------
+----------------------------------------------------------
 
 - ``icache``:
 

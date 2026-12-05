@@ -1,15 +1,15 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-test.elf Freestanding Core Utility
-==================================
+test Freestanding Core Utility
+==============================
 
-The ``test.elf`` executable (``/bin/test.elf``, ``/bin/test`` and ``/bin/[``) is a freestanding Ring 3 core utility that evaluates conditional expressions and returns exit status 0 (true) or 1 (false).
+The ``test`` executable (``/bin/test``, ``/bin/test`` and ``/bin/[``) is a freestanding Ring 3 core utility that evaluates conditional expressions and returns exit status 0 (true) or 1 (false).
 
 1. Architectural Purpose
 ========================
 
-As part of Keira Milestone 61 (POSIX Userland Shell Scripting Language Engine), ``test.elf`` provides standardized condition testing for script branching and pipeline automation:
+As part of Keira Milestone 61 (POSIX Userland Shell Scripting Language Engine), ``test`` provides standardized condition testing for script branching and pipeline automation:
 
 1. **Ring 3 Privilege Isolation**: Executes entirely in unprivileged userspace, performing file status checks via ``sys_stat`` and permission checks via ``sys_access``.
 2. **Dual-Invocation Semantics**: Supports both standard ``test EXPRESSION`` and bracket syntax ``[ EXPRESSION ]`` where the closing bracket is verified.

@@ -16,8 +16,8 @@ Through Milestone 53, Keira introduces:
 3. **Timed Multiplexing & Microsecond Delays**: Support for immediate non-blocking status evaluation (``timeout->tv_sec == 0 && timeout->tv_usec == 0``), indefinite blocking (``timeout == NULL``), high-resolution microsecond timeouts and pure sleep optimization (``select(0, NULL, NULL, NULL, &tv)``) calibrated with HPET timers.
 4. **Supervisor ``selectinfo`` Diagnostic Command**: Diagnostic inspection command in ``crates/shell`` displaying real-time multiplexing invocations, ready signals, bad descriptor rejections and timeout telemetry.
 5. **Freestanding C Library ``<sys/select.h>`` & ``select()``**: Integration of ``<sys/select.h>`` and ``<select.h>`` into Keira's freestanding C standard library, implementing standard ``fd_set``, bit-manipulation macros (``FD_ZERO``, ``FD_SET``, ``FD_CLR`` and ``FD_ISSET``) and ``select()``.
-6. **Standalone ``/bin/test_select`` Utility**: Implementation of ``/bin/test_select.elf``, expanding Keira's standalone core utility suite to 44 binaries.
-7. **ABI Compliance Test Suite Expansion (Test 39)**: Addition of Test 39 to ``/bin/test_abi.elf``, verifying pipe readiness transitions, unopened descriptor ``EBADF`` rejection, microsecond timeout expiration, high-resolution null sleep and peer disconnect EOF reporting.
+6. **Standalone ``/bin/test_select`` Utility**: Implementation of ``/bin/test_select``, expanding Keira's standalone core utility suite to 44 binaries.
+7. **ABI Compliance Test Suite Expansion (Test 39)**: Addition of Test 39 to ``/bin/test_abi``, verifying pipe readiness transitions, unopened descriptor ``EBADF`` rejection, microsecond timeout expiration, high-resolution null sleep and peer disconnect EOF reporting.
 
 2. Architecture & Design
 ========================
@@ -26,8 +26,8 @@ Through Milestone 53, Keira introduces:
 
    flowchart TD
        subgraph Userspace["Ring 3 Userspace (C Runtime & Utilities)"]
-           TEST_ABI["ABI Suite: /bin/test_abi.elf (Test 39)"]
-           TEST_SELECT["Core Utility: /bin/test_select.elf (44th Binary)"]
+           TEST_ABI["ABI Suite: /bin/test_abi (Test 39)"]
+           TEST_SELECT["Core Utility: /bin/test_select (44th Binary)"]
            LIBC_SELECT["libc.a: select(nfds, readfds, writefds, exceptfds, timeout)"]
            HDR_SELECT["<sys/select.h> & <select.h>"]
            TEST_ABI --> LIBC_SELECT
@@ -111,11 +111,11 @@ Through Milestone 53, Keira introduces:
      - ``selectinfo`` command, help and autocomplete
      - **54/54 Passed**
    * - **Userland Test**
-     - ``/bin/test_select.elf``
+     - ``/bin/test_select``
      - Dedicated 5-scenario functional verification
      - **Passed**
    * - **ABI Compliance**
-     - ``/bin/test_abi.elf``
+     - ``/bin/test_abi``
      - Test 39 (sys_select multiplexing)
      - **39/39 Passed**
    * - **Multi-Arch Build**

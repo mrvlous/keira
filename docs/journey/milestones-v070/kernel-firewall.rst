@@ -7,7 +7,7 @@ Milestone 28: In-Kernel Netfilter Firewall Subsystem, ProcFS Telemetry & Iptable
 Overview
 ========
 
-Milestone 28 introduces the freestanding in-kernel packet filtering control plane and observability subsystem to Keira Kernel, pairing the Ring 0 Netfilter engine with virtual filesystem reflection (``/proc/net/ip_tables_names``, ``/proc/net/stat/nf_conntrack``, ``/proc/net/iptables``) and the freestanding Ring 3 core network security utility ``/bin/iptables.elf`` (``/bin/iptables``).
+Milestone 28 introduces the freestanding in-kernel packet filtering control plane and observability subsystem to Keira Kernel, pairing the Ring 0 Netfilter engine with virtual filesystem reflection (``/proc/net/ip_tables_names``, ``/proc/net/stat/nf_conntrack``, ``/proc/net/iptables``) and the freestanding Ring 3 core network security utility ``/bin/iptables`` (``/bin/iptables``).
 
 Building upon the transport socket telemetry delivered in Milestone 27, Milestone 28 bridges the gap between the kernel's stateful packet filtering engine and userland administrative tooling. By utilizing standard Linux ProcFS nodes and POSIX system call dispatch (Syscall 76 ``SYS_NETFILTER``), unprivileged observability and privileged rule management are cleanly separated without introducing heavy external daemons or distro runtime dependencies.
 
@@ -20,7 +20,7 @@ Milestone 28 achieves four core engineering objectives:
    - ``/proc/net/stat/nf_conntrack``: Exposes stateful connection tracking statistics, search counts and allocated entry depths.
    - ``/proc/net/iptables`` (and alias ``/proc/net/ip_tables_rules``): Synthesizes active filtering chains and rules in standard canonical ``iptables-save`` format with match counters.
 
-2. **Freestanding Core Firewall Utility (``/bin/iptables.elf``)**:
+2. **Freestanding Core Firewall Utility (``/bin/iptables``)**:
    A native freestanding Ring 3 C executable implemented in ``userland/netutils/iptables.c``:
 
    - Rule enumeration (``-L``, ``--list``): Formats active rules in standard tabular format displaying Target, Protocol, Source, Destination and Options.
@@ -43,9 +43,9 @@ Architectural Interaction
 
    graph TD
        subgraph Ring3["Ring 3 Userspace (/bin)"]
-           Iptables["/bin/iptables.elf<br/><i>Firewall CLI & Rule Manager</i>"]
-           Netstat["/bin/netstat.elf<br/><i>Socket & Route Reporter</i>"]
-           Shell["/bin/sh.elf<br/><i>Interactive POSIX Shell</i>"]
+           Iptables["/bin/iptables<br/><i>Firewall CLI & Rule Manager</i>"]
+           Netstat["/bin/netstat<br/><i>Socket & Route Reporter</i>"]
+           Shell["/bin/sh<br/><i>Interactive POSIX Shell</i>"]
        end
 
        subgraph SyscallLayer["POSIX Syscall Layer (Vector 76)"]

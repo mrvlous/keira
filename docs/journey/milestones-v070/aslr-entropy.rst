@@ -109,7 +109,7 @@ Address offsets are generated per process during initial spawn and binary execut
 - **Heap Break Offset**: Up to 32 pages (128 KiB) added to the initial user heap break (``USER_DEFAULT_BRK``).
 
 C. CoW Coherence & Fork Semantics (crates/task/src/scheduler/process.rs)
-------------------------------------------------------------------------------
+------------------------------------------------------------------------
 
 In accordance with UNIX standards:
 
@@ -122,7 +122,7 @@ D. ProcFS Virtual Node (crates/fs/src/proc/system/aslr.rs)
 Exposes ``/proc/sys/kernel/randomize_va_space`` reflecting the active system policy. Reading the node returns ``"2\n"``, ``"1\n"`` or ``"0\n"`` matching Linux kernel conventions.
 
 E. Ring 0 Supervisor aslrinfo Command (crates/shell/src/cmds/sys.rs)
-----------------------------------------------------------------------------------
+--------------------------------------------------------------------
 
 Enables kernel administrators to inspect and reconfigure ASLR settings from the supervisor console:
 
@@ -144,4 +144,4 @@ With ``-v`` (``--verbose``), displays the active task memory randomization table
      Active Task Address Space Randomization:
        PID   COMM             STACK OFFSET  MMAP OFFSET   BRK OFFSET
        0     kernel_shell     0x0           0x0           0x0
-       1     sh.elf           0x1b000       0x420000      0x8000
+       1     sh           0x1b000       0x420000      0x8000

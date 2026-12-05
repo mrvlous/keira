@@ -23,8 +23,8 @@ Keira accepts kernel boot parameters supplied through the Multiboot2 command-lin
      - Active when ``CONFIG_USERLAND=n``
      - Skips userspace ``init`` and ``sh`` startup even if binaries are attached, landing directly into the Ring 0 supervisor console (``ring0@keira:/#``).
    * - ``init=<path>``
-     - ``/bin/init.elf``
-     - Overrides the default early userspace PID 1 binary path checked via ``keira_fs::exists()`` before falling back to ``/bin/init.elf`` and ``/bin/init``.
+     - ``/bin/init``
+     - Overrides the default early userspace PID 1 binary path checked via ``keira_fs::exists()`` before falling back to ``/bin/init`` and ``/bin/init``.
    * - ``root=<device>``
      - ``/dev/sda``
      - Identifies the root block device passed from GRUB ``grub.cfg`` when attaching the FAT16 root filesystem disk image.
@@ -60,5 +60,5 @@ Direct Ring 0 Supervisor Rescue Entry (``USERLAND=0`` or Override):
 Subsystem code inspects bootloader arguments without heap allocation via ``keira_core::cmdline``:
 
 - ``keira_core::has_boot_cmdline_flag(flag)``: Checks whether an exact whitespace-delimited token (such as ``console=ring0``) is present.
-- ``keira_core::get_boot_cmdline_value(key, out)``: Extracts ``key=<value>`` pairs (such as ``init=/bin/sh.elf``) into a caller-supplied stack buffer.
+- ``keira_core::get_boot_cmdline_value(key, out)``: Extracts ``key=<value>`` pairs (such as ``init=/bin/sh``) into a caller-supplied stack buffer.
 - ``keira_core::copy_boot_cmdline(out)``: Copies the active boot command line for diagnostic output in supervisor commands and tests.

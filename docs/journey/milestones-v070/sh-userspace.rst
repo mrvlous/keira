@@ -1,19 +1,19 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-Milestone 20: Standalone Userspace Shell (/bin/sh.elf) & Direct $PATH Execution
-===============================================================================
+Milestone 20: Standalone Userspace Shell (/bin/sh) & Direct $PATH Execution
+===========================================================================
 
 Overview
 ========
 
 Milestone 20 advances the Keira monolithic kernel architecture along the **Road to v0.8.0** by delivering a canonical standalone Ring 3 userspace shell binary (``userland/sysutils/sh.c``) and establishing direct binary execution semantics across the entire kernel runtime.
 
-In earlier milestones, running userland ELF executables required prefixing commands with ``run`` (e.g. ``run /bin/sysinfo.elf``). With Milestone 20, Keira adopts Linux-grade execution semantics:
+In earlier milestones, running userland ELF executables required prefixing commands with ``run`` (e.g. ``run /bin/sysinfo``). With Milestone 20, Keira adopts Linux-grade execution semantics:
 
-1. **Direct ``$PATH`` Execution**: Users can type binary names directly (e.g. ``sysinfo``, ``sysinfo.elf``, ``/bin/sysinfo.elf``, ``sh -c "echo hello"``) along with arbitrary command-line arguments. The kernel command router automatically resolves binary paths against ``/bin`` and the root filesystem, launches them in unprivileged Ring 3 and forwards argument tokens seamlessly.
-2. **Canonical Standalone Userspace Shell (``/bin/sh.elf``)**: A pure userspace POSIX-compliant shell running as PID 2 in Ring 3 unprivileged mode, providing interactive and script execution capabilities independent of the supervisor control plane.
-3. **Supervisor Bridge Command (``sh``)**: The supervisor shell gains a first-class ``sh`` command (``crates/shell/src/cmds/sys.rs``) that transitions execution directly into ``/bin/sh.elf``.
+1. **Direct ``$PATH`` Execution**: Users can type binary names directly (e.g. ``sysinfo``, ``sysinfo``, ``/bin/sysinfo``, ``sh -c "echo hello"``) along with arbitrary command-line arguments. The kernel command router automatically resolves binary paths against ``/bin`` and the root filesystem, launches them in unprivileged Ring 3 and forwards argument tokens seamlessly.
+2. **Canonical Standalone Userspace Shell (``/bin/sh``)**: A pure userspace POSIX-compliant shell running as PID 2 in Ring 3 unprivileged mode, providing interactive and script execution capabilities independent of the supervisor control plane.
+3. **Supervisor Bridge Command (``sh``)**: The supervisor shell gains a first-class ``sh`` command (``crates/shell/src/cmds/sys.rs``) that transitions execution directly into ``/bin/sh``.
 
 Architectural Motivation: Linux Parity in Userspace
 ===================================================
@@ -30,7 +30,7 @@ Milestone 20 resolves this architectural challenge through a dual-layer approach
    |                        SUPERVISOR CONTROL PLANE                         |
    |                     (Root Shell: keira:/#, Ring 0)                      |
    |                                                                         |
-   |   Direct Dispatch: [sysinfo.elf] / [kcc /tmp/main.c] / [sh -c "..."]    |
+   |   Direct Dispatch: [sysinfo] / [kcc /tmp/main.c] / [sh -c "..."]    |
    |   Rescue Boundary: Explicit run /bin/<cmd> Execution Isolation          |
    +------------------------------------+------------------------------------+
                                         |
@@ -40,7 +40,7 @@ Milestone 20 resolves this architectural challenge through a dual-layer approach
    |                        CANONICAL USERSPACE (RING 3)                      |
    |                                                                         |
    |   +-----------------------------------------------------------------+   |
-   |   |                  /bin/sh.elf (POSIX Shell, PID 2)               |   |
+   |   |                  /bin/sh (POSIX Shell, PID 2)               |   |
    |   |  - Prompt: sh-0.7$                                              |   |
    |   |  - Built-ins: cd, pwd, echo, export, clear, exit                |   |
    |   |  - Process Control: fork(), execve(), waitpid()                 |   |
@@ -50,7 +50,7 @@ Milestone 20 resolves this architectural challenge through a dual-layer approach
    |             +----------------------+----------------------+             |
    |             |                      |                      |             |
    |             v                      v                      v             |
-   |       /bin/sysinfo.elf      /bin/kcc.elf           /bin/init.elf        |
+   |       /bin/sysinfo      /bin/kcc           /bin/init        |
    +-------------------------------------------------------------------------+
 
 Technical Implementation
@@ -98,7 +98,7 @@ To support binary resolution in the userspace shell, the ``access()`` POSIX syst
    }
 
 3. Direct $PATH Execution in Supervisor Shell (crates/shell/src/cmds/proc.rs)
---------------------------------------------------------------------------------------
+-----------------------------------------------------------------------------
 
 To enable Linux-style command execution without typing ``run``, the shell executor router was enhanced with ``run_direct_with_parts``:
 
@@ -124,7 +124,7 @@ To enable Linux-style command execution without typing ``run``, the shell execut
 In ``crates/shell/src/executor/dispatch.rs``, if a command does not match any registered supervisor command keyword, the router automatically attempts resolution against ``/bin`` and guides execution via ``run /bin/<cmd>`` before reporting an unknown command error, preserving supervisor rescue isolation.
 
 4. Supervisor sh Command (crates/shell/src/cmds/sys.rs)
-------------------------------------------------------------------
+-------------------------------------------------------
 
 A first-class ``sh`` command was integrated into the system control group (``sys``), bringing the total shell command count to **78 commands** (26 ``sys`` commands).
 
@@ -176,11 +176,11 @@ Every subsystem across both ``x86_64`` and ``i686`` targets was tested to **100%
    * - **Userland Binaries**
      - ``test_userland_binaries.py``
      - ``PASS``
-     - ``init.elf``, ``sh.elf``, ``sysinfo.elf``, ``test_threads.elf``, ``kcc.elf`` verified
+     - ``init``, ``sh``, ``sysinfo``, ``test_threads``, ``kcc`` verified
    * - **Direct Binary Invocation**
      - QEMU Live Shell
      - ``PASS``
-     - Running ``sysinfo.elf`` directly without ``run`` verified
+     - Running ``sysinfo`` directly without ``run`` verified
    * - **KCC Compilation & Run**
      - ``test_kcc_single.py``
      - ``PASS``
@@ -197,4 +197,4 @@ Every subsystem across both ``x86_64`` and ``i686`` targets was tested to **100%
 Conclusion & Next Steps
 =======================
 
-Milestone 20 bridges the final conceptual gap between kernel supervisor control and POSIX userspace execution. With ``/bin/sh.elf`` operational in Ring 3 and direct ``$PATH`` execution enabled across the supervisor console, Keira delivers authentic UNIX development ergonomics while maintaining absolute kernel isolation.
+Milestone 20 bridges the final conceptual gap between kernel supervisor control and POSIX userspace execution. With ``/bin/sh`` operational in Ring 3 and direct ``$PATH`` execution enabled across the supervisor console, Keira delivers authentic UNIX development ergonomics while maintaining absolute kernel isolation.

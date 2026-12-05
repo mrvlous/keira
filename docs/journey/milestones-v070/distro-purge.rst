@@ -62,16 +62,16 @@ Architectural Interaction
        subgraph Ring3Userland["Ring 3 Interactive Userland Shell"]
            ShRoot["keira:/# (euid == 0)<br/><i>whoami -> root, id -> uid=0</i>"]
            ShUser["keira:/$ (euid == 1000)<br/><i>su 1000 demotion</i>"]
-           KccBin["/bin/kcc.elf<br/><i>Native C Compiler</i>"]
-           NetBin["/bin/fetch.elf & /bin/ping.elf<br/><i>POSIX Network Client</i>"]
-           CatBin["/bin/cat.elf & Coreutils<br/><i>File & Stream Operations</i>"]
+           KccBin["/bin/kcc<br/><i>Native C Compiler</i>"]
+           NetBin["/bin/fetch & /bin/ping<br/><i>POSIX Network Client</i>"]
+           CatBin["/bin/cat & Coreutils<br/><i>File & Stream Operations</i>"]
        end
 
        UserLib -->|Compiled via Clang| UserAr
        UserAr -->|Copied to| FsRoot
        SupPrompt --> SupCmds
        SupPrompt --> SupHandover
-       SupHandover -->|Runs /bin/sh.elf| ShRoot
+       SupHandover -->|Runs /bin/sh| ShRoot
        ShRoot -->|su 1000| ShUser
        ShRoot --> KccBin
        ShRoot --> NetBin

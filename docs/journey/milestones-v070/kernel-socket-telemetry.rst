@@ -7,7 +7,7 @@ Milestone 27: Kernel Socket Telemetry Subsystem, ProcFS Telemetry & Netstat Util
 Overview
 ========
 
-Milestone 27 extends Keira's bare-metal layered networking architecture and freestanding core utility suite with comprehensive transport layer socket telemetry, virtual filesystem socket table reflection (``/proc/net/udp``, ``/proc/net/raw`` and ``/proc/net/sockstat``) and the freestanding Ring 3 core network inspection utility ``/bin/netstat.elf`` (``/bin/netstat``).
+Milestone 27 extends Keira's bare-metal layered networking architecture and freestanding core utility suite with comprehensive transport layer socket telemetry, virtual filesystem socket table reflection (``/proc/net/udp``, ``/proc/net/raw`` and ``/proc/net/sockstat``) and the freestanding Ring 3 core network inspection utility ``/bin/netstat`` (``/bin/netstat``).
 
 Building upon the in-kernel Forwarding Information Base (FIB) and Layer 2 resolution introduced in Milestone 26, Milestone 27 delivers full observability across active transport-layer connections, datagram sockets, raw packet endpoints and kernel socket memory allocations—all while maintaining the pure freestanding kernel model without third-party daemons or foreign runtime bloat.
 
@@ -20,7 +20,7 @@ Milestone 27 achieves four core engineering objectives:
    - ``/proc/net/raw``: Formats raw socket endpoints, detailing protocol types (e.g. protocol 1 ICMP), socket binding addresses and reference counters.
    - ``/proc/net/sockstat``: Synthesizes global socket allocation summaries, reporting total allocated sockets, TCP active and orphaned socket counts, UDP allocation metrics and memory page utilization.
 
-2. **Freestanding Core Network Inspection Utility (``/bin/netstat.elf``)**:
+2. **Freestanding Core Network Inspection Utility (``/bin/netstat``)**:
    A native freestanding Ring 3 C executable implemented in ``userland/netutils/netstat.c``:
 
    - Active connection monitoring: Displays protocol, receive queue, send queue, local address, foreign address and TCP state.
@@ -30,7 +30,7 @@ Milestone 27 achieves four core engineering objectives:
    - Numeric conversion: Decodes little-endian 32-bit hex IPv4 addresses and 16-bit hex port numbers into standard dotted-quad ``IP:PORT`` format.
 
 3. **Shell Environment & RootFS Integration**:
-   ``/bin/sh.elf`` has been updated to include ``netstat`` in its native built-in manual and the Makefile automates building and installing ``netstat.elf`` and its symlink ``/bin/netstat`` into the canonical root filesystem.
+   ``/bin/sh`` has been updated to include ``netstat`` in its native built-in manual and the Makefile automates building and installing ``netstat`` and its symlink ``/bin/netstat`` into the canonical root filesystem.
 
 4. **Symmetrical Dual-Architecture Verification**:
    All 12 modular kernel crates, freestanding ``libc.a`` and 24 freestanding Ring 3 binaries compile cleanly with zero warnings and zero errors across both ``x86_64`` (64-bit Long Mode) and ``i686`` (32-bit Protected Mode).
@@ -42,10 +42,10 @@ Architectural Interaction
 
    graph TD
        subgraph Ring3["Ring 3 Userspace (/bin)"]
-           Netstat["/bin/netstat.elf<br/><i>Socket & Route Reporter</i>"]
-           RouteUtil["/bin/route.elf<br/><i>FIB Route Inspector</i>"]
-           IfconfigUtil["/bin/ifconfig.elf<br/><i>Interface Reporter</i>"]
-           Fetch["/bin/fetch.elf<br/><i>HTTP/HTTPS Client</i>"]
+           Netstat["/bin/netstat<br/><i>Socket & Route Reporter</i>"]
+           RouteUtil["/bin/route<br/><i>FIB Route Inspector</i>"]
+           IfconfigUtil["/bin/ifconfig<br/><i>Interface Reporter</i>"]
+           Fetch["/bin/fetch<br/><i>HTTP/HTTPS Client</i>"]
        end
 
        subgraph ProcFS["Virtual Filesystem (/proc/net)"]
@@ -141,7 +141,7 @@ Verification & Parity Matrix
      - ``keira-fs``
      - ``crates/fs/src/proc/system/sockstat.rs``
      - Complete
-   * - ``/bin/netstat.elf`` Core Utility
+   * - ``/bin/netstat`` Core Utility
      - ``userland``
      - ``userland/netutils/netstat.c``
      - Complete

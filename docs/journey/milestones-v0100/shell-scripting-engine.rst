@@ -3,7 +3,7 @@
 Milestone 61: POSIX Shell Scripting Language Engine
 ===================================================
 
-Milestone 61 transforms Keira's freestanding Ring 3 userspace shell (``sh.elf``)
+Milestone 61 transforms Keira's freestanding Ring 3 userspace shell (``sh``)
 into a structured, programmable POSIX scripting language engine. Building upon
 the command execution, I/O redirection and job control primitives established
 in earlier milestones, Milestone 61 enables dynamic shell automation, variable
@@ -60,5 +60,5 @@ and legacy 32-bit ``i686`` targets. Conformance is verified through dedicated au
 runners:
 
 * Canonical automated test script: ``/etc/test_scripting.sh``
-* Standalone C test runner: ``/bin/test_sh_scripting.elf``
+* Standalone C test runner: ``/bin/test_sh_scripting``
 * Automated QEMU headless validation across both target architectures

@@ -1,7 +1,7 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-fuzz_abi.elf System Call Fuzz Tester
-====================================
+fuzz_abi System Call Fuzz Tester
+================================
 
 Automated Ring 3 fuzzing and chaos test suite powered by the Syzkaller-Lite mutation engine, verifying kernel robustness across 10,000+ mutated vectors and stress conditions.
 
@@ -10,7 +10,7 @@ Automated Ring 3 fuzzing and chaos test suite powered by the Syzkaller-Lite muta
 
 .. code-block:: bash
 
-   run /bin/fuzz_abi.elf
+   run /bin/fuzz_abi
 
 2. Test Phases
 ==============

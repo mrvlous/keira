@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-test_poll.elf Freestanding Core Utility
-=======================================
+test_poll Freestanding Core Utility
+===================================
 
-The ``test_poll.elf`` executable (``/bin/test_poll.elf`` and ``/bin/test_poll``) is a freestanding Ring 3 test utility validating the POSIX ``poll`` synchronous I/O multiplexing subsystem and Century-Plus Syscall 106 (``SYS_POLL``).
+The ``test_poll`` executable (``/bin/test_poll`` and ``/bin/test_poll``) is a freestanding Ring 3 test utility validating the POSIX ``poll`` synchronous I/O multiplexing subsystem and Century-Plus Syscall 106 (``SYS_POLL``).
 
 1. Architectural Purpose
 ========================
@@ -50,7 +50,7 @@ Executing Full Poll Test Battery
 
 .. code-block:: bash
 
-   keira:/# test_poll.elf
+   keira:/# test_poll
    [TEST 1] Poll readiness transitions on anonymous pipe...
      [PASS] Empty pipe correctly reported POLLOUT and not POLLIN
      [PASS] Pipe reader correctly reported POLLIN after write
@@ -76,7 +76,7 @@ Executing Via Canonical Symlink
 ===========================
 
 - **Source Path**: ``userland/tests/test_poll.c``
-- **Binary Locations**: ``/bin/test_poll.elf``, ``/bin/test_poll``
+- **Binary Locations**: ``/bin/test_poll``, ``/bin/test_poll``
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a`` (``<poll.h>``, ``<unistd.h>``, ``<stdio.h>``, ``<stdlib.h>``, ``<string.h>``, ``<errno.h>``)
 - **System Calls**: ``sys_poll`` (Vector 106), ``sys_pipe``, ``sys_read``, ``sys_write``, ``sys_close`` and ``sys_exit``

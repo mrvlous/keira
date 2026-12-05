@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-arp.elf Freestanding Core Utility
-=================================
+arp Freestanding Core Utility
+=============================
 
-The ``arp.elf`` executable (``/bin/arp.elf`` and ``/bin/arp``) is a freestanding Ring 3 core network utility that queries and displays the kernel Address Resolution Protocol (ARP) neighbor cache.
+The ``arp`` executable (``/bin/arp`` and ``/bin/arp``) is a freestanding Ring 3 core network utility that queries and displays the kernel Address Resolution Protocol (ARP) neighbor cache.
 
 1. Architectural Purpose
 ========================
@@ -50,7 +50,7 @@ ARP neighbor table inspection in Keira adheres to strict separation of concerns 
 ===========================
 
 - **Source Path**: ``userland/netutils/arp.c``
-- **Binary Locations**: ``/bin/arp.elf``, ``/bin/arp``
+- **Binary Locations**: ``/bin/arp``, ``/bin/arp``
 - **Telemetry Source**: ``/proc/net/arp`` virtual filesystem node
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a`` (``<stdio.h>``, ``<stdlib.h>``, ``<string.h>``, ``<unistd.h>``)

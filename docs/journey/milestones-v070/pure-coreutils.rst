@@ -14,12 +14,12 @@ Milestone 24 achieves five primary architectural milestones:
 1. **Complete Userspace Coreutils Suite (``/bin``)**:
    Six fundamental system administration utilities previously embedded in supervisor space or missing from userland have been engineered from first principles as freestanding Ring 3 C executables in ``userland/bin/``:
 
-   - ``/bin/ps.elf`` (``/bin/ps``): Canonical UNIX process table telemetry reader traversing dynamic ``/proc/<pid>/status`` endpoints.
-   - ``/bin/kill.elf`` (``/bin/kill``): POSIX signal delivery utility transmitting signals (``SIGTERM``, ``SIGKILL``, ``SIGINT``, ``SIGHUP``) via ``sys_kill(pid, sig)``.
-   - ``/bin/hostname.elf`` (``/bin/hostname``): Persistent network node hostname query and configuration utility managing ``/etc/hostname``.
-   - ``/bin/clear.elf`` (``/bin/clear``): ANSI terminal screen reset and cursor repositioning utility emitting ``\033[2J\033[H``.
-   - ``/bin/dmesg.elf`` (``/bin/dmesg``): Kernel ring buffer and boot log inspection utility streaming ``/var/log/system.log`` and ``/var/log/boot.log``.
-   - ``/bin/df.elf`` (``/bin/df``): Filesystem mount table and storage utilization monitor reporting 1K-blocks, used space and mount points.
+   - ``/bin/ps`` (``/bin/ps``): Canonical UNIX process table telemetry reader traversing dynamic ``/proc/<pid>/status`` endpoints.
+   - ``/bin/kill`` (``/bin/kill``): POSIX signal delivery utility transmitting signals (``SIGTERM``, ``SIGKILL``, ``SIGINT``, ``SIGHUP``) via ``sys_kill(pid, sig)``.
+   - ``/bin/hostname`` (``/bin/hostname``): Persistent network node hostname query and configuration utility managing ``/etc/hostname``.
+   - ``/bin/clear`` (``/bin/clear``): ANSI terminal screen reset and cursor repositioning utility emitting ``\033[2J\033[H``.
+   - ``/bin/dmesg`` (``/bin/dmesg``): Kernel ring buffer and boot log inspection utility streaming ``/var/log/system.log`` and ``/var/log/boot.log``.
+   - ``/bin/df`` (``/bin/df``): Filesystem mount table and storage utilization monitor reporting 1K-blocks, used space and mount points.
 
 2. **Ring 0 Supervisor Console Slimming (Emergency Kernel Debugger)**:
    All high-level user utilities (``tasks``, ``kill``, ``stop``, ``hostname``, ``wipe``) were completely removed from the Ring 0 shell dispatch table and autocomplete index. The supervisor console (``keira:/#`` ) is now focused exclusively on emergency kernel debugging, crash diagnostics, hardware enumeration, memory inspection and low-level control.
@@ -50,13 +50,13 @@ Architectural Model: Pure Kernel vs Userspace
        end
 
        subgraph Ring3["Ring 3: Freestanding Unprivileged Userspace (/bin)"]
-           Init["Init Process (PID 1) (/bin/init.elf)"]
-           Shell["Interactive POSIX Shell (/bin/sh.elf)"]
-           ProcessOps["Process Control: /bin/ps.elf, /bin/kill.elf"]
-           SysAdmin["System Administration: /bin/hostname.elf, /bin/df.elf"]
-           ConsoleOps["Console & Logs: /bin/clear.elf, /bin/dmesg.elf"]
-           FileOps["Core Utilities: /bin/cat.elf, /bin/ls.elf, /bin/fetch.elf"]
-           Toolchain["Native Compiler: /bin/kcc.elf"]
+           Init["Init Process (PID 1) (/bin/init)"]
+           Shell["Interactive POSIX Shell (/bin/sh)"]
+           ProcessOps["Process Control: /bin/ps, /bin/kill"]
+           SysAdmin["System Administration: /bin/hostname, /bin/df"]
+           ConsoleOps["Console & Logs: /bin/clear, /bin/dmesg"]
+           FileOps["Core Utilities: /bin/cat, /bin/ls, /bin/fetch"]
+           Toolchain["Native Compiler: /bin/kcc"]
        end
 
        DiagMon -.->|"Transparent Fallthrough"| Shell
@@ -78,8 +78,8 @@ In accordance with the pure kernel philosophy, Ring 0 provides mechanisms rather
 Technical Implementations
 =========================
 
-1. Process Telemetry Utility (/bin/ps.elf)
-------------------------------------------
+1. Process Telemetry Utility (/bin/ps)
+--------------------------------------
 
 Located at ``userland/sysutils/ps.c``, the process inspection utility traverses ``/proc/<pid>/status`` for PID 0 through 64:
 
@@ -108,8 +108,8 @@ Located at ``userland/sysutils/ps.c``, the process inspection utility traverses 
 
 The tool supports ``-h``/``--help`` flags and formats process states (``R`` for Running, ``S`` for Sleeping, ``Z`` for Zombie, ``D`` for Blocked).
 
-2. POSIX Signal Utility (/bin/kill.elf)
----------------------------------------
+2. POSIX Signal Utility (/bin/kill)
+-----------------------------------
 
 Located at ``userland/sysutils/kill.c``, the signal utility parses target PIDs and signal numbers or names:
 
@@ -127,8 +127,8 @@ Located at ``userland/sysutils/kill.c``, the signal utility parses target PIDs a
 
 Signals supported include ``SIGHUP`` (1), ``SIGINT`` (2), ``SIGQUIT`` (3), ``SIGKILL`` (9), ``SIGUSR1`` (10), ``SIGSEGV`` (11), ``SIGUSR2`` (12), ``SIGPIPE`` (13), ``SIGALRM`` (14) and ``SIGTERM`` (15).
 
-3. Persistent Hostname Utility (/bin/hostname.elf)
---------------------------------------------------
+3. Persistent Hostname Utility (/bin/hostname)
+----------------------------------------------
 
 Located at ``userland/sysutils/hostname.c``, the hostname utility queries or updates ``/etc/hostname``:
 
@@ -155,8 +155,8 @@ Located at ``userland/sysutils/hostname.c``, the hostname utility queries or upd
        ...
    }
 
-4. ANSI Clear Screen Utility (/bin/clear.elf)
----------------------------------------------
+4. ANSI Clear Screen Utility (/bin/clear)
+-----------------------------------------
 
 Located at ``userland/coreutils/clear.c``, this utility issues the ANSI ED2 (erase in display) and CUP (cursor position) control sequence:
 
@@ -168,13 +168,13 @@ Located at ``userland/coreutils/clear.c``, this utility issues the ANSI ED2 (era
        return 0;
    }
 
-5. Kernel Log Streamer (/bin/dmesg.elf)
----------------------------------------
+5. Kernel Log Streamer (/bin/dmesg)
+-----------------------------------
 
 Located at ``userland/sysutils/dmesg.c``, the dmesg utility opens ``/var/log/system.log`` and ``/var/log/boot.log`` and streams kernel log records to standard output in 512-byte chunks.
 
-6. Filesystem Telemetry Utility (/bin/df.elf)
----------------------------------------------
+6. Filesystem Telemetry Utility (/bin/df)
+-----------------------------------------
 
 Located at ``userland/sysutils/df.c``, the disk free utility displays active filesystem mount points, total 1K-blocks, used space, available space and capacity percentages.
 

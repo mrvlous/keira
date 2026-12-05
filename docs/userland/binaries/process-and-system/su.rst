@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-su.elf Freestanding Switch User Utility
-=======================================
+su Freestanding Switch User Utility
+===================================
 
-The ``su.elf`` executable (``/bin/su.elf`` and ``/bin/su``) is a freestanding Ring 3 utility that switches the user ID and group ID of the process session via the kernel credentials engine.
+The ``su`` executable (``/bin/su`` and ``/bin/su``) is a freestanding Ring 3 utility that switches the user ID and group ID of the process session via the kernel credentials engine.
 
 1. Architectural Purpose
 ========================
@@ -64,6 +64,6 @@ In Keira's monolithic design:
 ===========================
 
 - **Source Path**: ``userland/sysutils/su.c``
-- **Binary Locations**: ``/bin/su.elf``, ``/bin/su``
+- **Binary Locations**: ``/bin/su``, ``/bin/su``
 - **System Call Invocations**: ``SYS_SETGID`` (Vector 69), ``SYS_SETUID`` (Vector 61), ``SYS_EXEC`` (Vector 5), ``SYS_WAITPID`` (Vector 62)
 - **Privilege Level**: Superuser (UID 0) required for arbitrary switching; demoted execution once switched

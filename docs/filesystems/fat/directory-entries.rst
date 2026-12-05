@@ -42,6 +42,6 @@ Canonical Filename Normalization
 
 Keira automatically normalizes filenames during path resolution:
 
-1. **Case Normalization**: Case-insensitive matching accepts lowercase paths (e.g. ``/bin/cat.elf``) and maps them to standard 8.3 uppercase on-disk directory entries (``CAT     ELF``).
+1. **Case Normalization**: Case-insensitive matching accepts lowercase paths (e.g. ``/bin/cat``) and maps them to standard 8.3 uppercase on-disk directory entries (``CAT     ELF``).
 2. **Deletion Marker**: When a file is removed via ``remove_entry()``, the driver overwrites the first character of the filename with ``0xE5``, designating the 32-byte entry as free for recycling.
 3. **End-of-Directory Marker**: Encountering ``0x00`` in the first byte indicates that all remaining slots in the cluster are unallocated, terminating linear searches early.

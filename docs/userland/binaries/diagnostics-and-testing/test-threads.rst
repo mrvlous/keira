@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-test_threads.elf Freestanding Multithreading Test Suite
-=======================================================
+test_threads Freestanding Multithreading Test Suite
+===================================================
 
-The ``test_threads.elf`` executable (``/bin/test_threads.elf`` and ``/bin/test_threads``) is a freestanding Ring 3 test suite validating multithreading and thread synchronization primitives.
+The ``test_threads`` executable (``/bin/test_threads`` and ``/bin/test_threads``) is a freestanding Ring 3 test suite validating multithreading and thread synchronization primitives.
 
 1. Architectural Purpose
 ========================
@@ -35,7 +35,7 @@ Thread verification is exercised in Ring 3 against the work-stealing APIC kernel
 .. code-block:: bash
 
    # Execute multithreading verification suite:
-   keira:/# /bin/test_threads.elf
+   keira:/# /bin/test_threads
    [TEST] Initializing multithreading verification...
    [TEST] Spawning concurrent worker threads...
    [PASS] Mutex contention and counter synchronization passed
@@ -46,5 +46,5 @@ Thread verification is exercised in Ring 3 against the work-stealing APIC kernel
 ===========================
 
 - **Source Path**: ``userland/tests/test_threads.c``
-- **Binary Locations**: ``/bin/test_threads.elf``, ``/bin/test_threads``
+- **Binary Locations**: ``/bin/test_threads``, ``/bin/test_threads``
 - **Privilege Level**: Ring 3 unprivileged

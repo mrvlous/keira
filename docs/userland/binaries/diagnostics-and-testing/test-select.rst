@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-test_select.elf Freestanding Core Utility
-=========================================
+test_select Freestanding Core Utility
+=====================================
 
-The ``test_select.elf`` executable (``/bin/test_select.elf`` and ``/bin/test_select``) is a freestanding Ring 3 test utility validating the POSIX ``select`` synchronous I/O multiplexing subsystem and Century-Plus Syscall 107 (``SYS_SELECT``).
+The ``test_select`` executable (``/bin/test_select`` and ``/bin/test_select``) is a freestanding Ring 3 test utility validating the POSIX ``select`` synchronous I/O multiplexing subsystem and Century-Plus Syscall 107 (``SYS_SELECT``).
 
 1. Architectural Purpose
 ========================
@@ -50,7 +50,7 @@ Executing Full Select Test Battery
 
 .. code-block:: bash
 
-   keira:/# test_select.elf
+   keira:/# test_select
    [TEST 1] Select readiness transitions on anonymous pipe...
      [PASS] Empty pipe correctly reported writable and not readable
      [PASS] Pipe reader correctly reported readable after write
@@ -76,7 +76,7 @@ Executing Via Canonical Symlink
 ===========================
 
 - **Source Path**: ``userland/tests/test_select.c``
-- **Binary Locations**: ``/bin/test_select.elf``, ``/bin/test_select``
+- **Binary Locations**: ``/bin/test_select``, ``/bin/test_select``
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a`` (``<sys/select.h>``, ``<unistd.h>``, ``<stdio.h>``, ``<stdlib.h>``, ``<string.h>``, ``<errno.h>``)
 - **System Calls**: ``sys_select`` (Vector 107), ``sys_pipe``, ``sys_read``, ``sys_write``, ``sys_close`` and ``sys_exit``

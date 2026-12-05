@@ -15,7 +15,7 @@ Through this milestone, Keira introduces:
 2. **32 KiB Statically Allocated Circular Ring Buffer (``KLOG_RING_BUFFER``)** storing live chronological diagnostic telemetry from early cold boot through long-running execution.
 3. **Microsecond-Precision Monotonic Timestamps (``[ %5d.%06d ]``)** derived directly from HPET hardware counters and PIT timers.
 4. **Dual-Sink Multiplexing** broadcasting structured logs simultaneously to 16550A Serial UART COM1 (``/dev/ttyS0``) and VGA text console (``/dev/tty1``).
-5. **Live Syscall 44 (``SYS_SYSLOG``) Telemetry** enabling userspace ``/bin/dmesg.elf`` and supervisor ``syslog`` to stream live kernel event records directly from kernel memory.
+5. **Live Syscall 44 (``SYS_SYSLOG``) Telemetry** enabling userspace ``/bin/dmesg`` and supervisor ``syslog`` to stream live kernel event records directly from kernel memory.
 6. **Linux Kernel Oops Panic Dump** replacing legacy blue-screen formats with dark-console register and source location diagnostics.
 
 2. Architectural Design
@@ -38,7 +38,7 @@ Through this milestone, Keira introduces:
        end
 
        subgraph UserSpace["Ring 3 Userspace"]
-           DMESG["/bin/dmesg.elf"] -->|syscall(SYS_SYSLOG, 3, buf, len)| SYS44
+           DMESG["/bin/dmesg"] -->|syscall(SYS_SYSLOG, 3, buf, len)| SYS44
        end
 
 2.1 Canonical Log Format
@@ -115,8 +115,8 @@ The entire test battery passed with 100% success rate:
 
 * **Runtime QEMU Battery**:
 
-  * ``/bin/dmesg.elf`` live ring buffer query: **Verified**.
-  * Native KCC compilation & execution (``/etc/main.c`` -> ``/tmp/app.elf``): **Verified**.
-  * Network fetch & download (``fetch.elf`` from host HTTP API): **Verified**.
-  * ABI fuzzing & syscall validation (``/bin/test_abi.elf`` 36/36 tests): **Verified**.
+  * ``/bin/dmesg`` live ring buffer query: **Verified**.
+  * Native KCC compilation & execution (``/etc/main.c`` -> ``/tmp/app``): **Verified**.
+  * Network fetch & download (``fetch`` from host HTTP API): **Verified**.
+  * ABI fuzzing & syscall validation (``/bin/test_abi`` 36/36 tests): **Verified**.
   * Supervisor ``syslog`` and ``wipe`` commands: **Verified**.

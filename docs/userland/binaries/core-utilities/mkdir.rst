@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-mkdir.elf Freestanding Core Utility
-===================================
+mkdir Freestanding Core Utility
+===============================
 
-The ``mkdir.elf`` executable (``/bin/mkdir.elf`` and ``/bin/mkdir``) is a freestanding Ring 3 core utility that creates directories in the virtual filesystem.
+The ``mkdir`` executable (``/bin/mkdir`` and ``/bin/mkdir``) is a freestanding Ring 3 core utility that creates directories in the virtual filesystem.
 
 1. Architectural Purpose
 ========================
@@ -57,6 +57,6 @@ Directory node instantiation is delegated cleanly to userspace via Syscall 88 (`
 ===========================
 
 - **Source Path**: ``userland/coreutils/mkdir.c``
-- **Binary Locations**: ``/bin/mkdir.elf``, ``/bin/mkdir``
+- **Binary Locations**: ``/bin/mkdir``, ``/bin/mkdir``
 - **System Call**: Syscall 88 (``SYS_MKDIR``)
 - **Privilege Level**: Ring 3 unprivileged

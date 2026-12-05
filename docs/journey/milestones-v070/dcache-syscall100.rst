@@ -31,7 +31,7 @@ Milestone 39 establishes two major milestones in Keira's progression as a freest
    graph TD
        subgraph Ring3["Ring 3 Userland"]
            UserApp["Userland Binary / C Application"] --> FstatCall["fstat(fd, &statbuf)"]
-           UserApp --> VFSCall["open('/bin/sh.elf')"]
+           UserApp --> VFSCall["open('/bin/sh')"]
        end
 
        subgraph Ring0Syscall["Ring 0 System Call Dispatcher (Vector 100)"]
@@ -79,7 +79,7 @@ Century Syscall 100 (SYS_FSTAT)
 - Validated via userland test harness ``userland/tests/test_abi/fs/tests.c`` (Section 38).
 
 Ring 0 Supervisor Telemetry (crates/shell/src/cmds/fs.rs)
-----------------------------------------------------------------------
+---------------------------------------------------------
 
 - ``dcache`` command displaying total slots, active positive and negative dentries, cache hits, misses, LRU evictions and lookup hit ratio percentage.
 - Supports ``-c`` or ``--clear`` flag to manually flush cached entries for debugging.

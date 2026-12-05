@@ -1,7 +1,7 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-test_abi.elf Kernel ABI Test Suite
-==================================
+test_abi Kernel ABI Test Suite
+==============================
 
 Comprehensive Ring 3 test suite verifying that kernel system calls behave strictly according to POSIX specifications and that CPU hardware traps are securely contained.
 
@@ -10,7 +10,7 @@ Comprehensive Ring 3 test suite verifying that kernel system calls behave strict
 
 .. code-block:: bash
 
-   run /bin/test_abi.elf
+   run /bin/test_abi
 
 2. Test Verification Modules
 ============================

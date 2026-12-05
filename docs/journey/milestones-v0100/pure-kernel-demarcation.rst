@@ -4,7 +4,7 @@
 Milestone 58: Pure Kernel Demarcation, Distro Bloat Eradication & Dual-Ring Help Architecture
 =============================================================================================
 
-Milestone 58 advances Keira's architectural clarity as a pure freestanding monolithic kernel in Ring 0. This milestone purges residual distribution-level bloat (specifically the artificial ``/etc/os-release`` file), refactors the Ring 0 supervisor console ``help`` command into a streamlined single-screen categorized matrix, implements native built-in ``help`` within the Ring 3 interactive shell (``sh.elf``) and formalizes the privilege boundary separating the autonomous supervisor from the optional reference userspace.
+Milestone 58 advances Keira's architectural clarity as a pure freestanding monolithic kernel in Ring 0. This milestone purges residual distribution-level bloat (specifically the artificial ``/etc/os-release`` file), refactors the Ring 0 supervisor console ``help`` command into a streamlined single-screen categorized matrix, implements native built-in ``help`` within the Ring 3 interactive shell (``sh``) and formalizes the privilege boundary separating the autonomous supervisor from the optional reference userspace.
 
 1. Architectural Motivation & Pure Kernel Purity
 ================================================
@@ -13,7 +13,7 @@ Keira is fundamentally a bare-metal monolithic kernel written from first princip
 
 1. **Residual Distro Artifacts**: The root filesystem staging script generated an artificial ``/etc/os-release`` file conforming to freedesktop specifications. This created an ambiguous impression that Keira was an OS distribution rather than a pure freestanding kernel.
 2. **Ring 0 Supervisor Verbosity**: The supervisor console's ``help`` command dumped 35 lines of verbose descriptions and hardcoded userland package assumptions (``Core Utilities (/bin): 42 native ELF binaries``). On standard 80x25 VGA text displays, this overflowed the screen and scrolled the first 10 lines off-screen.
-3. **Ring 3 Built-in Discovery**: In the Ring 3 userspace shell (``sh.elf``), typing ``help`` printed ``command not found: help``. Users lacked an immediate in-shell method to discover shell built-ins such as ``jobs``, ``fg``, ``bg``, ``history`` and ``exit``.
+3. **Ring 3 Built-in Discovery**: In the Ring 3 userspace shell (``sh``), typing ``help`` printed ``command not found: help``. Users lacked an immediate in-shell method to discover shell built-ins such as ``jobs``, ``fg``, ``bg``, ``history`` and ``exit``.
 
 Milestone 58 resolves these issues comprehensively while preserving full dual-architecture parity across ``x86_64`` and ``i686``.
 

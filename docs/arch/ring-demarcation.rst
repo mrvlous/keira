@@ -12,7 +12,7 @@ Keira enforces an austere architectural demarcation between the Ring 0 superviso
 Keira is fundamentally a freestanding monolithic kernel in Ring 0, not an operating system distribution. The kernel maintains absolute independence from any userland package, daemon or binary disk:
 
 - **Autonomous Supervisor Operation (USERLAND=0)**: When built with ``USERLAND=0`` (or booted via ``make run-bare`` / ``make pure_defconfig``), Keira compiles into a standalone pure kernel ISO (``keira-bare-<arch>-*.iso``) without any userland disk, ``initrd.tar`` or ``/etc/*`` files. The kernel initializes physical memory, devices, SMP cores and lands directly into the Ring 0 supervisor console (``ring0@keira:/#``).
-- **Optional Reference Userspace (USERLAND=1)**: When enabled with ``USERLAND=1``, the build system compiles the freestanding C runtime (``libc.a``), the native compiler (``kcc.elf``) and core diagnostic utilities into a root filesystem disk image. This layer serves as an official ABI conformance test suite to stress-test system call vectors, memory protections, BSD sockets and asynchronous I/O.
+- **Optional Reference Userspace (USERLAND=1)**: When enabled with ``USERLAND=1``, the build system compiles the freestanding C runtime (``libc.a``), the native compiler (``kcc``) and core diagnostic utilities into a root filesystem disk image. This layer serves as an official ABI conformance test suite to stress-test system call vectors, memory protections, BSD sockets and asynchronous I/O.
 - **Zero Distro Bloat Invariant**: Keira strictly omits traditional distribution metadata, package databases, issue banners, fake user tables (``/etc/passwd``) and PAM modules. Only baseline POSIX node resolution files (``/etc/hostname`` and ``/etc/hosts``) are staged when userland is enabled.
 
 .. code-block:: text
@@ -31,8 +31,8 @@ Keira is fundamentally a freestanding monolithic kernel in Ring 0, not an operat
    +-----------------------------------------------------------------------+
    |             OPTIONAL RING 3 REFERENCE USERSPACE (userland/)           |
    |   - Freestanding C Runtime Library (libc.a & crt0.s)                  |
-   |   - Interactive Command Interpreter (sh.elf) with Built-in Help       |
-   |   - 53 Native Utility Binaries, Compiler (kcc.elf) & Test Suites      |
+   |   - Interactive Command Interpreter (sh) with Built-in Help       |
+   |   - 53 Native Utility Binaries, Compiler (kcc) & Test Suites      |
    +-----------------------------------------------------------------------+
 
 2. Hardware Privilege Boundary & Processor Control
@@ -117,12 +117,12 @@ Ring 3 faults are strictly isolated from Ring 0:
 6. Clean Transition Handover to Supervisor Console
 ==================================================
 
-When the userspace shell (``/bin/sh.elf``) completes execution (for example, when the user inputs ``exit``), the kernel cleanly reclaims the process address space and yields control back to the Ring 0 supervisor console:
+When the userspace shell (``/bin/sh``) completes execution (for example, when the user inputs ``exit``), the kernel cleanly reclaims the process address space and yields control back to the Ring 0 supervisor console:
 
 .. code-block:: text
 
    sequenceDiagram
-       participant Ring3 as Ring 3 (/bin/sh.elf)
+       participant Ring3 as Ring 3 (/bin/sh)
        participant Syscall as Syscall Vector (exit)
        participant Sched as Task Scheduler
        participant Supervisor as Ring 0 Supervisor Console

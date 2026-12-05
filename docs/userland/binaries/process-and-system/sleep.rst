@@ -1,15 +1,15 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-sleep.elf Freestanding Core Utility
-===================================
+sleep Freestanding Core Utility
+===============================
 
-The ``sleep.elf`` executable (``/bin/sleep.elf`` and ``/bin/sleep``) is a freestanding Ring 3 core utility that pauses execution for a specified amount of time.
+The ``sleep`` executable (``/bin/sleep`` and ``/bin/sleep``) is a freestanding Ring 3 core utility that pauses execution for a specified amount of time.
 
 1. Architectural Purpose
 ========================
 
-As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``sleep.elf`` introduces deterministic process timing and synchronization:
+As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``sleep`` introduces deterministic process timing and synchronization:
 
 1. **Ring 3 Privilege Isolation**: Executes entirely in unprivileged userspace, delegating sleep intervals to the kernel through ``sys_nanosleep``.
 2. **Flexible Time Suffixes**: Supports pure numerical seconds or suffixed notation (``s`` for seconds, ``m`` for minutes, ``h`` for hours, ``d`` for days).
@@ -58,7 +58,7 @@ Script Timing
 ===========================
 
 - **Source Path**: ``userland/sysutils/sleep.c``
-- **Binary Locations**: ``/bin/sleep.elf``, ``/bin/sleep``
+- **Binary Locations**: ``/bin/sleep``, ``/bin/sleep``
 - **Privilege Level**: Ring 3 unprivileged
 - **Supported Architectures**: ``x86_64`` (64-bit Long Mode), ``i686`` (32-bit Protected Mode)
 - **Standard Library Dependency**: ``libc.a`` (freestanding minimal C runtime)

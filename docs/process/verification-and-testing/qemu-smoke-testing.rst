@@ -13,8 +13,8 @@ Keira employs a multi-tiered testing strategy encompassing unit tests, automated
 
    graph TD
        Unit["Host Unit Tests (cargo test)"] --> QEMUSmoke["Headless QEMU Smoke Tests (make test / make test-all)"]
-       QEMUSmoke --> ABITests["Ring 3 ABI Conformance (test_abi.elf)"]
-       ABITests --> Fuzzing["System Call Boundary Fuzzing (fuzz_abi.elf)"]
+       QEMUSmoke --> ABITests["Ring 3 ABI Conformance (test_abi)"]
+       ABITests --> Fuzzing["System Call Boundary Fuzzing (fuzz_abi)"]
 
 2. Automated QEMU Test Harness
 ==============================
@@ -41,7 +41,7 @@ The test runner (``scripts/selftests/qemu_smoke.py``):
 3. Ring 3 ABI Conformance Testing
 =================================
 
-The ``test_abi.elf`` binary exercises system calls from user mode:
+The ``test_abi`` binary exercises system calls from user mode:
 
 * ``fork()``, ``execve()``, ``waitpid()`` process lifecycle validation.
 * POSIX file I/O operations (``open``, ``read``, ``write``, ``lseek``, ``close``).
@@ -51,7 +51,7 @@ The ``test_abi.elf`` binary exercises system calls from user mode:
 4. System Call Fuzz Testing
 ===========================
 
-The ``fuzz_abi.elf`` binary runs continuous stress tests against syscall entry points:
+The ``fuzz_abi`` binary runs continuous stress tests against syscall entry points:
 
 * Verifies ``validate_user_ptr`` catches invalid kernel addresses (``0xC0000000+``).
 * Verifies zero-length buffers, negative counts and misaligned pointers return ``-EFAULT`` or ``-EINVAL`` without panicking the kernel.

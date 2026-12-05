@@ -16,8 +16,8 @@ Through Milestone 52, Keira introduces:
 3. **Timed Polling Mechanics**: Support for non-blocking status probes (``timeout == 0``), indefinite waits (``timeout < 0``) and high-resolution millisecond timeouts (``timeout > 0``) calibrated with HPET hardware timers.
 4. **Supervisor ``pollinfo`` Diagnostic Command**: Diagnostic inspection command in ``crates/shell`` displaying real-time multiplexing invocations, signal counts, hangup detections and timeout telemetry.
 5. **Freestanding C Library ``<poll.h>`` & ``poll()``**: Integration of ``<poll.h>`` and ``<sys/poll.h>`` into Keira's freestanding C standard library, implementing ``poll(struct pollfd *fds, nfds_t nfds, int timeout)``.
-6. **Standalone ``/bin/test_poll`` Utility**: Implementation of ``/bin/test_poll.elf`` and ``/bin/test_poll``, expanding Keira's standalone core utility suite to 43 binaries.
-7. **ABI Compliance Test Suite Expansion (Test 38)**: Addition of Test 38 to ``/bin/test_abi.elf``, verifying pipe readiness transitions, negative descriptor ignoring, unopened descriptor ``POLLNVAL`` detection, timeout expiration and peer disconnect ``POLLHUP`` reporting.
+6. **Standalone ``/bin/test_poll`` Utility**: Implementation of ``/bin/test_poll`` and ``/bin/test_poll``, expanding Keira's standalone core utility suite to 43 binaries.
+7. **ABI Compliance Test Suite Expansion (Test 38)**: Addition of Test 38 to ``/bin/test_abi``, verifying pipe readiness transitions, negative descriptor ignoring, unopened descriptor ``POLLNVAL`` detection, timeout expiration and peer disconnect ``POLLHUP`` reporting.
 
 2. Architecture & Design
 ========================
@@ -26,8 +26,8 @@ Through Milestone 52, Keira introduces:
 
    flowchart TD
        subgraph Userspace["Ring 3 Userspace (C Runtime & Utilities)"]
-           TEST_ABI["ABI Suite: /bin/test_abi.elf (Test 38)"]
-           TEST_POLL["Core Utility: /bin/test_poll.elf (43rd Binary)"]
+           TEST_ABI["ABI Suite: /bin/test_abi (Test 38)"]
+           TEST_POLL["Core Utility: /bin/test_poll (43rd Binary)"]
            LIBC_POLL["libc.a: poll(struct pollfd *, nfds, timeout)"]
            HDR_POLL["<poll.h> & <sys/poll.h>"]
            TEST_ABI --> LIBC_POLL
@@ -128,7 +128,7 @@ When evaluating a file descriptor:
 
 .. code-block:: text
 
-   keira:/# test_poll.elf
+   keira:/# test_poll
    ==================================================
    Keira Kernel POSIX I/O Multiplexing Verification
    ==================================================
@@ -149,7 +149,7 @@ When evaluating a file descriptor:
 
 .. code-block:: text
 
-   keira:/# test_abi.elf
+   keira:/# test_abi
    ...
    [TEST] UNIX domain socketpair (AF_UNIX & Syscall 105) bidirectional IPC...
    [OK]   UNIX domain socketpair (AF_UNIX & Syscall 105) bidirectional IPC verified

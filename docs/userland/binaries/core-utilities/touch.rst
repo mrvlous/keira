@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-touch.elf Freestanding Core Utility
-===================================
+touch Freestanding Core Utility
+===============================
 
-The ``touch.elf`` executable (``/bin/touch.elf`` and ``/bin/touch``) is a freestanding Ring 3 core utility that creates empty files and updates file modification timestamps.
+The ``touch`` executable (``/bin/touch`` and ``/bin/touch``) is a freestanding Ring 3 core utility that creates empty files and updates file modification timestamps.
 
 1. Architectural Purpose
 ========================
@@ -54,6 +54,6 @@ File node creation is handled with minimal kernel overhead via ``open(path, O_WR
 ===========================
 
 - **Source Path**: ``userland/coreutils/touch.c``
-- **Binary Locations**: ``/bin/touch.elf``, ``/bin/touch``
+- **Binary Locations**: ``/bin/touch``, ``/bin/touch``
 - **System Call**: Syscall 6 (``SYS_OPEN``) with ``O_CREAT``
 - **Privilege Level**: Ring 3 unprivileged

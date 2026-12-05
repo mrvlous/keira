@@ -7,7 +7,7 @@ Milestone 26: In-Kernel Routing Engine FIB & ProcFS Network Telemetry - Full Lin
 Overview
 ========
 
-Milestone 26 advances Keira's pure freestanding monolithic kernel by introducing an in-kernel Forwarding Information Base (FIB) routing engine, comprehensive ``/proc/net/`` virtual filesystem network telemetry (``/proc/net/route``, ``/proc/net/arp`` and ``/proc/net/tcp``) and two native freestanding Ring 3 core network utilities: ``/bin/route.elf`` and ``/bin/arp.elf``.
+Milestone 26 advances Keira's pure freestanding monolithic kernel by introducing an in-kernel Forwarding Information Base (FIB) routing engine, comprehensive ``/proc/net/`` virtual filesystem network telemetry (``/proc/net/route``, ``/proc/net/arp`` and ``/proc/net/tcp``) and two native freestanding Ring 3 core network utilities: ``/bin/route`` and ``/bin/arp``.
 
 Following Keira's core philosophy—where the kernel acts purely as an austere hardware and protocol supervisor, exposing standard virtual files and system calls without embedding userland bloat—Milestone 26 provides full Linux/BSD standard parity for IP packet forwarding decisions and network layer inspection.
 
@@ -30,8 +30,8 @@ Milestone 26 achieves four primary engineering milestones:
 3. **Freestanding Core Network Utilities (``/bin``)**:
    Two standard UNIX network utilities have been implemented from first principles in ``userland/bin/`` as freestanding Ring 3 C executables:
 
-   - ``/bin/route.elf`` (``/bin/route``): Queries ``/proc/net/route``, parses hexadecimal address fields into canonical decimal dotted-quad notation, maps kernel flags (``U``, ``UG``, ``H``) and displays the kernel IP routing table.
-   - ``/bin/arp.elf`` (``/bin/arp``): Queries ``/proc/net/arp`` and renders the Layer 2 hardware address cache in tabular format.
+   - ``/bin/route`` (``/bin/route``): Queries ``/proc/net/route``, parses hexadecimal address fields into canonical decimal dotted-quad notation, maps kernel flags (``U``, ``UG``, ``H``) and displays the kernel IP routing table.
+   - ``/bin/arp`` (``/bin/arp``): Queries ``/proc/net/arp`` and renders the Layer 2 hardware address cache in tabular format.
 
 4. **Symmetrical Dual-Architecture Verification**:
    The entire kernel tree—including the 12 modular kernel crates, freestanding ``libc.a``, compiler ``kcc`` and all 23 freestanding Ring 3 binaries—compiles with zero warnings and zero errors across both ``x86_64`` (64-bit Long Mode) and ``i686`` (32-bit Protected Mode).
@@ -43,10 +43,10 @@ Architectural Interaction
 
    graph TD
        subgraph Ring3["Ring 3 Userspace (/bin)"]
-           RouteUtil["/bin/route.elf<br/><i>Route Table Inspector</i>"]
-           ArpUtil["/bin/arp.elf<br/><i>ARP Cache Inspector</i>"]
-           IfconfigUtil["/bin/ifconfig.elf<br/><i>Interface Reporter</i>"]
-           FetchUtil["/bin/fetch.elf<br/><i>HTTP Client</i>"]
+           RouteUtil["/bin/route<br/><i>Route Table Inspector</i>"]
+           ArpUtil["/bin/arp<br/><i>ARP Cache Inspector</i>"]
+           IfconfigUtil["/bin/ifconfig<br/><i>Interface Reporter</i>"]
+           FetchUtil["/bin/fetch<br/><i>HTTP Client</i>"]
        end
 
        subgraph VFS["Virtual Filesystem (/proc/net)"]
@@ -149,11 +149,11 @@ Verification & Parity Matrix
      - ``keira-fs``
      - ``crates/fs/src/proc/system/nettcp.rs``
      - Complete
-   * - ``/bin/route.elf`` Core Utility
+   * - ``/bin/route`` Core Utility
      - ``userland``
      - ``userland/netutils/route.c``
      - Complete
-   * - ``/bin/arp.elf`` Core Utility
+   * - ``/bin/arp`` Core Utility
      - ``userland``
      - ``userland/netutils/arp.c``
      - Complete

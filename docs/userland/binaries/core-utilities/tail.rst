@@ -1,15 +1,15 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-tail.elf Freestanding Core Utility
-==================================
+tail Freestanding Core Utility
+==============================
 
-The ``tail.elf`` executable (``/bin/tail.elf`` and ``/bin/tail``) is a freestanding Ring 3 core utility that outputs the last part (default 10 lines or a specified number of lines or bytes) of files or standard input streams.
+The ``tail`` executable (``/bin/tail`` and ``/bin/tail``) is a freestanding Ring 3 core utility that outputs the last part (default 10 lines or a specified number of lines or bytes) of files or standard input streams.
 
 1. Architectural Purpose
 ========================
 
-As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``tail.elf`` provides suffix extraction and log inspection capabilities:
+As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``tail`` provides suffix extraction and log inspection capabilities:
 
 1. **Ring 3 Privilege Isolation**: Executes entirely in unprivileged userspace, reading input via ``sys_read`` and emitting stream data to stdout.
 2. **Circular Buffer Architecture**: Utilizes an in-memory circular line pointer ring buffer to capture the terminal lines of streaming pipelines without requiring unbounded heap allocation.
@@ -71,7 +71,7 @@ Log Inspection
 ===========================
 
 - **Source Path**: ``userland/coreutils/tail.c``
-- **Binary Locations**: ``/bin/tail.elf``, ``/bin/tail``
+- **Binary Locations**: ``/bin/tail``, ``/bin/tail``
 - **Privilege Level**: Ring 3 unprivileged
 - **Supported Architectures**: ``x86_64`` (64-bit Long Mode), ``i686`` (32-bit Protected Mode)
 - **Standard Library Dependency**: ``libc.a`` (freestanding minimal C runtime)

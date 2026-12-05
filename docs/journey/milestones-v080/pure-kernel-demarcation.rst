@@ -15,7 +15,7 @@ Through Milestone 51, Keira achieves:
 2. **Canonical Rootfs FHS Hardening**: Removal of the legacy ``/etc/main.c`` staging artifact from ``Makefile``. The root filesystem staging now preserves ``/etc`` strictly for machine configuration (``/etc/hostname``, ``/etc/init.sh``, ``/etc/kernel.cfg``), maintaining C source files exclusively within transient scratch storage (``/tmp/main.c``).
 3. **Freestanding Monolithic Kernel Terminology Standardization**: Comprehensive audit and refinement of comments, configuration files (``.config``, ``.example.config``) and documentation to replace generic "operating system" and "distro" branding with precise monolithic kernel and processor architecture terminology.
 4. **Architectural Purity Regression Assertions**: Addition of runtime unit test coverage in ``crates/kernel/src/runtime/tests.rs`` enforcing pure kernel package naming and metadata invariants.
-5. **Zero-Defect Verification Across Dual Architectures**: Complete validation of all 12 modular crates, clean dual-architecture builds (``x86_64`` and ``i686``), successful KCC compilation of C source files in ``/tmp``, live network API downloads via ``/bin/fetch.elf``, 37 passing ABI compliance tests and supervisor introspection.
+5. **Zero-Defect Verification Across Dual Architectures**: Complete validation of all 12 modular crates, clean dual-architecture builds (``x86_64`` and ``i686``), successful KCC compilation of C source files in ``/tmp``, live network API downloads via ``/bin/fetch``, 37 passing ABI compliance tests and supervisor introspection.
 
 2. Architecture & Demarcation Boundaries
 ========================================
@@ -24,10 +24,10 @@ Through Milestone 51, Keira achieves:
 
    flowchart TD
        subgraph UserspaceDecoupling["Autonomous Userspace Layer (Ring 3)"]
-           INIT["PID 1 Init (/bin/init.elf)"]
-           SHELL["Standalone Shell (/bin/sh.elf)"]
-           FETCH["HTTP Client Utility (/bin/fetch.elf)"]
-           KCC["Native C Compiler (/bin/kcc.elf)"]
+           INIT["PID 1 Init (/bin/init)"]
+           SHELL["Standalone Shell (/bin/sh)"]
+           FETCH["HTTP Client Utility (/bin/fetch)"]
+           KCC["Native C Compiler (/bin/kcc)"]
            COREUTILS["Freestanding Core Utilities (42 Binaries)"]
        end
 
@@ -54,7 +54,7 @@ Through Milestone 51, Keira achieves:
 2.1 Ring 0 Application-Layer Purge
 ----------------------------------
 
-In early iterations of the network subsystem, an experimental HTTPS client module was introduced in ``crates/net/src/tls/http/``. While TLS cryptographic primitives remain valuable for secure transport, embedding a full HTTP application-layer request client inside Ring 0 violates the pure monolithic kernel model. Userspace applications and utilities (such as ``/bin/fetch.elf``) are responsible for application-level protocol formatting and response parsing.
+In early iterations of the network subsystem, an experimental HTTPS client module was introduced in ``crates/net/src/tls/http/``. While TLS cryptographic primitives remain valuable for secure transport, embedding a full HTTP application-layer request client inside Ring 0 violates the pure monolithic kernel model. Userspace applications and utilities (such as ``/bin/fetch``) are responsible for application-level protocol formatting and response parsing.
 
 Milestone 51 completely purges ``crates/net/src/tls/http/`` from ``keira-net``:
 
@@ -101,24 +101,24 @@ To prevent confusion between a general-purpose distribution and a pure monolithi
 3.2 Native KCC Compiler Execution
 ---------------------------------
 
-Verifying native C compilation in userspace (``/tmp/main.c`` -> ``/tmp/hello.elf``):
+Verifying native C compilation in userspace (``/tmp/main.c`` -> ``/tmp/hello``):
 
 .. code-block:: text
 
-   keira:/# kcc.elf /tmp/main.c -o /tmp/hello.elf
-   Compiling /tmp/main.c -> /tmp/hello.elf
+   keira:/# kcc /tmp/main.c -o /tmp/hello
+   Compiling /tmp/main.c -> /tmp/hello
    Compilation successful!
-   keira:/# /tmp/hello.elf
+   keira:/# /tmp/hello
    Hello from native compiled C program in Keira Kernel!
 
 3.3 Live Network API Fetch
 --------------------------
 
-Verifying network client operations via ``/bin/fetch.elf``:
+Verifying network client operations via ``/bin/fetch``:
 
 .. code-block:: text
 
-   keira:/# fetch.elf -v http://10.0.2.2:8888/keira_api.json
+   keira:/# fetch -v http://10.0.2.2:8888/keira_api.json
    Fetching http://10.0.2.2:8888/keira_api.json...
    HTTP/1.1 200 OK
    Content-Length: 104
@@ -131,7 +131,7 @@ Verifying network client operations via ``/bin/fetch.elf``:
 
 .. code-block:: text
 
-   keira:/# test_abi.elf
+   keira:/# test_abi
    ==================================================
    Keira Kernel ABI & Syscall Compliance Test Suite
    ==================================================

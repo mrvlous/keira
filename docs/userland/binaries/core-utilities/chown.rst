@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-chown.elf Freestanding Core Utility
-===================================
+chown Freestanding Core Utility
+===============================
 
-The ``chown.elf`` executable (``/bin/chown.elf`` and ``/bin/chown``) is a freestanding Ring 3 core utility that modifies file and directory owner and group identity according to POSIX Discretionary Access Control (DAC) standards.
+The ``chown`` executable (``/bin/chown`` and ``/bin/chown``) is a freestanding Ring 3 core utility that modifies file and directory owner and group identity according to POSIX Discretionary Access Control (DAC) standards.
 
 1. Architectural Purpose
 ========================
@@ -68,7 +68,7 @@ File ownership assignment is handled via Syscall 98 (``SYS_CHOWN``):
 ===========================
 
 - **Source Path**: ``userland/coreutils/chown.c``
-- **Binary Locations**: ``/bin/chown.elf``, ``/bin/chown``
+- **Binary Locations**: ``/bin/chown``, ``/bin/chown``
 - **System Call**: Syscall 98 (``SYS_CHOWN``)
 - **Privilege Level**: Ring 3 unprivileged interface (kernel requires EUID 0)
 - **Dependencies**: Freestanding ``libc.a`` (``<dirent.h>``, ``<errno.h>``, ``<stdio.h>``, ``<stdlib.h>``, ``<string.h>``, ``<sys/stat.h>``, ``<unistd.h>``)

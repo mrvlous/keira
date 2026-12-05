@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-test_job_control.elf Freestanding Core Utility
-==============================================
+test_job_control Freestanding Core Utility
+==========================================
 
-The ``test_job_control.elf`` executable (``/bin/test_job_control.elf`` and ``/bin/test_job_control``) is a freestanding Ring 3 test utility validating POSIX process groups, session leader management and job control system calls (``SYS_SETPGID``, ``SYS_GETPGRP``, ``SYS_GETPGID`` and ``SYS_SETSID``).
+The ``test_job_control`` executable (``/bin/test_job_control`` and ``/bin/test_job_control``) is a freestanding Ring 3 test utility validating POSIX process groups, session leader management and job control system calls (``SYS_SETPGID``, ``SYS_GETPGRP``, ``SYS_GETPGID`` and ``SYS_SETSID``).
 
 1. Architectural Purpose
 ========================
@@ -51,7 +51,7 @@ Executing Full Job Control Test Battery
 
 .. code-block:: bash
 
-   keira:/# test_job_control.elf
+   keira:/# test_job_control
    ==================================================
    Keira Kernel POSIX Process Groups and Job Control
    ==================================================

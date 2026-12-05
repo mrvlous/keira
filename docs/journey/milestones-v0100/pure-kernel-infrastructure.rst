@@ -52,10 +52,10 @@ Two canonical Linux introspection files were added to ``crates/fs/src/proc/syste
 
 To complement the supervisor commands, optional reference userspace binaries were authored in ``userland/coreutils/`` and ``userland/tests/``:
 
-* **``/bin/lsmod.elf``**: Reads and renders ``/proc/modules``.
-* **``/bin/insmod.elf``**: Dispatches module insertion requests via system call vector 34 (``sys_init_module``).
-* **``/bin/rmmod.elf``**: Dispatches module removal requests via system call vector 35 (``sys_delete_module``).
-* **``/bin/test_modules.elf``**: Automated conformance test suite verifying ProcFS nodes, dynamic registration and teardown.
+* **``/bin/lsmod``**: Reads and renders ``/proc/modules``.
+* **``/bin/insmod``**: Dispatches module insertion requests via system call vector 34 (``sys_init_module``).
+* **``/bin/rmmod``**: Dispatches module removal requests via system call vector 35 (``sys_delete_module``).
+* **``/bin/test_modules``**: Automated conformance test suite verifying ProcFS nodes, dynamic registration and teardown.
 
 6. Dual-Architecture Verification
 =================================

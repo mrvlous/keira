@@ -48,10 +48,10 @@ Key accomplishments of Milestone 38 include:
 
 4. **New Ring 3 Core Utilities (``/bin/chmod`` and ``/bin/chown``)**:
 
-   - ``/bin/chmod.elf`` (``/bin/chmod``): Freestanding mode modification utility supporting octal formats (``755``, ``644``, ``600``), symbolic clauses (``+x``, ``-w``, ``u+rwx``, ``go-w``), verbose diagnostics (``-v``) and recursive directory traversal (``-R``).
-   - ``/bin/chown.elf`` (``/bin/chown``): Freestanding ownership assignment utility supporting ``owner:group``, ``owner``, ``:group``, numeric IDs and ``root`` aliases with recursive directory traversal (``-R``).
-   - Updated ``/bin/ls.elf`` (``/bin/ls``) to invoke ``stat()`` in long listing mode (``ls -l``), rendering exact mode bit strings (``-rwxr-xr-x``, ``-rw-------``), link count, owner UID, group GID and file size.
-   - Updated ``/bin/sh.elf`` (``builtin_help``) to index all 41 core utilities.
+   - ``/bin/chmod`` (``/bin/chmod``): Freestanding mode modification utility supporting octal formats (``755``, ``644``, ``600``), symbolic clauses (``+x``, ``-w``, ``u+rwx``, ``go-w``), verbose diagnostics (``-v``) and recursive directory traversal (``-R``).
+   - ``/bin/chown`` (``/bin/chown``): Freestanding ownership assignment utility supporting ``owner:group``, ``owner``, ``:group``, numeric IDs and ``root`` aliases with recursive directory traversal (``-R``).
+   - Updated ``/bin/ls`` (``/bin/ls``) to invoke ``stat()`` in long listing mode (``ls -l``), rendering exact mode bit strings (``-rwxr-xr-x``, ``-rw-------``), link count, owner UID, group GID and file size.
+   - Updated ``/bin/sh`` (``builtin_help``) to index all 41 core utilities.
 
 Architectural Data Flow: POSIX DAC Security Model
 =================================================

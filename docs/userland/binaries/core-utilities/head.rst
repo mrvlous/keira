@@ -1,15 +1,15 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-head.elf Freestanding Core Utility
-==================================
+head Freestanding Core Utility
+==============================
 
-The ``head.elf`` executable (``/bin/head.elf`` and ``/bin/head``) is a freestanding Ring 3 core utility that outputs the first part (default 10 lines or a specified number of lines or bytes) of files or standard input streams.
+The ``head`` executable (``/bin/head`` and ``/bin/head``) is a freestanding Ring 3 core utility that outputs the first part (default 10 lines or a specified number of lines or bytes) of files or standard input streams.
 
 1. Architectural Purpose
 ========================
 
-As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``head.elf`` enables prefix stream slicing:
+As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``head`` enables prefix stream slicing:
 
 1. **Ring 3 Privilege Isolation**: Executes entirely in unprivileged userspace, reading input via ``sys_read`` and emitting stream data to stdout.
 2. **Flexible Truncation**: Supports line-based prefix extraction (``-n <lines>``) as well as byte-based truncation (``-c <bytes>``).
@@ -73,7 +73,7 @@ Pipeline Truncation
 ===========================
 
 - **Source Path**: ``userland/coreutils/head.c``
-- **Binary Locations**: ``/bin/head.elf``, ``/bin/head``
+- **Binary Locations**: ``/bin/head``, ``/bin/head``
 - **Privilege Level**: Ring 3 unprivileged
 - **Supported Architectures**: ``x86_64`` (64-bit Long Mode), ``i686`` (32-bit Protected Mode)
 - **Standard Library Dependency**: ``libc.a`` (freestanding minimal C runtime)

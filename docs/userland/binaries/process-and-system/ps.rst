@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-ps.elf Freestanding Core Utility
-================================
+ps Freestanding Core Utility
+============================
 
-The ``ps.elf`` executable (``/bin/ps.elf`` and ``/bin/ps``) is a freestanding Ring 3 core utility that reports a snapshot of current active processes.
+The ``ps`` executable (``/bin/ps`` and ``/bin/ps``) is a freestanding Ring 3 core utility that reports a snapshot of current active processes.
 
 1. Architectural Purpose
 ========================
@@ -38,20 +38,20 @@ In accordance with pure kernel design and UNIX standards, process enumeration is
    keira:/# ps
      PID  PPID S COMMAND
        0     0 S idle
-       1     0 S init.elf
-       2     1 R ps.elf
+       1     0 S init
+       2     1 R ps
 
    # Running via canonical /bin/ps alias:
    keira:/# /bin/ps
      PID  PPID S COMMAND
        0     0 S idle
-       1     0 S init.elf
+       1     0 S init
        2     1 R ps
 
 4. Technical Specifications
 ===========================
 
 - **Source Path**: ``userland/procutils/ps.c``
-- **Binary Locations**: ``/bin/ps.elf``, ``/bin/ps``
+- **Binary Locations**: ``/bin/ps``, ``/bin/ps``
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a``, ``sys_open``, ``sys_read``, ``sys_close``, ``sys_write``

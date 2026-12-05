@@ -1,15 +1,15 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-grep.elf Freestanding Core Utility
-==================================
+grep Freestanding Core Utility
+==============================
 
-The ``grep.elf`` executable (``/bin/grep.elf`` and ``/bin/grep``) is a freestanding Ring 3 text-matching utility that searches lines matching a substring pattern across input files or standard input streams.
+The ``grep`` executable (``/bin/grep`` and ``/bin/grep``) is a freestanding Ring 3 text-matching utility that searches lines matching a substring pattern across input files or standard input streams.
 
 1. Architectural Purpose
 ========================
 
-As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``grep.elf`` enables deterministic text filtering across pipelines and files:
+As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``grep`` enables deterministic text filtering across pipelines and files:
 
 1. **Ring 3 Privilege Isolation**: Executes entirely in unprivileged userspace, reading stream data through POSIX descriptors and printing matching lines to stdout.
 2. **Stream & Multi-File Support**: Reads standard input when no file operands are specified and automatically prefixes filenames when searching multiple files.
@@ -57,7 +57,7 @@ Filtering Files and Pipeline Output
 ===========================
 
 - **Source Path**: ``userland/coreutils/grep.c``
-- **Binary Locations**: ``/bin/grep.elf``, ``/bin/grep``
+- **Binary Locations**: ``/bin/grep``, ``/bin/grep``
 - **Privilege Level**: Ring 3 unprivileged
 - **Supported Architectures**: ``x86_64`` (64-bit Long Mode), ``i686`` (32-bit Protected Mode)
 - **Standard Library Dependency**: ``libc.a`` (freestanding minimal C runtime)

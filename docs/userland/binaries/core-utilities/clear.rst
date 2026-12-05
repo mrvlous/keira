@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-clear.elf Freestanding Core Utility
-===================================
+clear Freestanding Core Utility
+===============================
 
-The ``clear.elf`` executable (``/bin/clear.elf`` and ``/bin/clear``) is a freestanding Ring 3 core utility that clears the terminal display.
+The ``clear`` executable (``/bin/clear`` and ``/bin/clear``) is a freestanding Ring 3 core utility that clears the terminal display.
 
 1. Architectural Purpose
 ========================
@@ -44,6 +44,6 @@ Terminal display manipulation adheres to standard ANSI escape sequence protocols
 ===========================
 
 - **Source Path**: ``userland/coreutils/clear.c``
-- **Binary Locations**: ``/bin/clear.elf``, ``/bin/clear``
+- **Binary Locations**: ``/bin/clear``, ``/bin/clear``
 - **Privilege Level**: Ring 3 unprivileged
 - **Escape Sequence**: ``\033[2J\033[H``

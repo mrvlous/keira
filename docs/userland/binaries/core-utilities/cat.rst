@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-cat.elf Freestanding Core Utility
-=================================
+cat Freestanding Core Utility
+=============================
 
-The ``cat.elf`` executable (``/bin/cat.elf`` and ``/bin/cat``) is a freestanding Ring 3 core utility that concatenates files or standard input and prints them to standard output.
+The ``cat`` executable (``/bin/cat`` and ``/bin/cat``) is a freestanding Ring 3 core utility that concatenates files or standard input and prints them to standard output.
 
 1. Architectural Purpose
 ========================
@@ -41,7 +41,7 @@ Reading Files
 .. code-block:: bash
 
    # Reading a system configuration file:
-   keira:/# cat.elf /etc/hostname
+   keira:/# cat /etc/hostname
    keira
 
    # Reading via canonical /bin/cat alias:
@@ -65,7 +65,7 @@ Streaming Standard Input
 ===========================
 
 - **Source Path**: ``userland/coreutils/cat.c``
-- **Binary Locations**: ``/bin/cat.elf``, ``/bin/cat``
+- **Binary Locations**: ``/bin/cat``, ``/bin/cat``
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a`` (``<fcntl.h>``, ``<unistd.h>``)
 - **System Calls**: ``sys_open``, ``sys_read``, ``sys_write``, ``sys_close`` and ``sys_exit``

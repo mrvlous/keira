@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-dmesg.elf Freestanding Core Utility
-===================================
+dmesg Freestanding Core Utility
+===============================
 
-The ``dmesg.elf`` executable (``/bin/dmesg.elf`` and ``/bin/dmesg``) is a freestanding Ring 3 core utility that displays kernel diagnostic and boot ring buffer messages.
+The ``dmesg`` executable (``/bin/dmesg`` and ``/bin/dmesg``) is a freestanding Ring 3 core utility that displays kernel diagnostic and boot ring buffer messages.
 
 1. Architectural Purpose
 ========================
@@ -49,6 +49,6 @@ Kernel event logs and boot traces are queried through live kernel memory:
 ===========================
 
 - **Source Path**: ``userland/sysutils/dmesg.c``
-- **Binary Locations**: ``/bin/dmesg.elf``, ``/bin/dmesg``
+- **Binary Locations**: ``/bin/dmesg``, ``/bin/dmesg``
 - **Privilege Level**: Ring 3 unprivileged
 - **Telemetry Vector**: Syscall 44 (``SYS_SYSLOG``)

@@ -1,12 +1,12 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-sysinfo.elf System Telemetry Utility
-====================================
+sysinfo System Telemetry Utility
+================================
 
 Utility Overview
 ----------------
 
-The ``sysinfo.elf`` utility displays comprehensive hardware, kernel, memory and runtime telemetry retrieved directly via system calls (such as ``sysinfo``) and the ``/proc`` pseudo-filesystem:
+The ``sysinfo`` utility displays comprehensive hardware, kernel, memory and runtime telemetry retrieved directly via system calls (such as ``sysinfo``) and the ``/proc`` pseudo-filesystem:
 
 Telemetry Information Categories
 --------------------------------

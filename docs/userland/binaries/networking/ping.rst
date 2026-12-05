@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-ping.elf Freestanding Core Utility
-==================================
+ping Freestanding Core Utility
+==============================
 
-The ``ping.elf`` executable (``/bin/ping.elf`` and ``/bin/ping``) is a freestanding Ring 3 core network utility that tests round-trip network connectivity and latency using ICMP Echo Requests.
+The ``ping`` executable (``/bin/ping`` and ``/bin/ping``) is a freestanding Ring 3 core network utility that tests round-trip network connectivity and latency using ICMP Echo Requests.
 
 1. Architectural Purpose
 ========================
@@ -59,6 +59,6 @@ Network reachability verification is managed entirely in unprivileged userspace:
 ===========================
 
 - **Source Path**: ``userland/netutils/ping.c``
-- **Binary Locations**: ``/bin/ping.elf``, ``/bin/ping``
+- **Binary Locations**: ``/bin/ping``, ``/bin/ping``
 - **System Call**: Vector 89 (``SYS_PING``) via ``sys_ping(const char *target, int timeout_ms)``
 - **Privilege Level**: Ring 3 unprivileged

@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-ls.elf Freestanding Core Utility
-================================
+ls Freestanding Core Utility
+============================
 
-The ``ls.elf`` executable (``/bin/ls.elf`` and ``/bin/ls``) is a freestanding Ring 3 core utility that formats and prints directory contents using the POSIX directory enumeration API.
+The ``ls`` executable (``/bin/ls`` and ``/bin/ls``) is a freestanding Ring 3 core utility that formats and prints directory contents using the POSIX directory enumeration API.
 
 1. Architectural Purpose
 ========================
@@ -44,12 +44,12 @@ Standard Directory Listing
 .. code-block:: bash
 
    # Listing the current directory:
-   keira:/# ls.elf
+   keira:/# ls
    bin  dev  etc  proc  sys  tmp
 
    # Listing an explicit target directory:
-   keira:/# ls.elf /bin
-   cat.elf  cat  ls.elf  ls  sh.elf  sh  sysinfo.elf  kcc.elf
+   keira:/# ls /bin
+   cat  cat  ls  ls  sh  sh  sysinfo  kcc
 
 Detailed Long Listing (-l)
 --------------------------
@@ -57,12 +57,12 @@ Detailed Long Listing (-l)
 .. code-block:: bash
 
    # Listing with file attributes:
-   keira:/# ls.elf -l /bin
-   -rwxr-xr-x  1    0    0    12856 cat.elf
+   keira:/# ls -l /bin
    -rwxr-xr-x  1    0    0    12856 cat
-   -rwxr-xr-x  1    0    0    14320 ls.elf
+   -rwxr-xr-x  1    0    0    12856 cat
    -rwxr-xr-x  1    0    0    14320 ls
-   -rwxr-xr-x  1    0    0    28416 sh.elf
+   -rwxr-xr-x  1    0    0    14320 ls
+   -rwxr-xr-x  1    0    0    28416 sh
    -rwxr-xr-x  1    0    0    28416 sh
 
 All Entries Listing (-a)
@@ -71,7 +71,7 @@ All Entries Listing (-a)
 .. code-block:: bash
 
    # Listing including hidden entries:
-   keira:/# ls.elf -a /
+   keira:/# ls -a /
    .
    ..
    bin
@@ -85,7 +85,7 @@ All Entries Listing (-a)
 ===========================
 
 - **Source Path**: ``userland/coreutils/ls.c``
-- **Binary Locations**: ``/bin/ls.elf``, ``/bin/ls``
+- **Binary Locations**: ``/bin/ls``, ``/bin/ls``
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a`` (``<dirent.h>``, ``<stdio.h>``, ``<string.h>``, ``<unistd.h>``)
 - **System Calls**: ``sys_open``, ``sys_getdents``, ``sys_write``, ``sys_close`` and ``sys_exit``

@@ -13,10 +13,10 @@ In traditional UNIX systems (such as Linux, FreeBSD and Darwin/XNU), the monolit
 
 Milestone 22 implements this architectural separation through five coordinated advancements:
 
-1. **Ring 3 Shell Maturity (``/bin/sh.elf``)**: Advanced shell execution semantics including standard output redirection (``>`` and ``>>``), standard input redirection (``<``), conditional command chaining (``&&`` and ``||``), sequential execution (``;``), inter-process communication pipelines (``|``) and navigation aliases (``cd`` and ``go``).
+1. **Ring 3 Shell Maturity (``/bin/sh``)**: Advanced shell execution semantics including standard output redirection (``>`` and ``>>``), standard input redirection (``<``), conditional command chaining (``&&`` and ``||``), sequential execution (``;``), inter-process communication pipelines (``|``) and navigation aliases (``cd`` and ``go``).
 2. **Directory & Filesystem Syscalls (``sys_getdents`` and ``sys_unlink``)**: Two foundational POSIX system calls added to the kernel vector table (Vector 86 for directory enumeration and Vector 87 for file unlinking), accompanied by ``ENOTDIR`` error propagation.
 3. **Freestanding C Library Directory API**: Standard POSIX directory stream abstractions (``opendir``, ``readdir`` and ``closedir``) and ``unlink()`` implemented in ``userland/libc/src/`` using a 280-byte dual-architecture ``struct dirent`` contract.
-4. **Standalone Freestanding Core Utilities (``/bin/cat.elf`` and ``/bin/ls.elf``)**: Native Ring 3 C executables installed to FAT16 root disk images as ``/bin/cat.elf``, ``/bin/cat``, ``/bin/ls.elf`` and ``/bin/ls``, enabling unprivileged text streaming and directory inspection.
+4. **Standalone Freestanding Core Utilities (``/bin/cat`` and ``/bin/ls``)**: Native Ring 3 C executables installed to FAT16 root disk images as ``/bin/cat``, ``/bin/cat``, ``/bin/ls`` and ``/bin/ls``, enabling unprivileged text streaming and directory inspection.
 5. **Supervisor Console Modernization & Slimming Roadmap**: Unification of supervisor navigation (``cd`` canonical alias for ``go``), inherited file descriptor propagation in process spawning (``spawn_user``) and formal documentation of the Ring 0 slimming roadmap for future distribution construction.
 
 Architectural Motivation: The Pure Monolithic Kernel
@@ -38,10 +38,10 @@ A core question in kernel architecture engineering is deciding what belongs in R
        end
 
        subgraph Ring3["Ring 3: Freestanding Unprivileged Userspace"]
-           Init["PID 1 Init Daemon (/bin/init.elf)"]
-           Shell["POSIX Userspace Shell (/bin/sh.elf)"]
-           CoreUtils["Core Utilities (/bin/cat.elf, /bin/ls.elf, sysinfo.elf)"]
-           Toolchain["Native C Compiler (/bin/kcc.elf)"]
+           Init["PID 1 Init Daemon (/bin/init)"]
+           Shell["POSIX Userspace Shell (/bin/sh)"]
+           CoreUtils["Core Utilities (/bin/cat, /bin/ls, sysinfo)"]
+           Toolchain["Native C Compiler (/bin/kcc)"]
            Pipes["I/O Redirections (<, >, >>) & Pipelines (|)"]
        end
 
@@ -126,10 +126,10 @@ The system call handler reads directory entries from the underlying FAT16 filesy
 A crucial prerequisite for UNIX pipelines and I/O redirection is descriptor inheritance across ``execve()``:
 
 1. **Console Fallback Reordering**: The kernel write handler (``handle_write``) previously defaulted to VGA and serial console output whenever ``fd == 1 || fd == 2``. The logic was refactored to verify whether the descriptor is open in write mode (``t.fds[fd].is_open && t.fds[fd].write_mode``). If open, the output streams to the backing file or pipe; only if unallocated does the kernel fall back to standard console output.
-2. **Descriptor Inheritance**: When creating a process via ``spawn_user`` (``crates/task/src/scheduler/process.rs``), the child process descriptor table now inherits open descriptors from the parent (``fds: child_fds``). When the shell redirects descriptor 1 to a file and executes ``/bin/cat.elf``, the child writes directly to that file without kernel-space awareness of the redirection.
+2. **Descriptor Inheritance**: When creating a process via ``spawn_user`` (``crates/task/src/scheduler/process.rs``), the child process descriptor table now inherits open descriptors from the parent (``fds: child_fds``). When the shell redirects descriptor 1 to a file and executes ``/bin/cat``, the child writes directly to that file without kernel-space awareness of the redirection.
 
-3. Ring 3 Userspace Shell Upgrades (/bin/sh.elf)
-------------------------------------------------
+3. Ring 3 Userspace Shell Upgrades (/bin/sh)
+--------------------------------------------
 
 The freestanding userspace shell (``userland/sysutils/sh.c``) was upgraded with comprehensive pipeline and redirection mechanics:
 
@@ -162,19 +162,19 @@ D. Navigation Aliases
 
 Two native C utilities were implemented in ``userland/bin/`` and integrated into the build pipeline:
 
-/bin/cat.elf (userland/coreutils/cat.c)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/bin/cat (userland/coreutils/cat.c)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 - Reads and prints file contents sequentially to standard output.
 - If no files are specified or if ``-`` is passed, reads continuously from standard input (enabling pipelines such as ``echo text | cat``).
 - Uses raw ``open()``, ``read()``, ``write()``, ``close()`` and ``exit()``.
 
-/bin/ls.elf (userland/coreutils/ls.c)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/bin/ls (userland/coreutils/ls.c)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 - Formats and displays directory entries using ``opendir()`` and ``readdir()``.
 - Supports the ``-a`` flag (display all entries including hidden files) and the ``-l`` flag (long listing format showing file size and file type).
-- Supports target path arguments (e.g. ``/bin/ls.elf /tmp`` or ``/bin/ls /bin``).
+- Supports target path arguments (e.g. ``/bin/ls /tmp`` or ``/bin/ls /bin``).
 
 5. Supervisor Console Slimming & Removal of Ring 0 Distro Bloat
 ---------------------------------------------------------------
@@ -183,7 +183,7 @@ To reinforce the classical UNIX architectural separation between supervisor cont
 
 1. **Permanently Removed Supervisor Commands**:
 
-   - ``view``: Replaced by freestanding Ring 3 ``/bin/cat.elf`` (and ``/bin/cat``).
+   - ``view``: Replaced by freestanding Ring 3 ``/bin/cat`` (and ``/bin/cat``).
    - ``write``: Replaced by shell output redirection (``sh -c echo text > file``) and ``/bin/cat``.
    - ``create``: Replaced by userspace file creation and shell redirection (``> file``).
    - ``folder``: Replaced by userspace directory management (``mkdir``).
@@ -208,12 +208,12 @@ All subsystems were verified through automated headless QEMU harnesses and unit 
    [PASS] Syscall Vector Compliance: sys_getdents (86) and sys_unlink (87) verified
    [PASS] Supervisor Shell Navigation: 'cd /tmp' matches 'go /tmp'
    [PASS] Userspace Redirection: 'sh -c echo m22_success > /tmp/out.txt' verified
-   [PASS] Userspace File Reading: 'cat.elf /tmp/out.txt' prints 'm22_success'
-   [PASS] Userspace Directory Enumeration: 'ls.elf /bin' lists binaries correctly
+   [PASS] Userspace File Reading: 'cat /tmp/out.txt' prints 'm22_success'
+   [PASS] Userspace Directory Enumeration: 'ls /bin' lists binaries correctly
    [PASS] Conditional Chaining: 'sh -c echo chain_one && echo chain_two' verified
    [PASS] Pipeline Execution: 'sh -c echo pipeline_ok | cat' streams cleanly
    [PASS] Live Networking: DNS, HTTP fetch and file download verified over Intel e1000
-   [PASS] Native Compiler: kcc.elf compilation and execution verified in Ring 3
+   [PASS] Native Compiler: kcc compilation and execution verified in Ring 3
 
 Summary
 =======

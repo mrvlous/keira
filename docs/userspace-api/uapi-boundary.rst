@@ -17,7 +17,7 @@ Inspired by the Linux kernel repository structure (``torvalds/linux``), Keira st
    |                              RING 3 USERLAND                            |
    |  +---------------------+   +---------------------+   +---------------+  |
    |  | Core Utilities (53) |   | Native Compiler     |   | User Runtimes |  |
-   |  | sh, cat, ls, fetch  |   | (kcc.elf)           |   | & POSIX Apps  |  |
+   |  | sh, cat, ls, fetch  |   | (kcc)           |   | & POSIX Apps  |  |
    |  +----------+----------+   +----------+----------+   +-------+-------+  |
    |             \                         |                     /           |
    |              +------------------------+--------------------+            |

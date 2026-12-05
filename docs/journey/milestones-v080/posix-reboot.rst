@@ -17,8 +17,8 @@ Through Milestone 56, Keira delivers:
 4. **Ring 0 Power Dispatch Engine**: Seamlessly transitions execution into ``keira_arch::power::acpi::reboot()`` or ``keira_arch::power::acpi::poweroff()`` based on the command argument (``RB_AUTOBOOT`` vs ``RB_POWER_OFF``), performing platform register sequencing across ACPI sleep state S5 and 8042/PCI reset ports.
 5. **C Runtime Header ``<sys/reboot.h>``**: Provides standard POSIX definitions for reboot magic numbers, command flags (``RB_AUTOBOOT``, ``RB_HALT_SYSTEM``, ``RB_POWER_OFF``) and function prototypes (``reboot()`` and ``sys_reboot()``).
 6. **Freestanding C Library ``reboot()`` Wrapper**: Implemented in ``userland/libc/src/syscall/sys/reboot.c`` for ``libc.a``, translating errno returns and standardizing userland system calls.
-7. **Standalone Core Utilities (``/bin/reboot.elf`` & ``/bin/poweroff.elf``)**: Implementation of ``/bin/reboot.elf`` and ``/bin/poweroff.elf``, expanding Keira's core standalone utility inventory to 46 native binaries. Both utilities support clean disk cache flushing (``sync()``) and forceful immediate termination (``-f``/``--force``).
-8. **ABI Compliance Test Suite 41**: Expanded ``/bin/test_abi.elf`` with Test 41, verifying magic number containment, invalid command rejection and privilege boundary isolation.
+7. **Standalone Core Utilities (``/bin/reboot`` & ``/bin/poweroff``)**: Implementation of ``/bin/reboot`` and ``/bin/poweroff``, expanding Keira's core standalone utility inventory to 46 native binaries. Both utilities support clean disk cache flushing (``sync()``) and forceful immediate termination (``-f``/``--force``).
+8. **ABI Compliance Test Suite 41**: Expanded ``/bin/test_abi`` with Test 41, verifying magic number containment, invalid command rejection and privilege boundary isolation.
 
 2. Architecture & Design
 ========================
@@ -27,9 +27,9 @@ Through Milestone 56, Keira delivers:
 
    flowchart TD
        subgraph Userspace["Ring 3 Userspace (C Runtime & Utilities)"]
-           BIN_REBOOT["Core Utility: /bin/reboot.elf (45th)"]
-           BIN_POWEROFF["Core Utility: /bin/poweroff.elf (46th)"]
-           TEST_ABI["ABI Suite: /bin/test_abi.elf (Test 41)"]
+           BIN_REBOOT["Core Utility: /bin/reboot (45th)"]
+           BIN_POWEROFF["Core Utility: /bin/poweroff (46th)"]
+           TEST_ABI["ABI Suite: /bin/test_abi (Test 41)"]
            LIBC_REBOOT["libc.a: reboot(int cmd)"]
            HDR_REBOOT["<sys/reboot.h> (Magic Constants & Commands)"]
 
@@ -103,19 +103,19 @@ Through Milestone 56, Keira delivers:
      - Syscall 109 routing, magic validation and commands
      - **36/36 Passed**
    * - **Userland Utilities**
-     - ``/bin/reboot.elf``, ``/bin/poweroff.elf``
+     - ``/bin/reboot``, ``/bin/poweroff``
      - Direct invocation (``-h``, ``--help``)
      - **Passed**
    * - **ABI Compliance**
-     - ``/bin/test_abi.elf``
+     - ``/bin/test_abi``
      - Test 41 (sys_reboot boundary containment)
      - **41/41 Passed**
    * - **Compiler Test**
-     - ``/bin/kcc.elf``
+     - ``/bin/kcc``
      - Native C compilation and execution
      - **Passed**
    * - **Network Engine**
-     - ``/bin/fetch.elf``
+     - ``/bin/fetch``
      - Live HTTP fetch over pure BSD sockets
      - **Passed**
    * - **Multi-Arch Build**

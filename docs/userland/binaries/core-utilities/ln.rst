@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-ln.elf Freestanding Core Utility
-================================
+ln Freestanding Core Utility
+============================
 
-The ``ln.elf`` executable (``/bin/ln.elf`` and ``/bin/ln``) is a freestanding Ring 3 core utility that creates symbolic links to files and directories across Keira's monolithic Virtual File System (VFS).
+The ``ln`` executable (``/bin/ln`` and ``/bin/ln``) is a freestanding Ring 3 core utility that creates symbolic links to files and directories across Keira's monolithic Virtual File System (VFS).
 
 1. Architectural Purpose
 ========================
@@ -67,6 +67,6 @@ In accordance with Keira's freestanding pure-kernel architecture:
 ===========================
 
 - **Source Path**: ``userland/coreutils/ln.c``
-- **Binary Locations**: ``/bin/ln.elf``, ``/bin/ln``
+- **Binary Locations**: ``/bin/ln``, ``/bin/ln``
 - **System Call Invocations**: ``SYS_SYMLINK`` (Vector 92) and ``SYS_READLINK`` (Vector 93)
 - **Privilege Level**: Ring 3 unprivileged

@@ -28,8 +28,8 @@ Through Milestone 54, Keira achieves:
 
    flowchart TD
        subgraph Userspace["Ring 3 Userspace (Freestanding Core Utilities)"]
-           FETCH_BIN["/bin/fetch.elf (Ring 3 HTTP Client)"]
-           KCC_BIN["/bin/kcc.elf (Native C Compiler)"]
+           FETCH_BIN["/bin/fetch (Ring 3 HTTP Client)"]
+           KCC_BIN["/bin/kcc (Native C Compiler)"]
            INIT_SH["/etc/init.sh (Boot Script)"]
            LIBC_INET["libc.a: <arpa/inet.h>, <sys/socket.h>"]
            FETCH_BIN -->|"socket(), connect(), write(), read(), close()"| LIBC_INET
@@ -114,8 +114,8 @@ The implementation underwent full automated validation across dual architectures
 1. **Unit Testing**: All 250+ unit tests across all 12 kernel crates passed with zero errors and zero warnings (``make test-unit``).
 2. **Dual-Architecture Compilation**: Both ``x86_64`` (Long Mode) and ``i686`` (Protected Mode) built kernel binaries, userland suites and ISO images with zero errors and zero warnings (``make full``).
 3. **FHS Rootfs Verification**: ``ls /`` confirmed the complete absence of ``/src``, showing canonical directories ``bin``, ``dev``, ``proc``, ``sys``, ``etc``, ``include``, ``lib``, ``mnt``, ``usr``, ``tmp`` and ``var``. ``ls /usr/src`` verified ``main.c``.
-4. **Live Network Fetch**: ``/bin/fetch.elf -v http://10.0.2.2:8888/keira_api.json`` transmitted an HTTP/1.1 request over standard BSD stream sockets and retrieved the JSON payload from the host server.
-5. **Native Compiler Execution**: ``/bin/kcc.elf /tmp/main.c -o /tmp/main.elf`` compiled ``/tmp/main.c`` and executed ``/tmp/main.elf`` cleanly in Ring 3.
-6. **I/O Multiplexing Verification**: Standalone ``/bin/test_select.elf`` passed all 5 test cases.
+4. **Live Network Fetch**: ``/bin/fetch -v http://10.0.2.2:8888/keira_api.json`` transmitted an HTTP/1.1 request over standard BSD stream sockets and retrieved the JSON payload from the host server.
+5. **Native Compiler Execution**: ``/bin/kcc /tmp/main.c -o /tmp/main`` compiled ``/tmp/main.c`` and executed ``/tmp/main`` cleanly in Ring 3.
+6. **I/O Multiplexing Verification**: Standalone ``/bin/test_select`` passed all 5 test cases.
 7. **Supervisor Monitor Transition**: ``exit`` transitioned cleanly from userspace shell to Ring 0 supervisor console, running ``selectinfo`` with live telemetry before re-launching ``sh``.
-8. **Master ABI Test Suite**: ``/bin/test_abi.elf`` passed all 39 tests and 1,000 automated boundary fuzzing vectors.
+8. **Master ABI Test Suite**: ``/bin/test_abi`` passed all 39 tests and 1,000 automated boundary fuzzing vectors.

@@ -10,10 +10,10 @@ resources from first principles, coordinates modular device drivers and
 provides a preemptive multitasking scheduler, multi-core Symmetric
 Multiprocessing (SMP) with 16-bit real-mode AP bootstrap trampolines, 111 active POSIX
 system call vectors (IDs 1..114), bare-metal TCP/IP stack with RFC 8446 TLS 1.3 (HTTPS), FAT12/16/32 and read-write EXT4 filesystems, USTAR
-initrd, canonical userspace init (PID 1, init.elf), standalone userspace shell (sh.elf)
-with I/O redirection and pipelines, 53 native userland binaries (44 core, system, network and compiler utilities plus 9 conformance test suites: cat.elf, chmod.elf, chown.elf, grep.elf, ls.elf, fetch.elf, lsmod.elf, insmod.elf, rmmod.elf, ps.elf, kill.elf, hostname.elf, clear.elf, dmesg.elf, df.elf, ln.elf, mount.elf, umount.elf, test.elf, test_job_control.elf, test_modules.elf, test_pipe.elf, test_poll.elf, test_select.elf, test_sh_scripting.elf, pmap.elf, reboot.elf, poweroff.elf, wc.elf, head.elf, tail.elf, echo.elf, sleep.elf, etc.),
+initrd, canonical userspace init (PID 1, init), standalone userspace shell (sh)
+with I/O redirection and pipelines, 53 native userland binaries (44 core, system, network and compiler utilities plus 9 conformance test suites: cat, chmod, chown, grep, ls, fetch, lsmod, insmod, rmmod, ps, kill, hostname, clear, dmesg, df, ln, mount, umount, test, test_job_control, test_modules, test_pipe, test_poll, test_select, test_sh_scripting, pmap, reboot, poweroff, wc, head, tail, echo, sleep, etc.),
 canonical shell script execution (shebang #!), direct $PATH execution, Ring 3 userland isolation with 41 verified master ABI security test suites, bare-metal io_uring asynchronous I/O engine, High-Precision
-Event Timer (HPET) monotonic clocks, an interactive supervisor diagnostic shell with 41 commands (61 invocations with aliases) and freestanding native C compiler (kcc.elf).
+Event Timer (HPET) monotonic clocks, an interactive supervisor diagnostic shell with 41 commands (61 invocations with aliases) and freestanding native C compiler (kcc).
 
 The Story & Learning Journey
 ----------------------------

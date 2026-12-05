@@ -11,7 +11,7 @@ The Keira Domain Name System (DNS) client subsystem (``crates/net/src/dns/``) pr
 
 Rather than relying on userspace helper daemons, Keira implements kernel-level DNS resolution primitives directly in Ring 0:
 
-1. **Kernel System Call Interface**: Vector 110 (``SYS_DNS_RESOLVE``) allows unprivileged Ring 3 applications (such as ``fetch.elf`` and ``curl``) to resolve domain names dynamically without embedding heavy third-party resolver libraries.
+1. **Kernel System Call Interface**: Vector 110 (``SYS_DNS_RESOLVE``) allows unprivileged Ring 3 applications (such as ``fetch`` and ``curl``) to resolve domain names dynamically without embedding heavy third-party resolver libraries.
 2. **Standard POSIX C Library Integration**: The userland C library ``gethostbyname()`` function queries ``/etc/hosts`` first for local node overrides, falling back to ``SYS_DNS_RESOLVE`` for live internet resolution.
 3. **QEMU Virtual Networking Compatibility**: In virtualized development environments using SLIRP user networking (``10.0.2.0/24``), DNS queries are addressed to ``10.0.2.3:53`` with destination MAC set to the virtual router (``52:54:00:12:35:02``), enabling SLIRP to proxy queries to host upstream DNS servers.
 

@@ -1,15 +1,15 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-wc.elf Freestanding Core Utility
-================================
+wc Freestanding Core Utility
+============================
 
-The ``wc.elf`` executable (``/bin/wc.elf`` and ``/bin/wc``) is a freestanding Ring 3 core utility that counts newline characters, words, bytes and characters in files or standard input streams.
+The ``wc`` executable (``/bin/wc`` and ``/bin/wc``) is a freestanding Ring 3 core utility that counts newline characters, words, bytes and characters in files or standard input streams.
 
 1. Architectural Purpose
 ========================
 
-As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``wc.elf`` provides stream quantification and metric measurement:
+As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``wc`` provides stream quantification and metric measurement:
 
 1. **Ring 3 Privilege Isolation**: Executes entirely in unprivileged userspace, interacting with the system exclusively through standard POSIX file descriptor system calls.
 2. **Multi-Metric Text Counting**: Tracks newline counts, whitespace-delimited word counts and byte tallies simultaneously in a single streaming pass.
@@ -74,7 +74,7 @@ Pipeline Metrics
 ===========================
 
 - **Source Path**: ``userland/coreutils/wc.c``
-- **Binary Locations**: ``/bin/wc.elf``, ``/bin/wc``
+- **Binary Locations**: ``/bin/wc``, ``/bin/wc``
 - **Privilege Level**: Ring 3 unprivileged
 - **Supported Architectures**: ``x86_64`` (64-bit Long Mode), ``i686`` (32-bit Protected Mode)
 - **Standard Library Dependency**: ``libc.a`` (freestanding minimal C runtime)

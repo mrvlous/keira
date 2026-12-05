@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-whoami.elf Freestanding Core Utility
-====================================
+whoami Freestanding Core Utility
+================================
 
-The ``whoami.elf`` executable (``/bin/whoami.elf`` and ``/bin/whoami``) is a freestanding Ring 3 core utility that prints the effective user identity of the calling process.
+The ``whoami`` executable (``/bin/whoami`` and ``/bin/whoami``) is a freestanding Ring 3 core utility that prints the effective user identity of the calling process.
 
 1. Architectural Purpose
 ========================
@@ -49,6 +49,6 @@ In accordance with Keira's freestanding pure-kernel architecture:
 ===========================
 
 - **Source Path**: ``userland/sysutils/whoami.c``
-- **Binary Locations**: ``/bin/whoami.elf``, ``/bin/whoami``
+- **Binary Locations**: ``/bin/whoami``, ``/bin/whoami``
 - **System Call Invocations**: ``SYS_GETEUID`` (Vector 90)
 - **Privilege Level**: Ring 3 unprivileged

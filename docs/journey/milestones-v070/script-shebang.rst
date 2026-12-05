@@ -9,9 +9,9 @@ Overview
 
 Milestone 21 advances Keira's monolithic kernel architecture along the **Road to v0.8.0** by delivering native POSIX/Linux-grade shell script execution and kernel-level shebang (``#!``) interpreter recognition across both the supervisor control plane and unprivileged Ring 3 userspace.
 
-Prior to Milestone 21, Keira's program execution subsystem operated exclusively on compiled ELF executables (such as ``sysinfo.elf`` or ``kcc.elf``). Attempting to execute a script file resulted in an invalid ELF header format error. With Milestone 21, Keira bridges this gap by introducing:
+Prior to Milestone 21, Keira's program execution subsystem operated exclusively on compiled ELF executables (such as ``sysinfo`` or ``kcc``). Attempting to execute a script file resulted in an invalid ELF header format error. With Milestone 21, Keira bridges this gap by introducing:
 
-1. **Kernel Shebang (``#!``) Parser**: A freestanding ``#![no_std]`` interpreter header parser (``crates/fs/src/elf/loader.rs``) that identifies shebang magic bytes (``#!``), extracts the interpreter path (e.g. ``/bin/sh`` or ``/bin/sh.elf``) and parses optional interpreter arguments.
+1. **Kernel Shebang (``#!``) Parser**: A freestanding ``#![no_std]`` interpreter header parser (``crates/fs/src/elf/loader.rs``) that identifies shebang magic bytes (``#!``), extracts the interpreter path (e.g. ``/bin/sh`` or ``/bin/sh``) and parses optional interpreter arguments.
 2. **``sys_execve`` Shebang Delegation**: The kernel process dispatcher (``crates/syscall/src/dispatcher/handlers/process.rs``) inspects file headers upon ``execve``. When a shebang script is detected, the kernel re-routes execution to the specified interpreter, prepending interpreter flags and the script path to the argument vector.
 3. **Userspace Shell Script Engine**: The standalone Ring 3 shell (``userland/sysutils/sh.c``) gains script execution capabilities (``sh <script_file>``), file comment stripping (``#``), blank line filtering and sequential command execution via standard ``execve()`` and ``waitpid()`` system calls.
 4. **Direct Supervisor ``.sh`` Invocation**: Users can invoke ``.sh`` scripts directly from the supervisor root console (``keira:/# demo.sh`` or ``keira:/# /etc/init.sh``) without manual ``sh`` prefixes, matching direct binary execution ergonomics.
@@ -34,13 +34,13 @@ In canonical UNIX and Linux systems, script execution is deeply integrated into 
    |                     KERNEL SHEBANG RECOGNITION                          |
    |               Magic Bytes Check: bytes[0..2] == "#!"                   |
    |                                                                         |
-   |  [#!/bin/sh] -> Interpreter: /bin/sh.elf, Script: /bin/demo.sh          |
+   |  [#!/bin/sh] -> Interpreter: /bin/sh, Script: /bin/demo.sh          |
    +------------------------------------+------------------------------------+
                                         |
                                         v
    +-------------------------------------------------------------------------+
    |                        INTERPRETER DISPATCH                             |
-   |          sys_execve("/bin/sh.elf", ["/bin/sh.elf", "/bin/demo.sh"])     |
+   |          sys_execve("/bin/sh", ["/bin/sh", "/bin/demo.sh"])     |
    +------------------------------------+------------------------------------+
                                         |
                                         v
@@ -59,7 +59,7 @@ Technical Implementation
 ========================
 
 1. Freestanding Shebang Parser (crates/fs/src/elf/loader.rs)
---------------------------------------------------------------------
+------------------------------------------------------------
 
 The shebang parser operates entirely in ``#![no_std]`` without dynamic heap allocation, analyzing the raw leading bytes of candidate executables:
 
@@ -96,11 +96,11 @@ When ``sys_execve`` (Syscall 5) is invoked, the handler reads the initial 128 by
            if let Some((interpreter, opt_arg)) =
                keira_fs::elf::parse_shebang(&shebang_hdr[..hdr_len])
            {
-               // Resolve /bin/sh to /bin/sh.elf if necessary
+               // Resolve /bin/sh to /bin/sh if necessary
                let resolved = if keira_fs::vfs::exists(interpreter) {
                    interpreter
-               } else if interpreter == "/bin/sh" && keira_fs::vfs::exists("/bin/sh.elf") {
-                   "/bin/sh.elf"
+               } else if interpreter == "/bin/sh" && keira_fs::vfs::exists("/bin/sh") {
+                   "/bin/sh"
                } else {
                    interpreter
                };
@@ -122,13 +122,13 @@ The standalone shell was enhanced to support script execution mode:
 - **Process Replacement**: Built-ins (``cd``, ``pwd``, ``echo``, ``export``) execute inline, while external commands invoke ``execve()`` directly followed by ``waitpid()``, ensuring predictable serial execution without orphaned child processes.
 
 4. Direct .sh Execution in Supervisor Console (crates/shell/src/cmds/proc.rs)
---------------------------------------------------------------------------------------
+-----------------------------------------------------------------------------
 
 The supervisor program runner identifies ``.sh`` files during command dispatch:
 
 - Searches target paths with ``.sh`` extensions in both current directory and ``/bin/``.
 - Displays contextual status: ``Executing script: <path>`` for scripts and ``Loading ELF binary: <path>`` for binaries.
-- Automatically invokes ``/bin/sh.elf`` with the script path when a shebang or ``.sh`` extension is present.
+- Automatically invokes ``/bin/sh`` with the script path when a shebang or ``.sh`` extension is present.
 
 5. Disk Image Provisioning (Makefile)
 -------------------------------------
@@ -178,7 +178,7 @@ All subsystems across both ``x86_64`` and ``i686`` targets were verified to **10
    * - **Shell Script Execution**
      - QEMU Live Shell
      - ``PASS``
-     - ``sh /etc/init.sh`` ran line-by-line, spawned ``sysinfo.elf`` and completed cleanly
+     - ``sh /etc/init.sh`` ran line-by-line, spawned ``sysinfo`` and completed cleanly
    * - **KCC Compilation & Run**
      - ``test_kcc_single.py``
      - ``PASS``

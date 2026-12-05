@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-ifconfig.elf Freestanding Core Utility
-======================================
+ifconfig Freestanding Core Utility
+==================================
 
-The ``ifconfig.elf`` executable (``/bin/ifconfig.elf`` and ``/bin/ifconfig``) is a freestanding Ring 3 core network utility that enumerates network interfaces and displays configuration and packet telemetry.
+The ``ifconfig`` executable (``/bin/ifconfig`` and ``/bin/ifconfig``) is a freestanding Ring 3 core network utility that enumerates network interfaces and displays configuration and packet telemetry.
 
 1. Architectural Purpose
 ========================
@@ -59,6 +59,6 @@ Network interface telemetry and configuration inspection is decoupled from Ring 
 ===========================
 
 - **Source Path**: ``userland/netutils/ifconfig.c``
-- **Binary Locations**: ``/bin/ifconfig.elf``, ``/bin/ifconfig``
+- **Binary Locations**: ``/bin/ifconfig``, ``/bin/ifconfig``
 - **Telemetry Source**: ``/proc/net/dev`` virtual filesystem node
 - **Privilege Level**: Ring 3 unprivileged
