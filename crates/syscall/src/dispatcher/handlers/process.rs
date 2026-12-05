@@ -176,13 +176,7 @@ pub fn handle_exec(arg1: u64, arg2: u64) -> u64 {
                 if let Some((interpreter, opt_arg)) =
                     keira_fs::elf::parse_shebang(&shebang_hdr[..hdr_len])
                 {
-                    let resolved = if keira_fs::vfs::exists(interpreter) {
-                        interpreter
-                    } else if interpreter == "/bin/sh" && keira_fs::vfs::exists("/bin/sh.elf") {
-                        "/bin/sh.elf"
-                    } else {
-                        interpreter
-                    };
+                    let resolved = interpreter;
                     let rbytes = resolved.as_bytes();
                     if rbytes.len() <= interp_buf.len() {
                         interp_buf[..rbytes.len()].copy_from_slice(rbytes);

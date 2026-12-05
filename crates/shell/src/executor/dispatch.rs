@@ -192,9 +192,7 @@ pub mod router {
             "selectinfo" | "select" => crate::cmds::sys::info::selectinfo::run(&mut parts),
             "run" => crate::cmds::run::run(&mut parts),
             "sh" => {
-                let sh_path = if keira_fs::vfs::exists("/bin/sh.elf") {
-                    "/bin/sh.elf"
-                } else if keira_fs::vfs::exists("/bin/sh") {
+                let sh_path = if keira_fs::vfs::exists("/bin/sh") {
                     "/bin/sh"
                 } else {
                     vga::set_color(vga::Color::LightRed, vga::Color::Black);

@@ -413,13 +413,7 @@ pub mod task {
                     if let Some((interpreter, opt_arg)) =
                         keira_fs::elf::parse_shebang(&shebang_hdr[..hdr_len])
                     {
-                        let resolved_interp = if keira_fs::vfs::exists(interpreter) {
-                            interpreter
-                        } else if interpreter == "/bin/sh" && keira_fs::vfs::exists("/bin/sh.elf") {
-                            "/bin/sh.elf"
-                        } else {
-                            interpreter
-                        };
+                        let resolved_interp = interpreter;
 
                         let mut new_args: [&str; 16] = [""; 16];
                         let mut count = 0;
@@ -737,10 +731,10 @@ pub mod task {
 
             for part in parts.by_ref() {
                 if arg_count == 0 && (part == "-h" || part == "--help") {
-                    vga::print_str("Usage: run <program.elf> [arg1] [arg2] ...\n\n");
+                    vga::print_str("Usage: run <program> [arg1] [arg2] ...\n\n");
                     vga::print_str("Description:\n  Load and execute a freestanding user mode ELF binary program in Ring 3 user space with CLI arguments.\n\n");
                     vga::print_str("Options:\n  -h, --help    Show this help message and exit\n\n");
-                    vga::print_str("Examples:\n  run hello.elf\n  run /bin/calc.elf\n  run kcc /tmp/main.c -o /bin/app.elf\n");
+                    vga::print_str("Examples:\n  run hello\n  run /bin/calc\n  run kcc /tmp/main.c -o /bin/app\n");
                     return;
                 }
                 if arg_count < 16 {
@@ -750,7 +744,7 @@ pub mod task {
             }
 
             if arg_count == 0 {
-                vga::print_str("Usage: run <program.elf> [arg1] [arg2] ...\n");
+                vga::print_str("Usage: run <program> [arg1] [arg2] ...\n");
                 return;
             }
 

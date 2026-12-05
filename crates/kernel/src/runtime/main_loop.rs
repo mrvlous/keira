@@ -48,8 +48,6 @@ pub fn enter_main_loop() -> ! {
 
             let init_path = if let Some(p) = custom_init {
                 Some(p)
-            } else if keira_fs::exists("/bin/init.elf") {
-                Some("/bin/init.elf")
             } else if keira_fs::exists("/bin/init") {
                 Some("/bin/init")
             } else {
@@ -61,9 +59,7 @@ pub fn enter_main_loop() -> ! {
                 let _ = shell::run_user_program(path, &[path]);
             }
 
-            let sh_path = if keira_fs::exists("/bin/sh.elf") {
-                Some("/bin/sh.elf")
-            } else if keira_fs::exists("/bin/sh") {
+            let sh_path = if keira_fs::exists("/bin/sh") {
                 Some("/bin/sh")
             } else {
                 None
@@ -93,7 +89,7 @@ pub fn enter_main_loop() -> ! {
     }
 
     #[cfg(target_arch = "x86")]
-    if !userland_requested || (!keira_fs::exists("/bin/sh.elf") && !keira_fs::exists("/bin/sh")) {
+    if !userland_requested || !keira_fs::exists("/bin/sh") {
         vga::set_color(vga::Color::LightGreen, vga::Color::Black);
         vga::print_str("[kernel] Pure freestanding Ring 0 mode: No userland /bin/sh attached.\n");
         vga::print_str(
