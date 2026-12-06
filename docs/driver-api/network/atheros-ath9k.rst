@@ -4,8 +4,9 @@
 Atheros ath9k Wireless Controller
 =================================
 
-``crates/net/src/driver/ath9k.rs`` implements a bare-metal PCIe driver for
-Atheros AR9xxx IEEE 802.11n wireless network controllers.
+``crates/net/src/driver/ath9k.rs`` implements an experimental bare-metal PCIe
+driver for Atheros AR9xxx IEEE 802.11n wireless network controllers (PCIe/MMIO
+bringup and 802.11 encapsulation; full hardware TX/RX DMA rings in progress).
 
 Hardware Identification
 -----------------------

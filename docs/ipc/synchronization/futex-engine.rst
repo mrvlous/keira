@@ -11,7 +11,7 @@ Keira implements Linux-compatible fast userspace mutex primitives in ``crates/ip
 Futex Operation Modes
 ---------------------
 
-Invoked via ``sys_futex`` (Syscall 67), the engine coordinates sleep and wake operations using a global hashed bucket table:
+Invoked via ``sys_futex`` (Syscall 40), the engine coordinates sleep and wake operations using a global hashed bucket table:
 
 * ``FUTEX_WAIT``: Compares the 32-bit integer value at user virtual address ``uaddr`` with expected value ``val``. If ``*uaddr == val``, the calling task atomically enqueues onto the hash bucket wait queue and transitions to ``TaskState::Blocked``. If ``*uaddr != val``, the call immediately returns ``-EAGAIN`` without blocking.
 * ``FUTEX_WAKE``: Wakes up to ``val`` tasks currently waiting on the hash bucket associated with user virtual address ``uaddr``. Awakened tasks transition to ``TaskState::Ready`` and are pushed onto the per-core runqueue.

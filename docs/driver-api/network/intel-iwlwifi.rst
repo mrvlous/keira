@@ -4,8 +4,10 @@
 Intel Wireless 7260 (iwlwifi)
 =============================
 
-``crates/net/src/driver/iwlwifi.rs`` implements a bare-metal PCIe driver for
-Intel 7000/8000-series IEEE 802.11ac/n wireless network controllers.
+``crates/net/src/driver/iwlwifi.rs`` implements an experimental bare-metal PCIe
+driver for Intel 7000/8000-series IEEE 802.11ac/n wireless network controllers
+(CSR MMIO bringup, TLV firmware parsing and 802.11 encapsulation; full hardware
+TX/RX DMA rings in progress).
 
 Hardware Identification
 -----------------------
