@@ -16,18 +16,27 @@
 pub mod requeue {
     use crate::futex::hash::table::{FUTEX_TABLE, TOTAL_FUTEX_REQUEUES, TOTAL_FUTEX_WAKES};
 
-    /// Wakes up to `count` waiters matching `uaddr` and `bitset` in `FUTEX_TABLE`.
+    /// Wakes up to `count` waiters matching `uaddr` and `bitset` in `FUTEX_TABLE`,
+    /// recording woken PIDs into `out_pids` and returning the total woken count.
     ///
     /// # Safety
     ///
     /// Callers must ensure exclusive access to `FUTEX_TABLE` and `TOTAL_FUTEX_WAKES` with no
     /// concurrent accesses or outstanding references for the duration of the call.
-    pub unsafe fn futex_wake(uaddr: usize, count: u32, bitset: u32) -> Result<u32, &'static str> {
+    pub unsafe fn futex_wake_pids(
+        uaddr: usize,
+        count: u32,
+        bitset: u32,
+        out_pids: &mut [u32],
+    ) -> Result<u32, &'static str> {
         let mut woken = 0u32;
         let mask = if bitset == 0 { 0xFFFFFFFF } else { bitset };
 
         for slot in FUTEX_TABLE.iter_mut() {
             if slot.in_use && slot.uaddr == uaddr && (slot.bitset & mask) != 0 {
+                if (woken as usize) < out_pids.len() {
+                    out_pids[woken as usize] = slot.pid;
+                }
                 slot.in_use = false;
                 woken += 1;
                 TOTAL_FUTEX_WAKES += 1;
@@ -37,6 +46,16 @@ pub mod requeue {
             }
         }
         Ok(woken)
+    }
+
+    /// Wakes up to `count` waiters matching `uaddr` and `bitset` in `FUTEX_TABLE`.
+    ///
+    /// # Safety
+    ///
+    /// Callers must ensure exclusive access to `FUTEX_TABLE` and `TOTAL_FUTEX_WAKES` with no
+    /// concurrent accesses or outstanding references for the duration of the call.
+    pub unsafe fn futex_wake(uaddr: usize, count: u32, bitset: u32) -> Result<u32, &'static str> {
+        futex_wake_pids(uaddr, count, bitset, &mut [])
     }
 
     /// Requeues up to `count` waiters from `uaddr` to `uaddr2` in `FUTEX_TABLE`.

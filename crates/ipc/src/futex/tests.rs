@@ -49,4 +49,28 @@ mod test {
             futex_reset();
         }
     }
+
+    #[test]
+    fn test_futex_wake_pids_and_dedup() {
+        unsafe {
+            futex_reset();
+            assert_eq!(futex_wait(0x800000, 1, 7, 0xFFFFFFFF), Ok(0));
+            assert_eq!(futex_wait(0x800000, 1, 7, 0xFFFFFFFF), Ok(0));
+            assert_eq!(futex_wait(0x800000, 1, 9, 0xFFFFFFFF), Ok(0));
+            assert!(is_futex_waiting(0x800000, 7));
+            assert!(is_futex_waiting(0x800000, 9));
+
+            let (_, _, _, active) = get_futex_stats();
+            assert_eq!(active, 2);
+
+            let mut pids = [0u32; 4];
+            let woken = futex_wake_pids(0x800000, 2, 0xFFFFFFFF, &mut pids).expect("Wake failed");
+            assert_eq!(woken, 2);
+            assert_eq!(&pids[..2], &[7, 9]);
+            assert!(!is_futex_waiting(0x800000, 7));
+            assert!(!is_futex_waiting(0x800000, 9));
+
+            futex_reset();
+        }
+    }
 }

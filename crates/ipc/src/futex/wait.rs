@@ -68,18 +68,51 @@ pub mod ops {
         pid: u32,
         bitset: u32,
     ) -> Result<i32, &'static str> {
+        let mask = if bitset == 0 { 0xFFFFFFFF } else { bitset };
+        for slot in FUTEX_TABLE.iter_mut() {
+            if slot.in_use && slot.uaddr == uaddr && slot.pid == pid {
+                slot.val = val;
+                slot.bitset = mask;
+                TOTAL_FUTEX_WAITS += 1;
+                return Ok(0);
+            }
+        }
         for slot in FUTEX_TABLE.iter_mut() {
             if !slot.in_use {
                 slot.uaddr = uaddr;
                 slot.val = val;
                 slot.pid = pid;
-                slot.bitset = if bitset == 0 { 0xFFFFFFFF } else { bitset };
+                slot.bitset = mask;
                 slot.in_use = true;
                 TOTAL_FUTEX_WAITS += 1;
                 return Ok(0);
             }
         }
         Err("Futex wait queue capacity full")
+    }
+
+    /// Returns `true` if `pid` is currently queued as a waiter on `uaddr`.
+    ///
+    /// # Safety
+    ///
+    /// Callers must ensure synchronized access to `FUTEX_TABLE`.
+    pub unsafe fn is_futex_waiting(uaddr: usize, pid: u32) -> bool {
+        FUTEX_TABLE
+            .iter()
+            .any(|slot| slot.in_use && slot.uaddr == uaddr && slot.pid == pid)
+    }
+
+    /// Removes any queued waiter entry for `(uaddr, pid)` from `FUTEX_TABLE`.
+    ///
+    /// # Safety
+    ///
+    /// Callers must ensure exclusive access to `FUTEX_TABLE`.
+    pub unsafe fn cancel_futex_wait(uaddr: usize, pid: u32) {
+        for slot in FUTEX_TABLE.iter_mut() {
+            if slot.in_use && slot.uaddr == uaddr && slot.pid == pid {
+                *slot = FutexWaiter::empty();
+            }
+        }
     }
 
     /// Removes all active futex waiter entries associated with `pid` from `FUTEX_TABLE`.
