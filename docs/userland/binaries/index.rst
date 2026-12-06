@@ -1,10 +1,10 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 
-Ring 3 Userland Utilities (53 Binaries)
+Ring 3 Userland Utilities (54 Binaries)
 =======================================
 
-Complete reference manuals for all 53 freestanding Ring 3 userland utilities, compiler and test harnesses.
+Complete reference manuals for all 54 freestanding Ring 3 userland utilities, compiler and test harnesses.
 
 Architecture & Subsystems
 =========================
