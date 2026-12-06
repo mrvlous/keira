@@ -102,8 +102,10 @@ int pthread_join(pthread_t thread, void **retval) {
     while (!__atomic_load_n(&t->exited, __ATOMIC_ACQUIRE) &&
            __atomic_load_n(&t->clear_tid, __ATOMIC_ACQUIRE) != 0) {
         int cur_tid = __atomic_load_n(&t->clear_tid, __ATOMIC_ACQUIRE);
+        if (cur_tid == 0) {
+            break;
+        }
         syscall4(SYS_FUTEX, (uint64_t)(uintptr_t)&t->clear_tid, 0, (uint64_t)cur_tid, 0);
-        usleep(1000);
     }
 
     if (retval) {
@@ -176,7 +178,6 @@ int pthread_mutex_lock(pthread_mutex_t *mutex) {
             return 0;
         }
         syscall4(SYS_FUTEX, (uint64_t)(uintptr_t)&mutex->lock, 0, 1, 0);
-        usleep(1000);
     }
 }
 
