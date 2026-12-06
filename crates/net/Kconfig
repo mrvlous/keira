@@ -40,12 +40,12 @@ config NET_TLS
 	  hostname validation for HTTPS clients.
 
 config NET_WIFI
-	bool "Bare-Metal IEEE 802.11 Wireless LAN & WPA2-PSK (ath9k)"
+	bool "Bare-Metal IEEE 802.11 Wireless LAN & WPA2-PSK [EXPERIMENTAL]"
 	default y
 	depends on NET_STACK
 	help
-	  Enable IEEE 802.11 MAC framing, LLC/SNAP bridge, MLME state
-	  machine, WPA2-PSK AES-CCMP encryption and bare-metal Atheros
-	  ath9k PCIe wireless NIC support.
+	  Enable experimental IEEE 802.11 MAC framing, LLC/SNAP bridge,
+	  MLME state machine, WPA2-PSK AES-CCMP encryption and bare-metal
+	  ath9k/iwlwifi PCIe bringup (full TX/RX DMA rings in progress).
 
 endmenu
