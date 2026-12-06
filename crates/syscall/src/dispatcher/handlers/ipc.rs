@@ -142,6 +142,37 @@ pub fn handle_io_uring_enter(arg1: u64, arg2: u64, arg3: u64, arg4: u64) -> u64 
     }
 }
 
+/// Wakes up to `count` tasks waiting on futex `uaddr` and returns the woken count.
+pub fn wake_futex_tasks(uaddr: usize, count: u32) -> u32 {
+    let mut pids = [0u32; 16];
+    let woken = unsafe {
+        keira_ipc::futex::futex_wake_pids(uaddr, count, 0xFFFF_FFFF, &mut pids).unwrap_or(0)
+    };
+    let n = (woken as usize).min(pids.len());
+    if n > 0 {
+        let _guard = keira_task::scheduler::SCHEDULER_LOCK.lock();
+        for &pid_u32 in &pids[..n] {
+            let pid = pid_u32 as usize;
+            if pid > 0 && pid < keira_task::scheduler::MAX_TASKS {
+                let mut should_enqueue = false;
+                unsafe {
+                    if let Some(ref mut t) = keira_task::scheduler::TASKS[pid] {
+                        if t.state == keira_task::types::TaskState::Blocked {
+                            t.state = keira_task::types::TaskState::Ready;
+                            should_enqueue = true;
+                        }
+                    }
+                    if should_enqueue {
+                        let core_id = keira_arch::cpu::get_current_core_id();
+                        keira_task::scheduler::work_stealing::push_local(core_id, pid);
+                    }
+                }
+            }
+        }
+    }
+    woken
+}
+
 /// Syscall 40: Fast user-space locking primitive.
 pub fn handle_futex(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     if !arg1.is_multiple_of(4) {
@@ -151,8 +182,14 @@ pub fn handle_futex(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         return errno_to_ret(e);
     }
     let futex_op = arg2 as u32;
+    let op = futex_op & 0x7F;
     let val = arg3 as u32;
-    if (futex_op & 0x7F) == keira_ipc::futex::FUTEX_WAIT {
+
+    if op == keira_ipc::futex::FUTEX_WAKE {
+        return wake_futex_tasks(arg1 as usize, val) as u64;
+    }
+
+    if op == keira_ipc::futex::FUTEX_WAIT {
         let cur_val = match unsafe { copy_val_from_user::<u32>(arg1) } {
             Ok(v) => v,
             Err(e) => return errno_to_ret(e),
@@ -160,7 +197,41 @@ pub fn handle_futex(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         if cur_val != val {
             return errno_to_ret(EAGAIN);
         }
+        let uaddr = arg1 as *mut u32;
+        if unsafe { keira_ipc::futex::sys_futex(uaddr, futex_op, val, 0, core::ptr::null_mut(), 0) }
+            .is_err()
+        {
+            return errno_to_ret(EINVAL);
+        }
+        let pid = unsafe { keira_task::scheduler::CURRENT_TASK_IDX };
+        if pid > 0 && pid < keira_task::scheduler::MAX_TASKS {
+            let should_block = {
+                let _guard = keira_task::scheduler::SCHEDULER_LOCK.lock();
+                if unsafe { keira_ipc::futex::is_futex_waiting(arg1 as usize, pid as u32) } {
+                    unsafe {
+                        if let Some(ref mut t) = keira_task::scheduler::TASKS[pid] {
+                            t.state = keira_task::types::TaskState::Blocked;
+                            keira_task::scheduler::work_stealing::mark_task_dequeued(pid);
+                        }
+                    }
+                    true
+                } else {
+                    false
+                }
+            };
+            if should_block {
+                #[cfg(not(test))]
+                unsafe {
+                    core::arch::asm!("sti; int 32");
+                }
+            }
+            unsafe {
+                keira_ipc::futex::cancel_futex_wait(arg1 as usize, pid as u32);
+            }
+        }
+        return 0;
     }
+
     let uaddr = arg1 as *mut u32;
     match unsafe { keira_ipc::futex::sys_futex(uaddr, futex_op, val, 0, core::ptr::null_mut(), 0) }
     {

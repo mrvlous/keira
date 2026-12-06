@@ -60,7 +60,7 @@ pub fn handle_exit(arg1: u64) -> u64 {
                     task.clear_child_tid = 0;
                     let zero: u32 = 0;
                     let _ = copy_to_user(ctid, &zero.to_ne_bytes());
-                    let _ = keira_ipc::futex::futex_wake(ctid as usize, 1, 0xFFFF_FFFF);
+                    let _ = crate::dispatcher::handlers::ipc::wake_futex_tasks(ctid as usize, 1);
                 }
             }
             keira_task::scheduler::exit_current(exit_code);
