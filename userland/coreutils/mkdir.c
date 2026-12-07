@@ -31,6 +31,31 @@ static void print_usage(void) {
     puts("  -h, --help     display this help message and exit");
 }
 
+static int ensure_parent_dir(const char *dir, int verbose) {
+    struct stat st;
+    if (stat(dir, &st) == 0) {
+        return 0;
+    }
+    if (mkdir(dir, 0755) != 0) {
+        if (errno == EEXIST) {
+            return 0;
+        }
+        printf("mkdir: cannot create directory '%s': ", dir);
+        if (errno == EACCES) {
+            puts("Permission denied");
+        } else if (errno == EROFS) {
+            puts("Read-only file system");
+        } else {
+            puts("No such file or directory");
+        }
+        return 1;
+    }
+    if (verbose) {
+        printf("mkdir: created directory '%s'\n", dir);
+    }
+    return 0;
+}
+
 static int make_parents(const char *path, int verbose) {
     char tmp[256];
     size_t len = strlen(path);
@@ -43,37 +68,14 @@ static int make_parents(const char *path, int verbose) {
     for (char *p = tmp + 1; *p; p++) {
         if (*p == '/') {
             *p = '\0';
-            if (mkdir(tmp, 0755) != 0) {
-                if (errno != EEXIST) {
-                    printf("mkdir: cannot create directory '%s': ", tmp);
-                    if (errno == EACCES) {
-                        puts("Permission denied");
-                    } else {
-                        puts("No such file or directory");
-                    }
-                    return 1;
-                }
-            } else if (verbose) {
-                printf("mkdir: created directory '%s'\n", tmp);
+            if (ensure_parent_dir(tmp, verbose) != 0) {
+                return 1;
             }
             *p = '/';
         }
     }
 
-    if (mkdir(tmp, 0755) != 0) {
-        if (errno != EEXIST) {
-            printf("mkdir: cannot create directory '%s': ", tmp);
-            if (errno == EACCES) {
-                puts("Permission denied");
-            } else {
-                puts("Cannot create directory");
-            }
-            return 1;
-        }
-    } else if (verbose) {
-        printf("mkdir: created directory '%s'\n", tmp);
-    }
-    return 0;
+    return ensure_parent_dir(tmp, verbose);
 }
 
 static int make_single(const char *path, int verbose) {
