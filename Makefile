@@ -486,6 +486,7 @@ $(FS_ROOT_STAMP): $(USERLAND_SRCS) Cargo.toml $(USER_DIR)/Makefile $(wildcard .c
 	$(Q)mkdir -p $(FS_ROOT)/usr/src
 	$(Q)mkdir -p $(FS_ROOT)/tmp
 	$(Q)mkdir -p $(FS_ROOT)/var/log
+	$(Q)mkdir -p $(FS_ROOT)/var/run
 	$(Q)$(MAKE) -C $(USER_DIR) install DESTDIR=$(CURDIR)/$(FS_ROOT) ARCH=$(ARCH) BUILD_DIR=$(CURDIR)/$(BUILD_DIR)/userland V=$(V)
 	$(Q)printf "keira\n" > $(FS_ROOT)/etc/hostname
 	$(Q)printf "127.0.0.1\tlocalhost\n::1\t\tlocalhost\n10.0.2.15\tkeira\n" > $(FS_ROOT)/etc/hosts
@@ -503,7 +504,7 @@ $(DISK_IMG): $(FS_ROOT_STAMP)
 	$(Q)dd if=/dev/zero of=$(DISK_IMG) bs=1M count=$(DISK_SIZE) 2>/dev/null
 	$(Q)mkfs.fat -F 16 $(DISK_IMG) >/dev/null
 	@$(LOG_DISK) "Creating nested Keira directory structure ($(ARCH))..."
-	$(Q)mmd -i $(DISK_IMG) ::/bin ::/dev ::/proc ::/sys ::/etc ::/include ::/include/sys ::/lib ::/mnt ::/mnt/ext4 ::/usr ::/usr/src ::/tmp ::/var ::/var/log 2>/dev/null || true
+	$(Q)mmd -i $(DISK_IMG) ::/bin ::/dev ::/proc ::/sys ::/etc ::/include ::/include/sys ::/lib ::/mnt ::/mnt/ext4 ::/usr ::/usr/src ::/tmp ::/var ::/var/log ::/var/run 2>/dev/null || true
 	$(Q)for d in $$(cd $(FS_ROOT) && find . -mindepth 1 -type d | sed 's|^\./||' | sort); do \
 	    mmd -D s -i $(DISK_IMG) ::/$$d 2>/dev/null || true; \
 	done
