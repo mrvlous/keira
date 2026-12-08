@@ -194,7 +194,7 @@ SHELL_CMDS      := system cpu smp memory buddyinfo slabinfo devices drivers \
 # Phony targets declaration
 .PHONY: all full fll run run-64 run-32 run-x86_64 run-i686 run-bare debug clean mrproper distclean rust kernel kernel-iso iso dirs \
         format lint user libc docs htmldocs docs-clean docs-lint docs-check docs-linkcheck docs-info pdfdocs disk initrd help info check \
-        size objdump bloat faddr2line qemu-net test test-all test-unit test-kbuild fs-root user-format user-lint user-size user-test user-info \
+        size objdump bloat faddr2line qemu-net test test-all test-e2e test-unit test-kbuild fs-root user-format user-lint user-size user-test user-info \
         preflight preflight-qemu preflight-format preflight-lint menuconfig defconfig full_defconfig pure_defconfig kernel_defconfig savedefconfig oldconfig headers_install test-smoke
 
 .DEFAULT_GOAL   := all
@@ -575,6 +575,11 @@ test-all: preflight-qemu ## Run automated headless smoke tests on all architectu
 	$(Q)$(MAKE) ARCH=x86_64 test
 	$(Q)$(MAKE) ARCH=i686 test
 	@$(LOG_DONE) "All architecture tests completed successfully"
+
+test-e2e: preflight-qemu ## Run full dual-architecture QEMU E2E verification suite
+	@$(LOG_INFO) "Running dual-architecture QEMU E2E verification suite..."
+	$(Q)python3 scripts/selftests/e2e_suite.py $(E2E_ARGS)
+	@$(LOG_DONE) "Dual-architecture QEMU E2E verification complete"
 
 # Code hygiene, formatting and linting
 clean: ## Remove build directory and compiled artifacts across all subsystems
