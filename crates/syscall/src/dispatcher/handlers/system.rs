@@ -335,14 +335,20 @@ pub fn handle_nanosleep(arg1: u64) -> u64 {
         return 0;
     }
     #[cfg(not(test))]
-    if keira_arch::timers::hpet::is_initialized() {
-        keira_arch::timers::hpet::delay_nanos(total_nanos);
-    } else {
+    {
         let ms = total_nanos / 1_000_000;
-        let start = unsafe { get_uptime_ms() };
-        while unsafe { get_uptime_ms() }.saturating_sub(start) < ms {
+        if ms > 0 {
+            let start = unsafe { get_uptime_ms() };
+            while unsafe { get_uptime_ms() }.saturating_sub(start) < ms {
+                unsafe {
+                    core::arch::asm!("sti; hlt");
+                }
+            }
+        } else if keira_arch::timers::hpet::is_initialized() {
+            keira_arch::timers::hpet::delay_nanos(total_nanos);
+        } else {
             unsafe {
-                core::arch::asm!("hlt");
+                core::arch::asm!("sti; hlt");
             }
         }
     }
