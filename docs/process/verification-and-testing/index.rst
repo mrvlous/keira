@@ -12,6 +12,7 @@ Subtopics & Specifications
 .. toctree::
    :maxdepth: 1
 
+   e2e-verification
    gdb-debugging
    qemu-smoke-testing
    unit-testing
