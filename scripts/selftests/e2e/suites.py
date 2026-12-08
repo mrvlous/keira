@@ -353,7 +353,7 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
         return False
 
     mon.send_lines(proc, "run /bin/uname -a", delay=0.6)
-    mon.capture_screenshot("sup_run_elf", "x86_64")
+    mon.capture_screenshot("sup_run_bin", "x86_64")
     mon.send_lines(proc, "sync", delay=0.6)
     mon.send_lines(proc, "poweroff", delay=0.5)
     time.sleep(0.8)
