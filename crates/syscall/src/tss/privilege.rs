@@ -35,9 +35,17 @@ struct TestTssDescriptor([u8; 16]);
 #[cfg(test)]
 static mut TEST_TSS_DESCRIPTOR: TestTssDescriptor = TestTssDescriptor([0; 16]);
 
+/// Host test stub matching the bare-metal `reload_gdt` assembly routine.
+///
+/// # Safety
+/// Only compiled in `#[cfg(test)]` builds where GDT reload is a no-op.
 #[cfg(test)]
 unsafe fn reload_gdt() {}
 
+/// Host test stub matching the bare-metal `load_tss` assembly routine.
+///
+/// # Safety
+/// Only compiled in `#[cfg(test)]` builds where `ltr` is a no-op.
 #[cfg(test)]
 unsafe fn load_tss() {}
 
@@ -91,6 +99,10 @@ extern "C" {
     fn init_syscall_msrs();
 }
 
+/// Host test stub matching the bare-metal `init_syscall_msrs` assembly routine.
+///
+/// # Safety
+/// Only compiled in `#[cfg(all(target_arch = "x86_64", test))]` builds.
 #[cfg(all(target_arch = "x86_64", test))]
 unsafe fn init_syscall_msrs() {}
 

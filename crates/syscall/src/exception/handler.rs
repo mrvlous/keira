@@ -388,6 +388,10 @@ pub mod dispatch {
         fn abort_user_mode() -> !;
     }
 
+    /// Host test stub matching the bare-metal Ring 3 fault abort symbol.
+    ///
+    /// # Safety
+    /// Only invoked in `#[cfg(test)]` builds to terminate simulated user-mode fault paths.
     #[cfg(test)]
     unsafe fn abort_user_mode() -> ! {
         panic!("abort_user_mode called");

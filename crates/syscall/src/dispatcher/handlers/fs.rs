@@ -215,6 +215,9 @@ pub fn handle_open(arg1: u64, arg2: u64) -> u64 {
 
 /// Syscall 7: Read from file descriptor into user buffer.
 /// Drains COM1 UART bytes into the TTY line discipline and reads into user buffer.
+///
+/// # Safety
+/// Caller must validate `buf_ptr` for user-space writes of up to `len` bytes.
 unsafe fn read_tty_fd(buf_ptr: u64, len: usize, nonblocking: bool) -> u64 {
     let mut kernel_buf = [0u8; 512];
     let to_read = len.min(kernel_buf.len());

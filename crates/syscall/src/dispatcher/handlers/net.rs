@@ -86,6 +86,9 @@ pub fn handle_connect(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 }
 
 /// Validates that `fd` refers to an open socket descriptor in the active task.
+///
+/// # Safety
+/// Caller must ensure `CURRENT_TASK_IDX` is a valid task slot index.
 unsafe fn ensure_open_socket_fd(fd: usize) -> Result<(), u64> {
     if let Some(t) = &TASKS[CURRENT_TASK_IDX] {
         if fd < MAX_FDS && t.fds[fd].is_open && t.fds[fd].is_socket {
