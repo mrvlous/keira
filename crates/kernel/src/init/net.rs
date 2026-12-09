@@ -25,17 +25,22 @@ pub unsafe fn init_network() {
 
     let ath9k_ok = ath9k::init();
     if ath9k_ok {
+        let dev_id = (*core::ptr::addr_of!(ath9k::ATH9K_DEVICE)).device_id;
         keira_core::pr_info!(
             "ath9k",
-            "Qualcomm Atheros PCIe IEEE 802.11n Wi-Fi NIC initialized"
+            "Qualcomm Atheros PCIe IEEE 802.11n Wi-Fi NIC initialized (dev={:#06x})",
+            dev_id
         );
     }
 
     let iwl_ok = iwlwifi::init_with_firmware(Some(keira_fs::request_firmware));
     if iwl_ok {
+        let dev = &*core::ptr::addr_of!(iwlwifi::IWL_DEVICE);
         keira_core::pr_info!(
             "iwlwifi",
-            "Intel Wireless 7260/7265/3160/8260 PCIe Wi-Fi NIC initialized"
+            "Intel Wireless PCIe Wi-Fi NIC initialized (dev={:#06x}, fw_loaded={})",
+            dev.device_id,
+            dev.fw_loaded
         );
     }
 
