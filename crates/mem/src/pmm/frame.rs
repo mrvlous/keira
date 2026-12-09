@@ -45,6 +45,9 @@ pub mod bitmap {
     pub static mut ALLOCATION_BITMAP: [u64; BITMAP_WORDS] = [0; BITMAP_WORDS];
 
     /// Zeros `count` contiguous identity-mapped physical pages on bare metal.
+    ///
+    /// # Safety
+    /// Caller guarantees `start_frame` through `start_frame + count * 4096` are identity-mapped writable RAM.
     #[inline]
     unsafe fn zero_frames_identity(start_frame: u64, count: usize) {
         #[cfg(not(test))]

@@ -818,6 +818,10 @@ fn test_vma_retrieval_and_fork_cloning() {
     }
 }
 
+/// Mock physical page reclamation callback for VMM unit tests.
+///
+/// # Safety
+/// Pure test helper matching the kernel page reclaim hook signature.
 unsafe fn mock_reclaim(target: usize) -> usize {
     target
 }
