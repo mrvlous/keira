@@ -17,6 +17,7 @@ from unittest.mock import Mock
 import e2e_suite
 from e2e.http_server import LocalApiServer
 from e2e.monitor import load_vga_font, wait_for_serial
+from e2e.suites import _test_failed
 from e2e.supervisor import verify_all_supervisor_cmds
 
 
@@ -121,6 +122,15 @@ class TestSupervisorCommands(unittest.TestCase):
             (True, "rnginfo, rlimit insmod"), (True, "Unknown command")
         ]
         self.assertFalse(verify_all_supervisor_cmds(None, mon, "i686"))
+
+
+class TestFailureMarkers(unittest.TestCase):
+    """Tests userland failure marker detection."""
+
+    def test_failure_markers(self):
+        self.assertTrue(_test_failed("[FAIL] test"))
+        self.assertTrue(_test_failed("[FAILED] test"))
+        self.assertFalse(_test_failed("[OK] test"))
 
 if __name__ == "__main__":
     unittest.main()

@@ -15,6 +15,11 @@ from .monitor import QemuMonitor, wait_for_serial
 from .supervisor import verify_all_supervisor_cmds
 
 
+def _test_failed(output):
+    """Detect failure markers used by userland test binaries."""
+    return "[FAIL]" in output or "[FAILED]" in output
+
+
 def _launch_qemu(qbin, iso_path, sock_path, disk=None, ext4_disk=None):
     """Launches a headless QEMU instance with optional AHCI FAT16/EXT4 drives."""
     if os.path.exists(sock_path):
@@ -318,7 +323,7 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
             ok_t, vga_t = mon.send_cmd_wait(
                 proc, tc, timeout=30.0, delay=1.0, prompt_prefix="keira:/"
             )
-        if not ok_t or "[FAIL]" in vga_t:
+        if not ok_t or _test_failed(vga_t):
             print(f"  [FAIL] Test binary failed on x86_64: {tc}\n{vga_t}")
             proc.kill()
             mon.close()
@@ -410,7 +415,7 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         ok_u, vga_u = mon.send_cmd_wait(
             proc, uc, timeout=30.0, delay=0.75, prompt_prefix="ring0@keira:"
         )
-        if not ok_u or "[FAIL]" in vga_u or ("uname" in uc and "0.10.0" not in vga_u):
+        if not ok_u or _test_failed(vga_u) or ("uname" in uc and "0.10.0" not in vga_u):
             print(f"  [FAIL] Command failed on i686: {uc}\n{vga_u}")
             proc.kill()
             mon.close()
