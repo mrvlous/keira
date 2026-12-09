@@ -4,7 +4,11 @@
 test_threads Freestanding Multithreading Test Suite
 ===================================================
 
-The ``test_threads`` executable (``/bin/test_threads`` and ``/bin/test_threads``) is a freestanding Ring 3 test suite validating multithreading and thread synchronization primitives.
+The ``/bin/test_threads`` executable is a freestanding Ring 3 test suite validating multithreading and thread synchronization primitives.
+
+The i686 scheduler does not currently support ``clone``. On i686, thread
+creation fails and this test cannot pass; the syscall currently reports
+``ENOMEM`` for the unsupported operation.
 
 1. Architectural Purpose
 ========================
@@ -18,16 +22,7 @@ Thread verification is exercised in Ring 3 against the work-stealing APIC kernel
 2. Command-Line Options
 =======================
 
-.. list-table::
-   :header-rows: 1
-   :widths: 10 11 46
-
-   * - Option
-     - Long Option
-     - Description
-   * - ``-h``
-     - ``--help``
-     - Displays usage summary and exits with status 0
+This test does not parse command-line options.
 
 3. Usage Examples
 =================
@@ -36,15 +31,14 @@ Thread verification is exercised in Ring 3 against the work-stealing APIC kernel
 
    # Execute multithreading verification suite:
    keira:/# /bin/test_threads
-   [TEST] Initializing multithreading verification...
-   [TEST] Spawning concurrent worker threads...
-   [PASS] Mutex contention and counter synchronization passed
-   [PASS] Thread joining and stack reclamation verified
-   [DONE] All multithreading test suites passed successfully!
+   Keira Multi-Threading Test Suite
+   [TEST] Spawning 4 concurrent POSIX threads...
+   ...
+   [DONE] Multi-Threading Test Battery Passed.
 
 4. Technical Specifications
 ===========================
 
 - **Source Path**: ``userland/tests/test_threads.c``
-- **Binary Locations**: ``/bin/test_threads``, ``/bin/test_threads``
+- **Binary Location**: ``/bin/test_threads``
 - **Privilege Level**: Ring 3 unprivileged
