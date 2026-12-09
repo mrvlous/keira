@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Moh. Ananda Firmansyah Putra
 
 """Kernel figure helper directive for Sphinx documentation.
 
