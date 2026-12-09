@@ -153,6 +153,10 @@ pub unsafe fn invalidate_inode(device: u8, inode: u32) {
     }
 }
 
+/// Finds an active page cache entry index while `PAGE_CACHE_LOCK` is held.
+///
+/// # Safety
+/// Caller must hold `PAGE_CACHE_LOCK` and prevent concurrent mutation of `PAGE_CACHE` and `PAGE_CLOCK`.
 unsafe fn find_page_index_locked(device: u8, inode: u32, page_index: u32) -> Option<usize> {
     PAGE_CLOCK = PAGE_CLOCK.wrapping_add(1);
     for (idx, entry) in PAGE_CACHE.iter_mut().enumerate() {
@@ -214,6 +218,9 @@ pub unsafe fn read_page(
 }
 
 /// Allocates a slot in the page cache, evicting an existing page via LRU if necessary.
+///
+/// # Safety
+/// Caller must hold `PAGE_CACHE_LOCK` with exclusive access to `PAGE_CACHE`.
 unsafe fn allocate_slot() -> usize {
     // 1. Look for an empty slot
     for (idx, entry) in PAGE_CACHE.iter().enumerate() {
