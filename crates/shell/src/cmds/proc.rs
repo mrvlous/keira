@@ -300,6 +300,10 @@ pub mod task {
             fn jump_to_user(entry: u64, stack: u64);
         }
 
+        /// Host test stub matching the bare-metal Ring 3 trampoline symbol.
+        ///
+        /// # Safety
+        /// Only invoked in host test configurations where hardware `iretq`/`sysret` is unavailable.
         #[cfg(test)]
         unsafe fn jump_to_user(_entry: u64, _stack: u64) {}
 
@@ -326,6 +330,10 @@ pub mod task {
             rlimits: [keira_task::RLimit; keira_task::RLIM_NLIMITS],
         }
 
+        /// Captures the active supervisor task state before launching a Ring 3 child from `run`.
+        ///
+        /// # Safety
+        /// Caller must invoke with exclusive access to `TASKS[0]` and active task address space.
         unsafe fn capture_task_snapshot() -> TaskSnapshot {
             let mut snap = TaskSnapshot {
                 cwd: [0u8; 128],
@@ -351,6 +359,10 @@ pub mod task {
             snap
         }
 
+        /// Restores the supervisor task state after a foreground Ring 3 binary exits.
+        ///
+        /// # Safety
+        /// `snap` must be produced by `capture_task_snapshot` and caller guarantees `TASKS[0]` exclusivity.
         unsafe fn restore_supervisor_task(snap: &TaskSnapshot) {
             keira_syscall::dispatcher::syscall_task_cleanup_hook(0);
             if let Some(ref mut task) = keira_task::scheduler::TASKS[0] {

@@ -1428,6 +1428,10 @@ pub mod info {
             }
         }
 
+        /// Prints `val` followed by `unit` right-padded to a fixed 14-character VGA column width.
+        ///
+        /// # Safety
+        /// Caller must ensure synchronized access to the global VGA text console.
         unsafe fn print_padded_num(val: u64, unit: &str) {
             vga::print_u64(val);
             vga::print_str(unit);
