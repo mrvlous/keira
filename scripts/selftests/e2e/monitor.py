@@ -184,7 +184,8 @@ class QemuMonitor:
         if prompt_prefix:
             lines = last_txt.splitlines()
             ok = bool(
-                lines
+                last_txt != prev_txt
+                and lines
                 and lines[-1].strip().startswith(prompt_prefix)
                 and cmd.split()[0] not in lines[-1]
             )

@@ -12,11 +12,11 @@ import time
 import unittest
 import urllib.error
 import urllib.request
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import e2e_suite
 from e2e.http_server import LocalApiServer
-from e2e.monitor import load_vga_font, wait_for_serial
+from e2e.monitor import QemuMonitor, load_vga_font, wait_for_serial
 from e2e.suites import _test_failed
 from e2e.supervisor import verify_all_supervisor_cmds
 
@@ -131,6 +131,21 @@ class TestFailureMarkers(unittest.TestCase):
         self.assertTrue(_test_failed("[FAIL] test"))
         self.assertTrue(_test_failed("[FAILED] test"))
         self.assertFalse(_test_failed("[OK] test"))
+
+
+class TestCommandWait(unittest.TestCase):
+    """Tests command completion detection."""
+
+    @patch("e2e.monitor.write_serial_paced")
+    @patch("e2e.monitor.time.sleep")
+    def test_stale_prompt_does_not_pass(self, _sleep, _write):
+        mon = Mock()
+        mon.get_vga_text.return_value = "ring0@keira:/#"
+        with patch("e2e.monitor.time.time", side_effect=[0, 0, 2]):
+            ok, _ = QemuMonitor.send_cmd_wait(
+                mon, None, "system", timeout=1, prompt_prefix="ring0@keira:"
+            )
+        self.assertFalse(ok)
 
 if __name__ == "__main__":
     unittest.main()
