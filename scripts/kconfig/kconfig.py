@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Moh. Ananda Firmansyah Putra
 
 """Linux-Grade Kconfig Parser and Configuration Model for Keira Kernel.
 
