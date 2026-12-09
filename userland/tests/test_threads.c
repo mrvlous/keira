@@ -99,6 +99,17 @@ int main(int argc, char **argv) {
     }
     printf("  [OK] Counter value = %d matches expected %d\n\n", shared_counter, expected_total);
 
+    printf("[TEST] Repeated thread creation and immediate join...\n");
+    for (long i = 0; i < 50; i++) {
+        pthread_t thread;
+        void *retval = NULL;
+        if (pthread_create(&thread, NULL, worker_func, (void *)0) != 0 ||
+            pthread_join(thread, &retval) != 0 || (long)retval != 1) {
+            printf("[FAILED] Repeated thread join failed at iteration %ld\n", i);
+            return 1;
+        }
+    }
+
     pthread_mutex_destroy(&counter_mutex);
 
     puts("\n[DONE] Multi-Threading Test Battery Passed.");

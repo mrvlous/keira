@@ -99,8 +99,7 @@ int pthread_join(pthread_t thread, void **retval) {
         return EINVAL;
     }
 
-    while (!__atomic_load_n(&t->exited, __ATOMIC_ACQUIRE) &&
-           __atomic_load_n(&t->clear_tid, __ATOMIC_ACQUIRE) != 0) {
+    while (__atomic_load_n(&t->clear_tid, __ATOMIC_ACQUIRE) != 0) {
         int cur_tid = __atomic_load_n(&t->clear_tid, __ATOMIC_ACQUIRE);
         if (cur_tid == 0) {
             break;
