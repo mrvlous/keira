@@ -6,13 +6,16 @@
 
 """Host-side unit tests for scripts/selftests/e2e_suite.py and e2e modules."""
 
+import subprocess
+import sys
+import time
 import unittest
 import urllib.error
 import urllib.request
 
 import e2e_suite
 from e2e.http_server import LocalApiServer
-from e2e.monitor import load_vga_font
+from e2e.monitor import load_vga_font, wait_for_serial
 
 
 class TestE2eCli(unittest.TestCase):
@@ -72,6 +75,34 @@ class TestVgaFontLoader(unittest.TestCase):
         self.assertIn("A", full_map.values())
         self.assertIn("0", full_map.values())
         self.assertGreater(len(top14_map), 50)
+
+
+class TestSerialWait(unittest.TestCase):
+    """Tests serial boot detection and timeout handling."""
+
+    def test_timeout_on_partial_output(self):
+        proc = subprocess.Popen(
+            [sys.executable, "-u", "-c", "import time; print('booting', end=''); time.sleep(5)"],
+            stdout=subprocess.PIPE,
+        )
+        try:
+            start = time.monotonic()
+            ok, output = wait_for_serial(proc, "ready", timeout=0.3)
+            self.assertFalse(ok)
+            self.assertEqual(output, "booting")
+            self.assertLess(time.monotonic() - start, 2)
+        finally:
+            proc.kill()
+            proc.communicate()
+
+    def test_marker_without_newline(self):
+        proc = subprocess.Popen(
+            [sys.executable, "-u", "-c", "print('ready', end='')"], stdout=subprocess.PIPE
+        )
+        try:
+            self.assertEqual(wait_for_serial(proc, "ready", timeout=2), (True, "ready"))
+        finally:
+            proc.communicate()
 
 
 if __name__ == "__main__":

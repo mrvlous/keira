@@ -7,6 +7,7 @@
 """QEMU HMP monitor client, VGA font OCR decoder and paced serial helpers."""
 
 import os
+import selectors
 import socket
 import subprocess
 import time
@@ -75,15 +76,21 @@ def write_serial_paced(proc, text):
 
 def wait_for_serial(proc, needle, timeout=30.0):
     """Reads QEMU serial output until `needle` appears or `timeout` expires."""
-    start = time.time()
-    buf = []
-    while time.time() - start < timeout:
-        line = proc.stdout.readline()
-        if line:
-            buf.append(line)
-            if needle in line:
-                return True, "".join(buf)
-    return False, "".join(buf)
+    deadline = time.monotonic() + timeout
+    buf = b""
+    with selectors.DefaultSelector() as selector:
+        selector.register(proc.stdout, selectors.EVENT_READ)
+        while selector.select(max(0, deadline - time.monotonic())):
+            chunk = os.read(proc.stdout.fileno(), 4096)
+            if not chunk:
+                break
+            buf += chunk
+            text = buf.decode(errors="replace")
+            if needle in text:
+                return True, text
+            if time.monotonic() >= deadline:
+                break
+    return False, buf.decode(errors="replace")
 
 
 class QemuMonitor:
