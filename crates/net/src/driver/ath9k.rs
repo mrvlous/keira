@@ -75,6 +75,10 @@ impl Ath9kDevice {
         vendor_id == ATHEROS_VENDOR_ID && ATH9K_DEVICE_IDS.contains(&device_id)
     }
 
+    /// Reads a 32-bit `ath9k` MMIO register at `offset`.
+    ///
+    /// # Safety
+    /// Caller must ensure `mmio_base` points to valid mapped BAR0 registers when nonzero.
     #[inline]
     unsafe fn read_reg(&self, offset: usize) -> u32 {
         if self.mmio_base == 0 {
@@ -83,6 +87,10 @@ impl Ath9kDevice {
         core::ptr::read_volatile((self.mmio_base as usize + offset) as *const u32)
     }
 
+    /// Writes `val` to a 32-bit `ath9k` MMIO register at `offset`.
+    ///
+    /// # Safety
+    /// Caller must ensure `mmio_base` points to valid mapped BAR0 registers when nonzero.
     #[inline]
     unsafe fn write_reg(&self, offset: usize, val: u32) {
         if self.mmio_base == 0 {

@@ -145,6 +145,10 @@ impl IwlDevice {
         vendor_id == INTEL_VENDOR_ID && IWLWIFI_DEVICE_IDS.contains(&device_id)
     }
 
+    /// Reads a 32-bit Intel `iwlwifi` CSR MMIO register at `offset`.
+    ///
+    /// # Safety
+    /// Caller must ensure `mmio_base` points to valid mapped BAR0 registers when nonzero.
     #[inline]
     unsafe fn read_csr(&self, offset: usize) -> u32 {
         if self.mmio_base == 0 {
@@ -153,6 +157,10 @@ impl IwlDevice {
         core::ptr::read_volatile((self.mmio_base as usize + offset) as *const u32)
     }
 
+    /// Writes `val` to a 32-bit Intel `iwlwifi` CSR MMIO register at `offset`.
+    ///
+    /// # Safety
+    /// Caller must ensure `mmio_base` points to valid mapped BAR0 registers when nonzero.
     #[inline]
     unsafe fn write_csr(&self, offset: usize, val: u32) {
         if self.mmio_base == 0 {

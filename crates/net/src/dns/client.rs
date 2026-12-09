@@ -30,6 +30,10 @@ pub mod client {
         fn get_uptime_ms() -> u64;
     }
 
+    /// Host test stub returning synthetic monotonic uptime milliseconds.
+    ///
+    /// # Safety
+    /// Only used in `#[cfg(test)]` builds in place of the kernel FFI timer symbol.
     #[cfg(test)]
     unsafe fn get_uptime_ms() -> u64 {
         0
