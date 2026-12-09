@@ -6,7 +6,6 @@
 
 """Verifies all 41 Ring 0 supervisor diagnostic commands and aliases."""
 
-
 def verify_all_supervisor_cmds(proc, mon, arch):
     """Executes all 41 Ring 0 supervisor commands and captures screenshots."""
     print(f"  [SUPERVISOR] Testing all 41 Ring 0 commands + aliases ({arch})...")

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Moh. Ananda Firmansyah Putra
 
 """Master Test Runner for Keira Automated Selftest Harnesses.
 
@@ -10,7 +11,6 @@ returns standard process exit codes for Makefile integration.
 import os
 import sys
 import unittest
-
 
 def main():
     """Discover and execute all unit tests in the testing test suite."""
@@ -26,7 +26,6 @@ def main():
     result = runner.run(suite)
 
     sys.exit(0 if result.wasSuccessful() else 1)
-
 
 if __name__ == "__main__":
     main()

@@ -31,7 +31,6 @@ SUPERVISOR_OUTPUT = "\n".join(
     )
 )
 
-
 class TestEvaluateResult(unittest.TestCase):
     """Validates boot-marker, failure-pattern and termination evaluation."""
 
@@ -142,7 +141,6 @@ class TestEvaluateResult(unittest.TestCase):
         )
         self.assertFalse(success)
 
-
 class TestRunQemu(unittest.TestCase):
     """Validates run_qemu process monitoring and timeout/grace transitions."""
 
@@ -194,7 +192,6 @@ class TestRunQemu(unittest.TestCase):
         process.terminate.assert_called_once()
         process.wait.assert_called_once_with(timeout=3)
         mock_read.assert_called_once()
-
 
 if __name__ == "__main__":
     unittest.main()

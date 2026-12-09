@@ -12,7 +12,6 @@ import socket
 import subprocess
 import time
 
-
 def load_vga_font(path="crates/io/src/vga/vga_font.bin"):
     """Loads 8x16 VGA font bitmaps for deterministic framebuffer OCR."""
     with open(path, "rb") as f:
@@ -25,7 +24,6 @@ def load_vga_font(path="crates/io/src/vga/vga_font.bin"):
         full_map.setdefault(k16, chr(ch))
         top14_map.setdefault(k14, chr(ch))
     return full_map, top14_map
-
 
 def decode_ppm_text(ppm_path, font_maps):
     """Decodes an 8x16 VGA text-mode PPM screendump into ASCII lines."""
@@ -65,14 +63,12 @@ def decode_ppm_text(ppm_path, font_maps):
             out.append(text_line)
     return "\n".join(out)
 
-
 def write_serial_paced(proc, text):
     """Writes text to QEMU COM1 stdin paced below the 16-byte 16550A FIFO depth."""
     for ch in text:
         proc.stdin.write(ch)
         proc.stdin.flush()
         time.sleep(0.004)
-
 
 def wait_for_serial(proc, needle, timeout=30.0):
     """Reads QEMU serial output until `needle` appears or `timeout` expires."""
@@ -91,7 +87,6 @@ def wait_for_serial(proc, needle, timeout=30.0):
             if time.monotonic() >= deadline:
                 break
     return False, buf.decode(errors="replace")
-
 
 class QemuMonitor:
     """Manages a QEMU HMP UNIX socket for VGA OCR polling and PNG captures."""

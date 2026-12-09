@@ -37,13 +37,11 @@ FAILURE_PATTERNS = (
 DEFAULT_TIMEOUT = 30
 DEFAULT_GRACE_PERIOD = 2
 
-
 def has_required_boot_markers(output):
     """Accept either userland init or pure Ring 0 boot completion markers."""
     return REQUIRED_MARKERS[0] in output and (
         REQUIRED_MARKERS[1] in output or SUPERVISOR_BOOT_MARKER in output
     )
-
 
 def detect_failure(output):
     """Return failure reason if serial log contains a panic, fault or reboot loop."""
@@ -55,7 +53,6 @@ def detect_failure(output):
         return "Kernel reboot loop detected"
 
     return None
-
 
 def evaluate_result(
     output, returncode, timed_out=False, stopped_after_boot=False
@@ -92,7 +89,6 @@ def evaluate_result(
         return False, "QEMU process did not exit"
 
     return False, f"QEMU exited with status {returncode}"
-
 
 def run_qemu(command, timeout, grace_period, log_path):
     """Execute QEMU, capture serial output and validate the boot sequence."""
@@ -205,7 +201,6 @@ def run_qemu(command, timeout, grace_period, log_path):
 
     return 0 if success else 1
 
-
 def main():
     """Parse CLI options and invoke the headless QEMU boot smoke runner."""
     parser = argparse.ArgumentParser(
@@ -249,7 +244,6 @@ def main():
         args.grace_period,
         args.log,
     )
-
 
 if __name__ == "__main__":
     sys.exit(main())

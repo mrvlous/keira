@@ -14,11 +14,9 @@ import time
 from .monitor import QemuMonitor, wait_for_serial
 from .supervisor import verify_all_supervisor_cmds
 
-
 def _test_failed(output):
     """Detect failure markers used by userland test binaries."""
     return "[FAIL]" in output or "[FAILED]" in output
-
 
 def _launch_qemu(qbin, iso_path, sock_path, disk=None, ext4_disk=None):
     """Launches a headless QEMU instance with optional AHCI FAT16/EXT4 drives."""
@@ -50,7 +48,6 @@ def _launch_qemu(qbin, iso_path, sock_path, disk=None, ext4_disk=None):
         text=True,
         bufsize=1,
     )
-
 
 def verify_bare_iso(arch, screenshots_dir):
     """Verifies a pure Ring 0 bare ISO profile on the requested architecture."""
@@ -85,7 +82,6 @@ def verify_bare_iso(arch, screenshots_dir):
     mon.close()
     print(f"[PASS] Pure Ring 0 bare ISO ({arch})")
     return True
-
 
 def _verify_x86_64_coreutils(proc, mon):
     """Verifies x86_64 coreutils, credentials, file pipelines and procfs."""
@@ -134,7 +130,6 @@ def _verify_x86_64_coreutils(proc, mon):
     mon.send_cmd_wait(proc, "cat /proc/workqueues", marker="kworker", timeout=4.0)
     mon.capture_screenshot("procfs_sysinfo", "x86_64")
     return True
-
 
 def _verify_x86_64_network(proc, mon, api_server, online):
     """Verifies x86_64 networking tools, local HTTP server and public HTTP/TLS APIs."""
@@ -222,7 +217,6 @@ def _verify_x86_64_network(proc, mon, api_server, online):
         return False
     print("  [PASS] All live HTTP + TLS 1.3 HTTPS public APIs succeeded on x86_64!")
     return True
-
 
 def verify_x86_64_full(api_server, screenshots_dir, online=True):
     """Runs full x86_64 E2E verification including userland, KCC, EXT4 and supervisor."""
@@ -373,7 +367,6 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
     print("  [PASS] Host e2fsck -fn validated x86_64 ext4.img with 0 errors!")
     print("[PASS] x86_64 full E2E verification passed!")
     return True
-
 
 def verify_i686_full(api_server, screenshots_dir, online=True):
     """Runs full i686 E2E verification including supervisor, KCC, networking and ABI fuzz."""

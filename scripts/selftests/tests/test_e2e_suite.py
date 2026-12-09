@@ -20,7 +20,6 @@ from e2e.monitor import QemuMonitor, load_vga_font, wait_for_serial
 from e2e.suites import _test_failed
 from e2e.supervisor import verify_all_supervisor_cmds
 
-
 class TestE2eCli(unittest.TestCase):
     """Tests CLI argument parsing for e2e_suite."""
 
@@ -39,7 +38,6 @@ class TestE2eCli(unittest.TestCase):
         self.assertTrue(args.offline)
         self.assertEqual(args.port, 9099)
         self.assertEqual(args.screenshots_dir, "/tmp/shots")
-
 
 class TestLocalApiServer(unittest.TestCase):
     """Tests local HTTP server routing and request tracking."""
@@ -69,7 +67,6 @@ class TestLocalApiServer(unittest.TestCase):
         finally:
             server.stop()
 
-
 class TestVgaFontLoader(unittest.TestCase):
     """Tests 8x16 VGA font glyph map loading."""
 
@@ -78,7 +75,6 @@ class TestVgaFontLoader(unittest.TestCase):
         self.assertIn("A", full_map.values())
         self.assertIn("0", full_map.values())
         self.assertGreater(len(top14_map), 50)
-
 
 class TestSerialWait(unittest.TestCase):
     """Tests serial boot detection and timeout handling."""
@@ -107,7 +103,6 @@ class TestSerialWait(unittest.TestCase):
         finally:
             proc.communicate()
 
-
 class TestSupervisorCommands(unittest.TestCase):
     """Tests that command failures cannot be hidden by later output."""
 
@@ -123,7 +118,6 @@ class TestSupervisorCommands(unittest.TestCase):
         ]
         self.assertFalse(verify_all_supervisor_cmds(None, mon, "i686"))
 
-
 class TestFailureMarkers(unittest.TestCase):
     """Tests userland failure marker detection."""
 
@@ -131,7 +125,6 @@ class TestFailureMarkers(unittest.TestCase):
         self.assertTrue(_test_failed("[FAIL] test"))
         self.assertTrue(_test_failed("[FAILED] test"))
         self.assertFalse(_test_failed("[OK] test"))
-
 
 class TestCommandWait(unittest.TestCase):
     """Tests command completion detection."""

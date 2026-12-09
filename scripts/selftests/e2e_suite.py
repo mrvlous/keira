@@ -11,7 +11,6 @@ import sys
 
 from e2e import LocalApiServer, verify_bare_iso, verify_i686_full, verify_x86_64_full
 
-
 def parse_args(argv=None):
     """Parses command-line arguments for the E2E verification runner."""
     parser = argparse.ArgumentParser(
@@ -41,7 +40,6 @@ def parse_args(argv=None):
     )
     return parser.parse_args(argv)
 
-
 def main(argv=None):
     """Executes selected E2E verification suites and returns an exit status code."""
     args = parse_args(argv)
@@ -70,7 +68,6 @@ def main(argv=None):
         print(f"  {name:15s}: {'PASSED' if passed else 'FAILED'}")
     print(f"{'=' * 70}")
     return 0 if all(results.values()) else 1
-
 
 if __name__ == "__main__":
     sys.exit(main())

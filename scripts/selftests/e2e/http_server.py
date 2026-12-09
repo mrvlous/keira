@@ -10,7 +10,6 @@ import http.server
 import socketserver
 import threading
 
-
 class _MockApiHandler(http.server.SimpleHTTPRequestHandler):
     """Serves deterministic JSON and binary responses for SLIRP network tests."""
 
@@ -59,12 +58,10 @@ class _MockApiHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, format, *args):  # pylint: disable=redefined-builtin
         """Suppresses standard HTTP access logs during automated test runs."""
 
-
 class _ReusableTcpServer(socketserver.TCPServer):
     """TCP server allowing immediate socket address reuse."""
 
     allow_reuse_address = True
-
 
 class LocalApiServer:
     """Lifecycle wrapper around the local QEMU SLIRP HTTP verification server."""
