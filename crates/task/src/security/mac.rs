@@ -140,6 +140,10 @@ pub mod engine {
             }
         }
 
+        /// Populates a single MAC access control rule in slot `slot`.
+        ///
+        /// # Safety
+        /// Caller must ensure exclusive mutable access to `MAC_RULES`.
         unsafe fn add_rule_internal(slot: usize, domain: MacDomain, prefix: &str, mask: u32) {
             if slot >= MAX_MAC_RULES {
                 return;

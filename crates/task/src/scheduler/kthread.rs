@@ -18,6 +18,10 @@ pub mod daemon {
     use crate::scheduler::process::spawn;
     use crate::types::TaskState;
 
+    /// Blocks the current kthread on `wq` until explicitly awakened by a producer.
+    ///
+    /// # Safety
+    /// Caller guarantees `wq` points to a static or valid `WaitQueueHead` and `CURRENT_TASK_IDX` is valid.
     #[cfg(target_os = "none")]
     unsafe fn wait_on_kthread_wq(wq: *mut crate::wait::WaitQueueHead) {
         let pid = crate::scheduler::core::CURRENT_TASK_IDX;
@@ -27,6 +31,10 @@ pub mod daemon {
         queue.finish_wait(pid);
     }
 
+    /// Marks the current kthread blocked and triggers an interrupt yield to the scheduler.
+    ///
+    /// # Safety
+    /// Caller must run from a schedulable kthread context with interrupts enabled during `int 32`.
     #[cfg(target_os = "none")]
     unsafe fn sleep_kthread_idle() {
         let pid = crate::scheduler::core::CURRENT_TASK_IDX;
