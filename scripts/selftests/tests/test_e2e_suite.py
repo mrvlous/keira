@@ -12,10 +12,12 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from unittest.mock import Mock
 
 import e2e_suite
 from e2e.http_server import LocalApiServer
 from e2e.monitor import load_vga_font, wait_for_serial
+from e2e.supervisor import verify_all_supervisor_cmds
 
 
 class TestE2eCli(unittest.TestCase):
@@ -104,6 +106,21 @@ class TestSerialWait(unittest.TestCase):
         finally:
             proc.communicate()
 
+
+class TestSupervisorCommands(unittest.TestCase):
+    """Tests that command failures cannot be hidden by later output."""
+
+    def test_command_timeout_fails(self):
+        mon = Mock()
+        mon.send_cmd_wait.side_effect = [(True, "rnginfo, rlimit insmod"), (False, "timeout")]
+        self.assertFalse(verify_all_supervisor_cmds(None, mon, "x86_64"))
+
+    def test_unknown_command_fails(self):
+        mon = Mock()
+        mon.send_cmd_wait.side_effect = [
+            (True, "rnginfo, rlimit insmod"), (True, "Unknown command")
+        ]
+        self.assertFalse(verify_all_supervisor_cmds(None, mon, "i686"))
 
 if __name__ == "__main__":
     unittest.main()

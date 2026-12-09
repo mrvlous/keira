@@ -23,12 +23,13 @@ def verify_all_supervisor_cmds(proc, mon, arch):
         "regs", "irq", "disk", "dcache", "icache", "mount", "pipes",
     ]
     for cmd in cmds_batch_1:
-        mon.send_cmd_wait(proc, cmd, timeout=3.0, delay=0.22, prompt_prefix="ring0@keira:")
-    vga1 = mon.get_vga_text()
+        ok, output = mon.send_cmd_wait(
+            proc, cmd, timeout=3.0, delay=0.22, prompt_prefix="ring0@keira:"
+        )
+        if not ok or "Unknown command" in output or "PANIC" in output:
+            print(f"  [FAIL] Supervisor command failed ({arch}): {cmd}\n{output}")
+            return False
     mon.capture_screenshot("sup_cmds_1", arch)
-    if "Unknown command" in vga1:
-        print(f"  [FAIL] Unknown command in sup batch 1 ({arch}):\n{vga1}")
-        return False
 
     cmds_batch_2 = [
         "daemons", "kthreads -f", "daemons -r", "sync", "syslog", "dmesg",
@@ -39,12 +40,13 @@ def verify_all_supervisor_cmds(proc, mon, arch):
         "selectinfo", "select", "power status",
     ]
     for cmd in cmds_batch_2:
-        mon.send_cmd_wait(proc, cmd, timeout=3.0, delay=0.22, prompt_prefix="ring0@keira:")
-    vga2 = mon.get_vga_text()
+        ok, output = mon.send_cmd_wait(
+            proc, cmd, timeout=3.0, delay=0.22, prompt_prefix="ring0@keira:"
+        )
+        if not ok or "Unknown command" in output or "PANIC" in output:
+            print(f"  [FAIL] Supervisor command failed ({arch}): {cmd}\n{output}")
+            return False
     mon.capture_screenshot("sup_cmds_2", arch)
-    if "Unknown command" in vga2 or "PANIC" in vga2:
-        print(f"  [FAIL] Unexpected error in sup batch 2 ({arch}):\n{vga2}")
-        return False
 
     ok_wipe, _ = mon.send_cmd_wait(
         proc, "wipe", timeout=3.0, delay=0.35, prompt_prefix="ring0@keira:"
