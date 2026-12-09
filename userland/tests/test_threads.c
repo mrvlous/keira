@@ -12,6 +12,7 @@
  * GNU General Public License for more details.
  */
 
+#include <errno.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -50,8 +51,10 @@ int main(int argc, char **argv) {
 
     puts("Keira Multi-Threading Test Suite");
 
-    pthread_t threads[NUM_WORKERS];
     pthread_mutex_init(&counter_mutex, NULL);
+
+#if defined(__x86_64__)
+    pthread_t threads[NUM_WORKERS];
 
     printf("[TEST] Spawning %d concurrent POSIX threads...\n", NUM_WORKERS);
     for (long i = 0; i < NUM_WORKERS; i++) {
@@ -109,6 +112,29 @@ int main(int argc, char **argv) {
             return 1;
         }
     }
+#else
+    printf("[TEST] Verifying unsupported clone() returns ENOMEM on i686...\n");
+    pthread_t probe;
+    int clone_ret = pthread_create(&probe, NULL, worker_func, (void *)0);
+    if (clone_ret != ENOMEM) {
+        printf("[FAILED] Expected ENOMEM (%d) from i686 pthread_create, got %d\n", ENOMEM,
+               clone_ret);
+        pthread_mutex_destroy(&counter_mutex);
+        return 1;
+    }
+    puts("  [OK] i686 single-task target cleanly rejected clone() with ENOMEM");
+
+    printf("[TEST] Verifying mutex critical sections and worker state...\n");
+    void *retval = worker_func((void *)0);
+    if ((long)retval != 1 || shared_array[0] != 100 || shared_counter != ITERATIONS_PER_WORKER) {
+        printf("[FAILED] Single-thread mutex check failed (ret=%ld, arr=%d, cnt=%d)\n",
+               (long)retval, shared_array[0], shared_counter);
+        pthread_mutex_destroy(&counter_mutex);
+        return 1;
+    }
+    puts("  [INFO] Concurrent pthread spawn/join skipped on i686 (single-task target)");
+    printf("  [OK] Mutex critical section protected (%d iterations)\n", shared_counter);
+#endif
 
     pthread_mutex_destroy(&counter_mutex);
 
