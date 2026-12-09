@@ -86,6 +86,10 @@ pub(crate) static mut MOCK_HPET_MEM: [u8; 1024] = [0u8; 1024];
 #[cfg(not(target_os = "none"))]
 pub(crate) static mut MOCK_SIMULATED_COUNTER: u64 = 1_000;
 
+/// Reads a 64-bit HPET MMIO register at `offset`.
+///
+/// # Safety
+/// Caller guarantees `HPET_BASE_ADDR` points to mapped HPET MMIO registers.
 #[cfg(target_os = "none")]
 unsafe fn read_reg64(offset: usize) -> u64 {
     let base = HPET_BASE_ADDR as usize;
@@ -108,6 +112,10 @@ unsafe fn read_reg64(offset: usize) -> u64 {
     }
 }
 
+/// Writes `val` to a 64-bit HPET MMIO register at `offset`.
+///
+/// # Safety
+/// Caller guarantees `HPET_BASE_ADDR` points to mapped HPET MMIO registers.
 #[cfg(target_os = "none")]
 unsafe fn write_reg64(offset: usize, val: u64) {
     let base = HPET_BASE_ADDR as usize;
@@ -302,6 +310,10 @@ mod tests {
 
     static HPET_TEST_LOCK: SpinMutex<()> = SpinMutex::new(());
 
+    /// Resets simulated HPET global state for isolated unit tests.
+    ///
+    /// # Safety
+    /// Caller must hold `HPET_TEST_LOCK` while mutating static test state.
     unsafe fn reset_mock_hpet() {
         HPET_INITIALIZED = false;
         MOCK_HPET_MEM = [0u8; 1024];

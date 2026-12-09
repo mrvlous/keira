@@ -40,6 +40,9 @@ pub struct CpuEntropyFeatures {
 }
 
 /// Executes raw CPUID query returning (EAX, EBX, ECX, EDX).
+///
+/// # Safety
+/// Caller must run on an x86 processor supporting `cpuid` and preserve RBX across `x86` targets.
 #[cfg(target_os = "none")]
 #[inline(always)]
 unsafe fn raw_cpuid(leaf: u32, subleaf: u32) -> (u32, u32, u32, u32) {

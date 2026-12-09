@@ -125,6 +125,9 @@ impl From<CpuSecurityFeatures> for u32 {
 }
 
 /// Executes low-level CPUID instruction returning `(EAX, EBX, ECX, EDX)`.
+///
+/// # Safety
+/// Caller must run on an x86 processor supporting `cpuid` with valid leaf/subleaf operands.
 #[cfg(target_os = "none")]
 #[inline(always)]
 unsafe fn raw_cpuid(leaf: u32, subleaf: u32) -> (u32, u32, u32, u32) {

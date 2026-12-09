@@ -414,6 +414,10 @@ pub mod tables {
         false
     }
 
+    /// Dispatches parsing for the ACPI table mapped at physical address `table_phys`.
+    ///
+    /// # Safety
+    /// Caller guarantees `table_phys` points to a valid mapped ACPI SDT header.
     #[cfg(not(test))]
     unsafe fn parse_table_by_address(table_phys: u64) {
         if table_phys == 0 {
