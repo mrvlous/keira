@@ -70,12 +70,15 @@ Execute all host unit tests across the 12 kernel crates:
 6. Userland Diagnostic Testing
 ------------------------------
 
-Compile and verify Ring 3 userland ABI test executables:
+Verify that the Ring 3 userland test binaries are ELF executables:
 
 .. code-block:: bash
 
    make user-test ARCH=x86_64
    make user-test ARCH=i686
+
+This target checks existing binaries; it does not execute their test cases.
+Use the QEMU verification suites to exercise them.
 
 7. Multi-Architecture Build & ISO Generation
 --------------------------------------------
