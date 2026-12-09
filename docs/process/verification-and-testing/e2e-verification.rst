@@ -20,8 +20,15 @@ Suite Architecture
   diagnostic commands and aliases.
 - ``scripts/selftests/e2e/suites.py``: Executes pure Ring 0 bare ISO checks,
   coreutils, procfs, local HTTP and public TLS 1.3 HTTPS API fetches,
-  read-write EXT4 persistence with host ``e2fsck -fn``, native ``kcc``
-  compilation, all 9 userland test suites and ``sh`` scripting.
+  EXT4 read-write checks with host ``e2fsck -fn``, native ``kcc``
+  compilation, selected userland test suites and ``sh`` scripting.
+
+The suite uses existing ISO and disk images under ``build/x86/``; it does not
+build them. Build the full and bare profiles for each architecture before
+running it. The EXT4 check does not verify persistence across a reboot. QEMU
+emulates an e1000 network device, so the suite does not validate wireless
+drivers or other physical hardware. Public network checks also depend on
+external services and internet access.
 
 Usage
 -----
