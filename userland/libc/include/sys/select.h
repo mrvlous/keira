@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_SELECT_H
-#define _SYS_SELECT_H
+#ifndef _KEIRA_SYS_SELECT_H
+#define _KEIRA_SYS_SELECT_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -67,4 +67,4 @@ int select(int nfds, fd_set *readfds, fd_set *writefds, fd_set *exceptfds, struc
 
 int sys_select(int nfds, void *readfds, void *writefds, void *exceptfds, void *timeout);
 
-#endif /* _SYS_SELECT_H */
+#endif /* _KEIRA_SYS_SELECT_H */

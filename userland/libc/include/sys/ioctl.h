@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_IOCTL_H
-#define _SYS_IOCTL_H
+#ifndef _KEIRA_SYS_IOCTL_H
+#define _KEIRA_SYS_IOCTL_H
 
 struct winsize {
     unsigned short ws_row;
@@ -27,4 +27,4 @@ struct winsize {
 
 int ioctl(int fd, unsigned long request, ...);
 
-#endif /* _SYS_IOCTL_H */
+#endif /* _KEIRA_SYS_IOCTL_H */

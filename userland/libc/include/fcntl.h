@@ -12,9 +12,9 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _FCNTL_H
-#define _FCNTL_H
+#ifndef _KEIRA_FCNTL_H
+#define _KEIRA_FCNTL_H
 
 #include <sys/fcntl.h>
 
-#endif /* _FCNTL_H */
+#endif /* _KEIRA_FCNTL_H */

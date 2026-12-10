@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _KEIRA_LIB_MEM_HEAP_H
-#define _KEIRA_LIB_MEM_HEAP_H
+#ifndef _KEIRA_HEAP_H
+#define _KEIRA_HEAP_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -45,4 +45,4 @@ extern void *heap_break;
 void remove_from_free_list(BlockHeader *block);
 void insert_into_free_list(BlockHeader *block);
 
-#endif /* _KEIRA_LIB_MEM_HEAP_H */
+#endif /* _KEIRA_HEAP_H */

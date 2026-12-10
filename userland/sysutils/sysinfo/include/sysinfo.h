@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYSINFO_H
-#define _SYSINFO_H
+#ifndef _KEIRA_SYSINFO_H
+#define _KEIRA_SYSINFO_H
 
 #include <sys/types.h>
 
@@ -25,4 +25,4 @@
  */
 int display_system_info(void);
 
-#endif /* _SYSINFO_H */
+#endif /* _KEIRA_SYSINFO_H */

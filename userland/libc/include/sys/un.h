@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_UN_H
-#define _SYS_UN_H
+#ifndef _KEIRA_SYS_UN_H
+#define _KEIRA_SYS_UN_H
 
 #include <stdint.h>
 #include <sys/socket.h>
@@ -23,4 +23,4 @@ struct sockaddr_un {
     char sun_path[108];
 };
 
-#endif /* _SYS_UN_H */
+#endif /* _KEIRA_SYS_UN_H */

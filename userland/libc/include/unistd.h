@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _UNISTD_H
-#define _UNISTD_H
+#ifndef _KEIRA_UNISTD_H
+#define _KEIRA_UNISTD_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -82,4 +82,4 @@ int usleep(unsigned int usec);
 int isatty(int fd);
 long syscall(long number, ...);
 
-#endif /* _UNISTD_H */
+#endif /* _KEIRA_UNISTD_H */

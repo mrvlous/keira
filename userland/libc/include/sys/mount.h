@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _UAPI_SYS_MOUNT_H
-#define _UAPI_SYS_MOUNT_H
+#ifndef _KEIRA_SYS_MOUNT_H
+#define _KEIRA_SYS_MOUNT_H
 
 #define MS_RDONLY 1
 #define MS_NOSUID 2
@@ -32,4 +32,4 @@ int mount(const char *source, const char *target, const char *filesystemtype,
 int umount(const char *target);
 int umount2(const char *target, int flags);
 
-#endif /* _UAPI_SYS_MOUNT_H */
+#endif /* _KEIRA_SYS_MOUNT_H */

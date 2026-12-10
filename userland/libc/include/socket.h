@@ -12,9 +12,9 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SOCKET_H
-#define _SOCKET_H
+#ifndef _KEIRA_SOCKET_H
+#define _KEIRA_SOCKET_H
 
 #include <sys/socket.h>
 
-#endif /* _SOCKET_H */
+#endif /* _KEIRA_SOCKET_H */

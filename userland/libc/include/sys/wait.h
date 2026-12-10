@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_WAIT_H
-#define _SYS_WAIT_H
+#ifndef _KEIRA_SYS_WAIT_H
+#define _KEIRA_SYS_WAIT_H
 
 #include <sys/types.h>
 
@@ -28,4 +28,4 @@
 pid_t wait(int *wstatus);
 pid_t waitpid(pid_t pid, int *wstatus, int options);
 
-#endif /* _SYS_WAIT_H */
+#endif /* _KEIRA_SYS_WAIT_H */

@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_IO_URING_H
-#define _SYS_IO_URING_H
+#ifndef _KEIRA_SYS_IO_URING_H
+#define _KEIRA_SYS_IO_URING_H
 
 #include <stdint.h>
 #include <sys/types.h>
@@ -150,4 +150,4 @@ int io_uring_peek_cqe(struct io_uring *ring, struct io_uring_cqe **cqe_ptr);
 void io_uring_cqe_seen(struct io_uring *ring, struct io_uring_cqe *cqe);
 void io_uring_queue_exit(struct io_uring *ring);
 
-#endif /* _SYS_IO_URING_H */
+#endif /* _KEIRA_SYS_IO_URING_H */

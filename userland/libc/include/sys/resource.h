@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_RESOURCE_H
-#define _SYS_RESOURCE_H
+#ifndef _KEIRA_SYS_RESOURCE_H
+#define _KEIRA_SYS_RESOURCE_H
 
 #include <stdint.h>
 #include <sys/types.h>
@@ -54,4 +54,4 @@ int sys_setrlimit(int resource, const struct rlimit *rlim);
 int sys_prlimit64(pid_t pid, int resource, const struct rlimit *new_limit,
                   struct rlimit *old_limit);
 
-#endif /* _SYS_RESOURCE_H */
+#endif /* _KEIRA_SYS_RESOURCE_H */

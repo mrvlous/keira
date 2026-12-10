@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_TYPES_H
-#define _SYS_TYPES_H
+#ifndef _KEIRA_SYS_TYPES_H
+#define _KEIRA_SYS_TYPES_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -32,4 +32,4 @@ typedef uint32_t mode_t;
 typedef int64_t time_t;
 typedef int64_t suseconds_t;
 
-#endif /* _SYS_TYPES_H */
+#endif /* _KEIRA_SYS_TYPES_H */

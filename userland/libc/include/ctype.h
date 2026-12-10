@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _CTYPE_H
-#define _CTYPE_H
+#ifndef _KEIRA_CTYPE_H
+#define _KEIRA_CTYPE_H
 
 int isdigit(int c);
 int isalpha(int c);
@@ -29,4 +29,4 @@ int isxdigit(int c);
 int tolower(int c);
 int toupper(int c);
 
-#endif /* _CTYPE_H */
+#endif /* _KEIRA_CTYPE_H */

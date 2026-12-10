@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _TEST_ABI_H
-#define _TEST_ABI_H
+#ifndef _KEIRA_TEST_ABI_H
+#define _KEIRA_TEST_ABI_H
 
 #include <errno.h>
 #include <fcntl.h>
@@ -46,4 +46,4 @@ int run_test_abi_ipc(void);
 int run_test_abi_signal(void);
 int run_test_abi_stress(void);
 
-#endif /* _TEST_ABI_H */
+#endif /* _KEIRA_TEST_ABI_H */

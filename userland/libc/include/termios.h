@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _TERMIOS_H
-#define _TERMIOS_H
+#ifndef _KEIRA_TERMIOS_H
+#define _KEIRA_TERMIOS_H
 
 #include <stdint.h>
 #include <sys/types.h>
@@ -86,4 +86,4 @@ struct termios {
 int tcgetattr(int fd, struct termios *termios_p);
 int tcsetattr(int fd, int optional_actions, const struct termios *termios_p);
 
-#endif /* _TERMIOS_H */
+#endif /* _KEIRA_TERMIOS_H */

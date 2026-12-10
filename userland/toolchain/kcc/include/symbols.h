@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _KCC_SYMBOLS_H
-#define _KCC_SYMBOLS_H
+#ifndef _KEIRA_KCC_SYMBOLS_H
+#define _KEIRA_KCC_SYMBOLS_H
 
 #define MAX_GLOBALS 256
 #define MAX_LOCALS 128
@@ -66,4 +66,4 @@ void add_loop_break_patch(int patch_addr);
 void add_loop_continue_patch(int patch_addr);
 void pop_loop(int break_target_addr);
 
-#endif /* _KCC_SYMBOLS_H */
+#endif /* _KEIRA_KCC_SYMBOLS_H */

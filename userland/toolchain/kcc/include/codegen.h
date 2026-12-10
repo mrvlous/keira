@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _KCC_CODEGEN_H
-#define _KCC_CODEGEN_H
+#ifndef _KEIRA_KCC_CODEGEN_H
+#define _KEIRA_KCC_CODEGEN_H
 
 #include "common.h"
 
@@ -95,4 +95,4 @@ int emit_jz_forward(void);
 int emit_jnz_forward(void);
 void patch_jump(int patch_pos, int target_pos);
 
-#endif /* _KCC_CODEGEN_H */
+#endif /* _KEIRA_KCC_CODEGEN_H */

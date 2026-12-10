@@ -12,9 +12,9 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _KCC_ELF_H
-#define _KCC_ELF_H
+#ifndef _KEIRA_KCC_ELF_H
+#define _KEIRA_KCC_ELF_H
 
 int write_elf_executable(const char *output_path);
 
-#endif /* _KCC_ELF_H */
+#endif /* _KEIRA_KCC_ELF_H */

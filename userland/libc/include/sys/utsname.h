@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_UTSNAME_H
-#define _SYS_UTSNAME_H
+#ifndef _KEIRA_SYS_UTSNAME_H
+#define _KEIRA_SYS_UTSNAME_H
 
 #define _SYS_NAMELEN 65
 
@@ -28,4 +28,4 @@ struct utsname {
 
 int uname(struct utsname *buf);
 
-#endif /* _SYS_UTSNAME_H */
+#endif /* _KEIRA_SYS_UTSNAME_H */

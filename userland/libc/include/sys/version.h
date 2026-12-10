@@ -13,11 +13,11 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_VERSION_H
-#define _SYS_VERSION_H
+#ifndef _KEIRA_SYS_VERSION_H
+#define _KEIRA_SYS_VERSION_H
 
 #ifndef KEIRA_VERSION
 #define KEIRA_VERSION "0.10.0"
 #endif
 
-#endif /* _SYS_VERSION_H */
+#endif /* _KEIRA_SYS_VERSION_H */

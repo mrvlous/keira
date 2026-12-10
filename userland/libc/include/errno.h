@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _ERRNO_H
-#define _ERRNO_H
+#ifndef _KEIRA_ERRNO_H
+#define _KEIRA_ERRNO_H
 
 extern int errno;
 
@@ -57,4 +57,4 @@ extern int errno;
 #define ELOOP 40
 #define ETIMEDOUT 110
 
-#endif /* _ERRNO_H */
+#endif /* _KEIRA_ERRNO_H */

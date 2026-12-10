@@ -12,9 +12,9 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _MMAN_H
-#define _MMAN_H
+#ifndef _KEIRA_MMAN_H
+#define _KEIRA_MMAN_H
 
 #include <sys/mman.h>
 
-#endif /* _MMAN_H */
+#endif /* _KEIRA_MMAN_H */

@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _TIME_H
-#define _TIME_H
+#ifndef _KEIRA_TIME_H
+#define _KEIRA_TIME_H
 
 #include <stddef.h>
 #include <sys/types.h>
@@ -50,4 +50,4 @@ time_t difftime(time_t time1, time_t time0);
 int clock_gettime(clockid_t clk_id, struct timespec *tp);
 int nanosleep(const struct timespec *req, struct timespec *rem);
 
-#endif /* _TIME_H */
+#endif /* _KEIRA_TIME_H */

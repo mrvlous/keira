@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _STDIO_H
-#define _STDIO_H
+#ifndef _KEIRA_STDIO_H
+#define _KEIRA_STDIO_H
 
 #include <stdarg.h>
 #include <stddef.h>
@@ -78,4 +78,4 @@ int fileno(FILE *stream);
 #define getc(f) fgetc(f)
 #define putc(c, f) fputc(c, f)
 
-#endif /* _STDIO_H */
+#endif /* _KEIRA_STDIO_H */

@@ -12,9 +12,9 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SELECT_H
-#define _SELECT_H
+#ifndef _KEIRA_SELECT_H
+#define _KEIRA_SELECT_H
 
 #include <sys/select.h>
 
-#endif /* _SELECT_H */
+#endif /* _KEIRA_SELECT_H */

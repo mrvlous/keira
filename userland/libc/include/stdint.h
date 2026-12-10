@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _STDINT_H
-#define _STDINT_H
+#ifndef _KEIRA_STDINT_H
+#define _KEIRA_STDINT_H
 
 typedef signed char int8_t;
 typedef short int16_t;
@@ -55,4 +55,4 @@ typedef uint64_t uintmax_t;
 #define INT64_MAX (9223372036854775807LL)
 #define UINT64_MAX (18446744073709551615ULL)
 
-#endif /* _STDINT_H */
+#endif /* _KEIRA_STDINT_H */

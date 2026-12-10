@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _KCC_COMMON_H
-#define _KCC_COMMON_H
+#ifndef _KEIRA_KCC_COMMON_H
+#define _KEIRA_KCC_COMMON_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -46,4 +46,4 @@ void write_u16(char *buf, int offset, int val);
 void write_u32(char *buf, int offset, int val);
 void write_u64(char *buf, int offset, uint64_t val);
 
-#endif /* _KCC_COMMON_H */
+#endif /* _KEIRA_KCC_COMMON_H */

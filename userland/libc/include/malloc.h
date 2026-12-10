@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _MALLOC_H
-#define _MALLOC_H
+#ifndef _KEIRA_MALLOC_H
+#define _KEIRA_MALLOC_H
 
 #include <stddef.h>
 
@@ -22,4 +22,4 @@ void free(void *ptr);
 void *calloc(size_t nmemb, size_t size);
 void *realloc(void *ptr, size_t size);
 
-#endif /* _MALLOC_H */
+#endif /* _KEIRA_MALLOC_H */

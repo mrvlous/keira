@@ -12,12 +12,12 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SETJMP_H
-#define _SETJMP_H
+#ifndef _KEIRA_SETJMP_H
+#define _KEIRA_SETJMP_H
 
 typedef unsigned long jmp_buf[8];
 
 int setjmp(jmp_buf env);
 void longjmp(jmp_buf env, int val);
 
-#endif /* _SETJMP_H */
+#endif /* _KEIRA_SETJMP_H */

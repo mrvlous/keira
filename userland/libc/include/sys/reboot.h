@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_REBOOT_H
-#define _SYS_REBOOT_H
+#ifndef _KEIRA_SYS_REBOOT_H
+#define _KEIRA_SYS_REBOOT_H
 
 #define LINUX_REBOOT_MAGIC1 0xfee1dead
 #define LINUX_REBOOT_MAGIC2 672274793
@@ -32,4 +32,4 @@
 int reboot(int cmd);
 int sys_reboot(int magic1, int magic2, int cmd, void *arg);
 
-#endif /* _SYS_REBOOT_H */
+#endif /* _KEIRA_SYS_REBOOT_H */

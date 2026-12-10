@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _FUZZ_ABI_H
-#define _FUZZ_ABI_H
+#ifndef _KEIRA_FUZZ_ABI_H
+#define _KEIRA_FUZZ_ABI_H
 
 #include <stdint.h>
 #include <sys/types.h>
@@ -36,4 +36,4 @@ int run_phase3_memory_churn(void);
 int run_phase4_process_churn(int *out_churn);
 int run_phase5_signal_storm(int *out_bursts);
 
-#endif /* _FUZZ_ABI_H */
+#endif /* _KEIRA_FUZZ_ABI_H */

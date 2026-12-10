@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SIGNAL_H
-#define _SIGNAL_H
+#ifndef _KEIRA_SIGNAL_H
+#define _KEIRA_SIGNAL_H
 
 #include <sys/types.h>
 
@@ -59,4 +59,4 @@ int sigaddset(sigset_t *set, int signum);
 int sigdelset(sigset_t *set, int signum);
 int sigismember(const sigset_t *set, int signum);
 
-#endif /* _SIGNAL_H */
+#endif /* _KEIRA_SIGNAL_H */

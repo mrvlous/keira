@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_SOCKET_H
-#define _SYS_SOCKET_H
+#ifndef _KEIRA_SYS_SOCKET_H
+#define _KEIRA_SYS_SOCKET_H
 
 #include <stdint.h>
 #include <sys/types.h>
@@ -53,4 +53,4 @@ ssize_t send(int sockfd, const void *buf, size_t len, int flags);
 ssize_t recv(int sockfd, void *buf, size_t len, int flags);
 int sys_tls_attach(int sockfd, const char *hostname, int flags);
 
-#endif /* _SYS_SOCKET_H */
+#endif /* _KEIRA_SYS_SOCKET_H */

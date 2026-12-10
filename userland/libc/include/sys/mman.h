@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_MMAN_H
-#define _SYS_MMAN_H
+#ifndef _KEIRA_SYS_MMAN_H
+#define _KEIRA_SYS_MMAN_H
 
 #include <stddef.h>
 #include <sys/types.h>
@@ -39,4 +39,4 @@ int munmap(void *addr, size_t length);
 int mprotect(void *addr, size_t len, int prot);
 int msync(void *addr, size_t length, int flags);
 
-#endif /* _SYS_MMAN_H */
+#endif /* _KEIRA_SYS_MMAN_H */

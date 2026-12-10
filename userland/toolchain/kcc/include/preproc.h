@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _KCC_PREPROC_H
-#define _KCC_PREPROC_H
+#ifndef _KEIRA_KCC_PREPROC_H
+#define _KEIRA_KCC_PREPROC_H
 
 #define MAX_MACROS 256
 #define MAX_MACRO_NAME 64
@@ -36,4 +36,4 @@ const char *get_macro_val(const char *name);
 
 int preprocess_source(const char *input, char *output, int max_out, const char *cur_dir);
 
-#endif /* _KCC_PREPROC_H */
+#endif /* _KEIRA_KCC_PREPROC_H */

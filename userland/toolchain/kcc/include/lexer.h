@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _KCC_LEXER_H
-#define _KCC_LEXER_H
+#ifndef _KEIRA_KCC_LEXER_H
+#define _KEIRA_KCC_LEXER_H
 
 /* Token Categories */
 enum TokenType {
@@ -119,4 +119,4 @@ void skip_whitespace(void);
 int next_token(void);
 const char *token_name(int token);
 
-#endif /* _KCC_LEXER_H */
+#endif /* _KEIRA_KCC_LEXER_H */

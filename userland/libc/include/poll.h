@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _POLL_H
-#define _POLL_H
+#ifndef _KEIRA_POLL_H
+#define _KEIRA_POLL_H
 
 #include <stdint.h>
 
@@ -34,4 +34,4 @@ struct pollfd {
 
 int poll(struct pollfd *fds, nfds_t nfds, int timeout);
 
-#endif /* _POLL_H */
+#endif /* _KEIRA_POLL_H */

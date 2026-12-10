@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_FCNTL_H
-#define _SYS_FCNTL_H
+#ifndef _KEIRA_SYS_FCNTL_H
+#define _KEIRA_SYS_FCNTL_H
 
 #define O_RDONLY 0x0000
 #define O_WRONLY 0x0001
@@ -30,4 +30,4 @@
 #define SEEK_CUR 1
 #define SEEK_END 2
 
-#endif /* _SYS_FCNTL_H */
+#endif /* _KEIRA_SYS_FCNTL_H */

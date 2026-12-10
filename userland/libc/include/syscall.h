@@ -12,9 +12,9 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYSCALL_H
-#define _SYSCALL_H
+#ifndef _KEIRA_SYSCALL_H
+#define _KEIRA_SYSCALL_H
 
 #include <sys/syscall.h>
 
-#endif /* _SYSCALL_H */
+#endif /* _KEIRA_SYSCALL_H */

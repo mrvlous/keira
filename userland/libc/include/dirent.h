@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _DIRENT_H
-#define _DIRENT_H
+#ifndef _KEIRA_DIRENT_H
+#define _KEIRA_DIRENT_H
 
 #include <stdint.h>
 #include <sys/types.h>
@@ -46,4 +46,4 @@ DIR *opendir(const char *name);
 struct dirent *readdir(DIR *dirp);
 int closedir(DIR *dirp);
 
-#endif /* _DIRENT_H */
+#endif /* _KEIRA_DIRENT_H */

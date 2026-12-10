@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _MATH_H
-#define _MATH_H
+#ifndef _KEIRA_MATH_H
+#define _KEIRA_MATH_H
 
 int isqrt(int x);
 int ipow(int base, int exp);
@@ -31,4 +31,4 @@ int cos_fp(int deg);
 int atan2_fp(int y, int x);
 int hypot_fp(int x, int y);
 
-#endif /* _MATH_H */
+#endif /* _KEIRA_MATH_H */

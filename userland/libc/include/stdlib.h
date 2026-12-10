@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _STDLIB_H
-#define _STDLIB_H
+#ifndef _KEIRA_STDLIB_H
+#define _KEIRA_STDLIB_H
 
 #include <malloc.h>
 #include <stddef.h>
@@ -45,4 +45,4 @@ void qsort(void *base, size_t nmemb, size_t size, int (*compar)(const void *, co
 void *bsearch(const void *key, const void *base, size_t nmemb, size_t size,
               int (*compar)(const void *, const void *));
 
-#endif /* _STDLIB_H */
+#endif /* _KEIRA_STDLIB_H */

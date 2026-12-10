@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _KCC_PARSER_H
-#define _KCC_PARSER_H
+#ifndef _KEIRA_KCC_PARSER_H
+#define _KEIRA_KCC_PARSER_H
 
 extern int current_is_main;
 
@@ -41,4 +41,4 @@ void statement(void);
 void block(void);
 void compile_global_declarations(void);
 
-#endif /* _KCC_PARSER_H */
+#endif /* _KEIRA_KCC_PARSER_H */

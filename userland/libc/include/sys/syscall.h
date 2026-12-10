@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_SYSCALL_H
-#define _SYS_SYSCALL_H
+#ifndef _KEIRA_SYS_SYSCALL_H
+#define _KEIRA_SYS_SYSCALL_H
 
 #include <stdint.h>
 #include <sys/types.h>
@@ -211,6 +211,7 @@ int sys_setpgid(pid_t pid, pid_t pgid);
 pid_t sys_getpgrp(void);
 pid_t sys_getpgid(pid_t pid);
 pid_t sys_setsid(void);
+long sys_syslog(int type, char *bufp, int len);
 
 #define NETFILTER_CMD_STATUS 1
 #define NETFILTER_CMD_ADD_RULE 2
@@ -220,4 +221,4 @@ pid_t sys_setsid(void);
 
 long sys_netfilter(uint32_t cmd, uint64_t arg1, uint64_t arg2);
 
-#endif /* _SYS_SYSCALL_H */
+#endif /* _KEIRA_SYS_SYSCALL_H */

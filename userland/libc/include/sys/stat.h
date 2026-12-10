@@ -12,8 +12,8 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_STAT_H
-#define _SYS_STAT_H
+#ifndef _KEIRA_SYS_STAT_H
+#define _KEIRA_SYS_STAT_H
 
 #include <sys/types.h>
 
@@ -70,4 +70,4 @@ int fstat(int fd, struct stat *statbuf);
 int mkdir(const char *pathname, mode_t mode);
 int chmod(const char *pathname, mode_t mode);
 
-#endif /* _SYS_STAT_H */
+#endif /* _KEIRA_SYS_STAT_H */

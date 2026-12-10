@@ -12,9 +12,9 @@
  * GNU General Public License for more details.
  */
 
-#ifndef _SYS_POLL_H
-#define _SYS_POLL_H
+#ifndef _KEIRA_SYS_POLL_H
+#define _KEIRA_SYS_POLL_H
 
 #include <poll.h>
 
-#endif /* _SYS_POLL_H */
+#endif /* _KEIRA_SYS_POLL_H */
