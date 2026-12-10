@@ -28,6 +28,8 @@ pub mod keyboard {
     /// Handle a keypress from the C keyboard driver.
     #[no_mangle]
     pub extern "C" fn shell_handle_keypress(c: u8) {
+        // SAFETY: Invoked from the Ring 0 keyboard IRQ handler with local IRQs
+        // disabled, serializing access to shell input/history buffers and job table.
         unsafe {
             if let Some(fg_pid) = keira_task::signal::get_foreground_job_pid() {
                 let termios = keira_io::tty::get_termios();

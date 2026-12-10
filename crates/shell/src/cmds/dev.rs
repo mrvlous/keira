@@ -30,6 +30,8 @@ pub mod hardware {
         }
 
         pub fn run(parts: &mut core::str::SplitWhitespace) {
+            // SAFETY: Supervisor shell runs pci::init() and reads PCI_DEVICES without
+            // concurrent PCI enumeration writes; PCI_DEVICE_COUNT is capped at 32.
             unsafe {
                 if let Some("-h") | Some("--help") = parts.next() {
                     vga::set_color(vga::Color::White, vga::Color::Black);
@@ -102,6 +104,7 @@ pub mod virt {
                 return;
             }
 
+            // SAFETY: Reads PCI_DEVICE_COUNT in supervisor context with no concurrent PCI writes.
             unsafe {
                 vga::set_color(vga::Color::White, vga::Color::Black);
                 vga::print_str("Active Kernel Hardware Drivers:\n");

@@ -61,6 +61,7 @@ pub mod pidinfo {
         vga::print_str("Active Process Table:\n");
         vga::print_str("  PID   PPID  STATE        NAME             VMSIZE   RSS     SWITCHES\n");
 
+        // SAFETY: Supervisor shell reads TASKS synchronously with no concurrent scheduler writes.
         unsafe {
             let mut found = 0usize;
             for (i, slot) in TASKS.iter().enumerate() {
@@ -137,6 +138,8 @@ pub mod pidinfo {
             return;
         }
 
+        // SAFETY: pid < MAX_TASKS is verified above and supervisor shell reads TASKS
+        // without concurrent scheduler mutations.
         unsafe {
             if let Some(ref task) = TASKS[pid] {
                 vga::set_color(fg, bg);
@@ -639,6 +642,9 @@ pub mod task {
         }
 
         fn run_direct_with_args_inner(arg: &str, args: &[&str], verbose: bool) -> bool {
+            // SAFETY: total_len <= 127 keeps pointer copies within path_buf and resolved_str
+            // is only used before path_buf drops; supervisor exclusively owns TASKS[0]
+            // while run_user_program maps user pages and drops to Ring 3.
             unsafe {
                 let mut path_buf = [0u8; 128];
                 let mut resolved_str = "";

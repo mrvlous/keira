@@ -143,6 +143,8 @@ pub mod control {
             vga::set_color(vga::Color::White, vga::Color::Black);
             vga::print_str("Rebooting Keira Kernel via PS/2 controller...\n");
             #[cfg(target_os = "none")]
+            // SAFETY: Ring 0 reset sequence pulses PS/2 reset line (port 0x64) and falls
+            // back to a null IDT triple fault (`noreturn`).
             unsafe {
                 core::arch::asm!(
                     "out dx, al",
@@ -177,6 +179,8 @@ pub mod control {
                 return;
             }
 
+            // SAFETY: Supervisor sync runs synchronously with no concurrent reads or
+            // mutations to the FAT sector cache while flushing dirty sectors.
             unsafe {
                 let dirty_inodes = keira_fs::cache::icache_flush_dirty();
                 if dirty_inodes > 0 {
@@ -292,6 +296,8 @@ pub mod daemon {
             }
 
             if args.has_flag('f', "flush") {
+                // SAFETY: Manual flush runs in supervisor context with no concurrent
+                // kflushd writeback steps mutating global page cache telemetry.
                 let flushed = unsafe { keira_fs::cache::kflushd_step() };
                 vga::set_color(vga::Color::LightGreen, vga::Color::Black);
                 vga::print_str("[kflushd] Manual writeback complete: ");
@@ -302,6 +308,8 @@ pub mod daemon {
             }
 
             if args.has_flag('r', "reclaim") {
+                // SAFETY: Supervisor runs kswapd_step without concurrent kswapd0 ticks and
+                // evict_clean_pages acquires PAGE_CACHE_LOCK for the requested page budget.
                 let reclaimed = unsafe {
                     keira_mem::vmm::kswapd_step(Some(keira_fs::cache::evict_clean_pages))
                 };
@@ -320,6 +328,7 @@ pub mod daemon {
             vga::set_color(vga::Color::White, vga::Color::Black);
             vga::print_str("=== Active Ring 0 Background Kernel Daemons ===\n\n");
 
+            // SAFETY: Reads TASKS in supervisor context with no concurrent scheduler writes.
             let worker_count = unsafe {
                 keira_task::scheduler::TASKS
                     .iter()
@@ -565,6 +574,8 @@ pub mod daemon {
                         }
                     }
                 }
+                // SAFETY: Runs in Ring 0 supervisor context with no concurrent WATCHPOINTS
+                // updates while reading debug registers DR0-DR3, DR6 and DR7.
                 _ => unsafe {
                     vga::set_color(vga::Color::Yellow, vga::Color::Black);
                     vga::print_str("x86 Hardware Debug Registers & Watchpoints:\n");
@@ -840,6 +851,8 @@ pub mod info {
                 );
                 vga::set_color(vga::Color::LightGrey, vga::Color::Black);
 
+                // SAFETY: Supervisor shell reads TASKS synchronously with no concurrent
+                // scheduler writes to task descriptors.
                 unsafe {
                     for task in TASKS.iter().flatten() {
                         vga::print_str("    ");
@@ -887,6 +900,8 @@ pub mod info {
                 return;
             }
 
+            // SAFETY: Runs in Ring 0 (CPL 0) where CPUID leaf 0 is supported and
+            // IA32_THERM_STATUS_MSR is only read after verifying vendor GenuineIntel.
             unsafe {
                 #[cfg(target_arch = "x86_64")]
                 let cpuid_res = core::arch::x86_64::__cpuid(0);
@@ -1291,6 +1306,8 @@ pub mod info {
             let in_mega = args.has_flag('m', "mega");
             let in_bytes = args.has_flag('b', "bytes");
 
+            // SAFETY: Supervisor shell holds exclusive VGA text console access while
+            // calling print_padded_num.
             unsafe {
                 vga::set_color(vga::Color::White, vga::Color::Black);
                 vga::print_str("Memory Statistics & Frame Allocator:\n");
@@ -1469,6 +1486,8 @@ pub mod info {
                 return;
             }
 
+            // SAFETY: Supervisor shell reads the pipe table via get_pipe_table() and
+            // get_pipe_stats() with no concurrent pipe channel mutations.
             unsafe {
                 let table = keira_ipc::pipe::get_pipe_table();
                 let (active_count, total_bytes) = keira_ipc::pipe::get_pipe_stats();
@@ -1650,10 +1669,15 @@ pub mod info {
                 return;
             }
 
+            // SAFETY: Supervisor runs at CPL 0 where reading control register CR0 is valid.
             let cr0 = unsafe { keira_arch::read_cr0() };
+            // SAFETY: Supervisor runs at CPL 0 where reading control register CR2 is valid.
             let cr2 = unsafe { keira_arch::read_cr2() };
+            // SAFETY: Supervisor runs at CPL 0 where reading control register CR3 is valid.
             let cr3 = unsafe { keira_arch::read_cr3() };
+            // SAFETY: Supervisor runs at CPL 0 where reading control register CR4 is valid.
             let cr4 = unsafe { keira_arch::read_cr4() };
+            // SAFETY: Supervisor executes on a valid writable kernel stack for pushfq/pushfd.
             let rflags = unsafe { keira_arch::read_rflags() };
 
             vga::set_color(vga::Color::White, vga::Color::Black);
@@ -1833,6 +1857,8 @@ pub mod info {
             vga::print_str("Keira Process Resource Limits (RLIMIT) Subsystem\n");
             vga::set_color(vga::Color::LightGrey, vga::Color::Black);
 
+            // SAFETY: CURRENT_TASK_IDX stays within 0..MAX_TASKS and supervisor shell reads
+            // TASKS synchronously without concurrent scheduler modifications.
             unsafe {
                 let current_idx = CURRENT_TASK_IDX;
                 let current_task = match TASKS[current_idx] {
@@ -2992,6 +3018,8 @@ pub mod info {
             }
 
             let mut count = 0usize;
+            // SAFETY: Supervisor shell invokes for_each_unix_socket without concurrent
+            // mutations to the global SOCKET_TABLE.
             unsafe {
                 for_each_unix_socket(|sock: &SocketEntry| {
                     count += 1;
@@ -3130,6 +3158,8 @@ pub mod info {
         }
 
         fn inspect_task_vma(pid: usize, fg: vga::Color, bg: vga::Color) {
+            // SAFETY: Short-circuit check ensures pid < MAX_TASKS before indexing TASKS;
+            // supervisor reads TASKS without concurrent scheduler mutations.
             unsafe {
                 if pid >= MAX_TASKS || TASKS[pid].is_none() {
                     vga::set_color(vga::Color::LightRed, bg);
@@ -3272,6 +3302,8 @@ pub mod info {
             }
 
             if args.has_flag('a', "all") {
+                // SAFETY: Supervisor shell iterates TASKS synchronously with no concurrent
+                // scheduler mutations during VMA inspection.
                 unsafe {
                     for (i, slot) in TASKS.iter().enumerate() {
                         if slot.is_some() {
@@ -3296,6 +3328,7 @@ pub mod info {
                     }
                 }
             } else {
+                // SAFETY: Supervisor reads CURRENT_TASK_IDX without concurrent task switches.
                 unsafe { CURRENT_TASK_IDX }
             };
 

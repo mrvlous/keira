@@ -29,6 +29,8 @@ macro_rules! wait_event {
                 break;
             }
             #[cfg(target_os = "none")]
+            // SAFETY: Executes in Ring 0 task context after registering on `$wq`; `sti`
+            // allows vector 32 (`int 32`) reschedule before `cli` restores IRQ masking.
             unsafe {
                 core::arch::asm!("sti; int 32; cli");
             }
@@ -59,6 +61,8 @@ macro_rules! wait_event_timeout {
                 break;
             }
             #[cfg(target_os = "none")]
+            // SAFETY: Executes in Ring 0 task context after registering on `$wq`; `sti`
+            // allows vector 32 (`int 32`) reschedule before `cli` restores IRQ masking.
             unsafe {
                 core::arch::asm!("sti; int 32; cli");
             }

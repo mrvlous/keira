@@ -49,6 +49,8 @@ pub mod daemon {
     pub fn kthreadd_daemon() {
         loop {
             #[cfg(target_os = "none")]
+            // SAFETY: Executes in Ring 0 kthread context with a valid
+            // `CURRENT_TASK_IDX` so `sleep_kthread_idle` can yield via `int 32`.
             unsafe {
                 sleep_kthread_idle();
             }
@@ -60,11 +62,15 @@ pub mod daemon {
     /// Background page reclamation and slab monitor daemon.
     pub fn kswapd_daemon() {
         loop {
+            // SAFETY: Single `kswapd0` daemon serializes `kswapd_step` calls and
+            // `evict_clean_pages` acquires `PAGE_CACHE_LOCK` for each budget.
             unsafe {
                 let _reclaimed =
                     keira_mem::vmm::kswapd_step(Some(keira_fs::cache::evict_clean_pages));
             }
             #[cfg(target_os = "none")]
+            // SAFETY: Runs in Ring 0 `kswapd0` kthread context where `KSWAPD_WQ` is a
+            // valid static wait queue and `CURRENT_TASK_IDX` identifies `kswapd0`.
             unsafe {
                 if !keira_mem::is_any_zone_under_pressure() {
                     wait_on_kthread_wq(core::ptr::addr_of_mut!(crate::wait::KSWAPD_WQ));
@@ -80,10 +86,14 @@ pub mod daemon {
     /// Background buffer and page cache writeback daemon.
     pub fn kflushd_daemon() {
         loop {
+            // SAFETY: Single `kflushd` daemon serializes `kflushd_step` writeback
+            // sweeps over global page cache telemetry.
             unsafe {
                 let _flushed = keira_fs::cache::kflushd_step();
             }
             #[cfg(target_os = "none")]
+            // SAFETY: Runs in Ring 0 `kflushd` kthread context where `KFLUSHD_WQ` is a
+            // valid static wait queue and `CURRENT_TASK_IDX` identifies `kflushd`.
             unsafe {
                 wait_on_kthread_wq(core::ptr::addr_of_mut!(crate::wait::KFLUSHD_WQ));
             }
@@ -97,6 +107,8 @@ pub mod daemon {
         loop {
             let _processed = crate::workqueue::process_pending_workqueues();
             #[cfg(target_os = "none")]
+            // SAFETY: Runs in Ring 0 `kworker/0:0` kthread; `SYSTEM_WQ`,
+            // `SYSTEM_UNBOUND_WQ` and `WORKQUEUE_WQ` are valid static instances.
             unsafe {
                 let has_pending = !(&*core::ptr::addr_of!(crate::workqueue::SYSTEM_WQ)).is_empty()
                     || !(&*core::ptr::addr_of!(crate::workqueue::SYSTEM_UNBOUND_WQ)).is_empty();
@@ -113,6 +125,8 @@ pub mod daemon {
 
     /// Spawns a named kernel thread running strictly in Ring 0.
     pub fn kthread_create(name: &'static str, entry: fn()) -> Result<usize, &'static str> {
+        // SAFETY: Called during boot/single-core init with `SCHEDULER_LOCK` unheld,
+        // `CURRENT_TASK_IDX < MAX_TASKS`, initialized PMM/VMM and a valid `entry`.
         unsafe { spawn(name, entry) }
     }
 
@@ -120,6 +134,8 @@ pub mod daemon {
     pub fn init_kthreads() {
         // Spawn kthreadd (PID 1)
         if let Ok(pid) = kthread_create("kthreadd", kthreadd_daemon) {
+            // SAFETY: `pid` is a valid slot returned by `kthread_create` during
+            // single-core boot initialization with no concurrent `TASKS` accesses.
             unsafe {
                 if let Some(ref mut t) = TASKS[pid] {
                     t.state = TaskState::Blocked;
@@ -129,6 +145,8 @@ pub mod daemon {
         }
         // Spawn kswapd0 (PID 2)
         if let Ok(pid) = kthread_create("kswapd0", kswapd_daemon) {
+            // SAFETY: `pid` is a valid slot from `kthread_create` during boot init with
+            // exclusive access to `TASKS[pid]` and `KSWAPD_WQ`.
             unsafe {
                 if let Some(ref mut t) = TASKS[pid] {
                     t.state = TaskState::Blocked;
@@ -140,6 +158,8 @@ pub mod daemon {
         }
         // Spawn kflushd (PID 3)
         if let Ok(pid) = kthread_create("kflushd", kflushd_daemon) {
+            // SAFETY: `pid` is a valid slot from `kthread_create` during boot init with
+            // exclusive access to `TASKS[pid]` and `KFLUSHD_WQ`.
             unsafe {
                 if let Some(ref mut t) = TASKS[pid] {
                     t.state = TaskState::Blocked;
@@ -151,6 +171,8 @@ pub mod daemon {
         }
         // Spawn kworker/0:0 (PID 4)
         if let Ok(pid) = kthread_create("kworker/0:0", kworker_daemon) {
+            // SAFETY: `pid` is a valid slot from `kthread_create` during boot init with
+            // exclusive access to `TASKS[pid]` and `WORKQUEUE_WQ`.
             unsafe {
                 if let Some(ref mut t) = TASKS[pid] {
                     t.state = TaskState::Blocked;

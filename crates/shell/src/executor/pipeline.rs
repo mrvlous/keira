@@ -22,6 +22,8 @@ pub mod pipe {
             let cmd1_part = trimmed[..pipe_pos].trim();
             let cmd2_part = trimmed[pipe_pos + 1..].trim();
             if !cmd1_part.is_empty() && !cmd2_part.is_empty() {
+                // SAFETY: Pipeline runs synchronously in supervisor shell with exclusive
+                // access to `keira_io::vga` redirection globals.
                 unsafe {
                     keira_io::vga::REDIRECT_TO_FILE = true;
                     keira_io::vga::REDIRECT_LEN = 0;
@@ -30,6 +32,8 @@ pub mod pipe {
 
                 execute_command(cmd1_part);
 
+                // SAFETY: `copy_len` is clamped to 4096 and supervisor holds exclusive
+                // access to `keira_io::vga` pipe and redirection buffers.
                 unsafe {
                     keira_io::vga::REDIRECT_TO_FILE = false;
                     let redirect_len = keira_io::vga::REDIRECT_LEN;
@@ -44,6 +48,8 @@ pub mod pipe {
 
                 execute_command(cmd2_part);
 
+                // SAFETY: Stage 2 has finished and supervisor holds exclusive access to
+                // reset `keira_io::vga` pipe state.
                 unsafe {
                     keira_io::vga::PIPE_ACTIVE = false;
                     keira_io::vga::PIPE_LEN = 0;

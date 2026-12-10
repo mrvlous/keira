@@ -42,6 +42,8 @@ pub mod entry {
         let (actual_cmd, input_file) = parse_input_redirection(trimmed);
 
         if let Some(filename) = input_file {
+            // SAFETY: Supervisor shell runs sequentially with exclusive access to VGA pipe
+            // globals and `read_file` bounds `bytes_read` to the 4096-byte buffer.
             unsafe {
                 let mut file_buf = [0u8; 4096];
                 let bytes_read = match keira_fs::vfs::read_file(filename, &mut file_buf) {
@@ -67,6 +69,8 @@ pub mod entry {
         // 3. Output Redirection check (has > or >>)
         let (final_cmd, redirection_target, is_append) = parse_output_redirection(actual_cmd);
 
+        // SAFETY: Supervisor command execution runs sequentially with exclusive access to
+        // `keira_io::vga` redirection and pipe globals.
         unsafe {
             execute_with_redirection(final_cmd, redirection_target, is_append, input_file);
         }
@@ -113,6 +117,9 @@ pub mod hardware {
             for bus in 0..=255u16 {
                 for slot in 0..32u8 {
                     let address = ((bus as u32) << 16) | ((slot as u32) << 11) | 0x80000000u32;
+                    // SAFETY: Ring 0 PCI config probe has exclusive I/O port
+                    // access to write CONFIG_ADDRESS (0xCF8) and read CONFIG_DATA
+                    // (0xCFC).
                     unsafe {
                         core::arch::asm!(
                             "out dx, eax",
@@ -201,6 +208,8 @@ pub mod router {
                     return;
                 };
 
+                // SAFETY: Supervisor exclusively owns TASKS[0] while run_user_program
+                // maps `/bin/sh` into Ring 3 userland and restores supervisor state.
                 unsafe {
                     let _ = crate::cmds::proc::task::run::run_user_program(sh_path, &[sh_path]);
                 }
@@ -209,6 +218,8 @@ pub mod router {
             "power" | "poweroff" | "shutdown" => crate::cmds::power::run(&mut parts),
             "help" => crate::cmds::help::run(&mut parts),
             _ => {
+                // SAFETY: Supervisor shell queries FAT path lookup synchronously without
+                // concurrent mutations to VOLUME, CURRENT_DIR_CLUSTER or sector cache.
                 let found_in_path = unsafe {
                     let mut path_buf = [0u8; 64];
                     let cmd_bytes = command.as_bytes();

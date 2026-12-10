@@ -33,6 +33,7 @@ pub mod dcache {
             }
 
             if arg == "-c" || arg == "--clear" {
+                // SAFETY: dcache_clear() acquires DENTRY_CACHE_LOCK before clearing DENTRY_CACHE.
                 unsafe {
                     dcache_clear();
                 }
@@ -114,6 +115,8 @@ pub mod disk {
     use keira_io::vga;
 
     pub fn run(parts: &mut core::str::SplitWhitespace) {
+        // SAFETY: Supervisor shell invokes print_disk_info() with no concurrent VOLUME or
+        // cache mutations.
         unsafe {
             if let Some("-h") | Some("--help") = parts.next() {
                 vga::set_color(vga::Color::White, vga::Color::Black);

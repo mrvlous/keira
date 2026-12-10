@@ -75,6 +75,8 @@ impl WaitQueueHead {
         }
 
         if inserted {
+            // SAFETY: `self.lock` (`IrqSpinLock`) masks local IRQs and `pid < MAX_TASKS`
+            // is checked before mutating `TASKS[pid]`.
             unsafe {
                 let pid = entry.task_id;
                 if pid < MAX_TASKS {
@@ -103,6 +105,8 @@ impl WaitQueueHead {
             }
         }
 
+        // SAFETY: `self.lock` (`IrqSpinLock`) masks local IRQs and `task_id < MAX_TASKS`
+        // is verified before updating `TASKS[task_id]`.
         unsafe {
             if task_id < MAX_TASKS {
                 if let Some(ref mut t) = crate::scheduler::core::TASKS[task_id] {
@@ -134,6 +138,8 @@ impl WaitQueueHead {
                 }
                 woken += 1;
 
+                // SAFETY: `self.lock` (`IrqSpinLock`) masks local IRQs and `pid < MAX_TASKS`
+                // is verified before reading or mutating `TASKS[pid]`.
                 unsafe {
                     let pid = entry.task_id;
                     if pid < MAX_TASKS {

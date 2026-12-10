@@ -27,6 +27,7 @@ pub mod engine {
         pub static mut AUDIT_LOG_COUNT: usize = 0;
 
         pub fn set_mode(mode: MacMode) {
+            // SAFETY: Updates global MAC_MODE and MAC_ENABLED in serialized mode setup.
             unsafe {
                 MAC_MODE = mode;
                 MAC_ENABLED = mode != MacMode::Disabled;
@@ -34,18 +35,22 @@ pub mod engine {
         }
 
         pub fn get_mode() -> MacMode {
+            // SAFETY: Reads global MAC_MODE in serialized policy or diagnostic context.
             unsafe { MAC_MODE }
         }
 
         pub fn get_stats() -> (u64, u64) {
+            // SAFETY: Reads TOTAL_CHECKS and TOTAL_VIOLATIONS without concurrent writes.
             unsafe { (TOTAL_CHECKS, TOTAL_VIOLATIONS) }
         }
 
         pub fn get_audit_log() -> [Option<MacAuditEvent>; MAC_AUDIT_LOG_CAPACITY] {
+            // SAFETY: Copies global MAC_AUDIT_LOG without concurrent record_audit_event writes.
             unsafe { MAC_AUDIT_LOG }
         }
 
         pub fn reset_stats() {
+            // SAFETY: Resets MAC audit counters and ring buffer without concurrent checks.
             unsafe {
                 TOTAL_CHECKS = 0;
                 TOTAL_VIOLATIONS = 0;
@@ -55,6 +60,7 @@ pub mod engine {
         }
 
         pub fn record_audit_event(event: MacAuditEvent) {
+            // SAFETY: Modulo bounds idx < MAC_AUDIT_LOG_CAPACITY and callers serialize access.
             unsafe {
                 let idx = AUDIT_LOG_COUNT % MAC_AUDIT_LOG_CAPACITY;
                 MAC_AUDIT_LOG[idx] = Some(event);
@@ -76,6 +82,7 @@ pub mod engine {
         pub static mut MAC_RULES_INITIALIZED: bool = false;
 
         pub fn init_rules() {
+            // SAFETY: Populates static slots 0..=9 (< MAX_MAC_RULES) once under serialized init.
             unsafe {
                 if MAC_RULES_INITIALIZED {
                     return;
@@ -163,15 +170,18 @@ pub mod engine {
         }
 
         pub fn check_path_access(pid: u64, path: &str, mask: u32) -> bool {
+            // SAFETY: Reads MAC_RULES_INITIALIZED in serialized syscall or diagnostic path.
             if !unsafe { MAC_RULES_INITIALIZED } {
                 init_rules();
             }
 
+            // SAFETY: Reads global MAC_MODE without concurrent mode transitions.
             let mode = unsafe { MAC_MODE };
             if mode == MacMode::Disabled {
                 return true;
             }
 
+            // SAFETY: Increments global TOTAL_CHECKS counter under serialized evaluation.
             unsafe {
                 TOTAL_CHECKS += 1;
             }
@@ -188,6 +198,7 @@ pub mod engine {
             let mut matched_rule: Option<MacRule> = None;
             let mut longest_prefix = 0;
 
+            // SAFETY: MAC_RULES was initialized above and is iterated without mutations.
             unsafe {
                 for rule in MAC_RULES.iter() {
                     if rule.in_use && rule.domain == domain {
@@ -213,6 +224,7 @@ pub mod engine {
             };
 
             if !allowed {
+                // SAFETY: Increments global TOTAL_VIOLATIONS under serialized evaluation.
                 unsafe {
                     TOTAL_VIOLATIONS += 1;
                 }
@@ -243,9 +255,11 @@ pub mod engine {
         }
 
         pub fn get_rules() -> [MacRule; MAX_MAC_RULES] {
+            // SAFETY: Reads MAC_RULES_INITIALIZED without concurrent rule initialization.
             if !unsafe { MAC_RULES_INITIALIZED } {
                 init_rules();
             }
+            // SAFETY: MAC_RULES was initialized above and is copied without mutations.
             unsafe { MAC_RULES }
         }
     }

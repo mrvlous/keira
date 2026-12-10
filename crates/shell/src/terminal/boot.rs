@@ -23,6 +23,8 @@ pub mod pending {
 
     /// Process any pending shell commands and reap orphaned zombies.
     pub fn process_pending() {
+        // SAFETY: Supervisor main loop owns session input/history globals without
+        // concurrent keypress mutations and holds no `SCHEDULER_LOCK` when reaping.
         unsafe {
             keira_task::scheduler::reap_orphaned_zombies();
 
@@ -69,6 +71,8 @@ pub mod script {
 
     /// Initialize kernel hostname from static default and synchronize with disk if present.
     pub fn load_hostname() {
+        // SAFETY: Boot/shell setup runs single-threaded with exclusive access to
+        // `HOSTNAME` and `HOSTNAME_LEN` (`actual_len <= 32` is checked above).
         unsafe {
             // Enforce baseline freestanding kernel default: 'keira'
             if HOSTNAME_LEN == 0 {
@@ -98,6 +102,8 @@ pub mod script {
 
     /// Execute initial environment setup and configure default working directory.
     pub fn run_boot_script() {
+        // SAFETY: Early boot runs single-core before preemption with exclusive access
+        // to FAT directory globals, `SHELL_PATH` and `SHELL_PATH_LEN`.
         unsafe {
             load_hostname();
 

@@ -70,10 +70,14 @@ impl WorkQueueSnapshot {
 /// Schedules an immediate work item onto `SYSTEM_WQ`.
 pub fn schedule_work(name: &'static str, func: WorkFn, data: usize) -> Result<u64, &'static str> {
     let work = WorkStruct::new(name, func, data);
+    // SAFETY: `SYSTEM_WQ` is a valid static `WorkQueueStruct` and `queue_work` acquires
+    // its internal `IrqSpinLock` without concurrent unguarded aliases.
     let work_id = unsafe {
         let wq = &mut *core::ptr::addr_of_mut!(SYSTEM_WQ);
         wq.queue_work(work)?
     };
+    // SAFETY: `WORKQUEUE_WQ` is a valid static `WaitQueueHead` and `wake_up` acquires
+    // its internal `IrqSpinLock` with local IRQs disabled.
     unsafe {
         let _ = (&mut *core::ptr::addr_of_mut!(crate::wait::WORKQUEUE_WQ)).wake_up();
     }
@@ -88,11 +92,15 @@ pub fn schedule_delayed_work(
     delay_ms: u64,
 ) -> Result<u64, &'static str> {
     let dwork = DelayedWork::new(name, func, data, delay_ms);
+    // SAFETY: `SYSTEM_UNBOUND_WQ` is a valid static `WorkQueueStruct` and
+    // `queue_delayed_work` acquires its internal `IrqSpinLock`.
     let work_id = unsafe {
         let wq = &mut *core::ptr::addr_of_mut!(SYSTEM_UNBOUND_WQ);
         wq.queue_delayed_work(dwork)?
     };
     if delay_ms == 0 {
+        // SAFETY: `WORKQUEUE_WQ` is a valid static `WaitQueueHead` and `wake_up` acquires
+        // its internal `IrqSpinLock` with local IRQs disabled.
         unsafe {
             let _ = (&mut *core::ptr::addr_of_mut!(crate::wait::WORKQUEUE_WQ)).wake_up();
         }
@@ -102,6 +110,8 @@ pub fn schedule_delayed_work(
 
 /// Cancels a pending work item by identifier across registered system queues.
 pub fn cancel_system_work(work_id: u64) -> bool {
+    // SAFETY: `SYSTEM_WQ` and `SYSTEM_UNBOUND_WQ` are valid static queues whose
+    // `cancel_work` methods acquire each queue's internal `IrqSpinLock`.
     unsafe {
         let sys_wq = &mut *core::ptr::addr_of_mut!(SYSTEM_WQ);
         if sys_wq.cancel_work(work_id) {
@@ -114,6 +124,8 @@ pub fn cancel_system_work(work_id: u64) -> bool {
 
 /// Processes all due work items across every registered system workqueue.
 pub fn process_pending_workqueues() -> usize {
+    // SAFETY: `SYSTEM_WQ` and `SYSTEM_UNBOUND_WQ` are valid static queues whose
+    // `flush_due` methods acquire each queue's internal `IrqSpinLock`.
     unsafe {
         let sys_wq = &mut *core::ptr::addr_of_mut!(SYSTEM_WQ);
         let unbound_wq = &mut *core::ptr::addr_of_mut!(SYSTEM_UNBOUND_WQ);
@@ -123,6 +135,8 @@ pub fn process_pending_workqueues() -> usize {
 
 /// Flushes every queued item (including pending delayed items) across system queues.
 pub fn flush_system_workqueues() -> usize {
+    // SAFETY: `SYSTEM_WQ` and `SYSTEM_UNBOUND_WQ` are valid static queues whose
+    // `flush_all` methods acquire each queue's internal `IrqSpinLock`.
     unsafe {
         let sys_wq = &mut *core::ptr::addr_of_mut!(SYSTEM_WQ);
         let unbound_wq = &mut *core::ptr::addr_of_mut!(SYSTEM_UNBOUND_WQ);
@@ -148,6 +162,8 @@ pub fn run_workqueue_self_test() -> (u64, u64) {
 pub fn get_workqueue_snapshots() -> [WorkQueueSnapshot; REGISTERED_WORKQUEUES] {
     let mut snapshots = [WorkQueueSnapshot::empty(); REGISTERED_WORKQUEUES];
 
+    // SAFETY: `SYSTEM_WQ` and `SYSTEM_UNBOUND_WQ` are valid static queues and locking
+    // `wq.lock` serializes snapshot reads of pending items and counters.
     unsafe {
         let queues: [&mut WorkQueueStruct; REGISTERED_WORKQUEUES] = [
             &mut *core::ptr::addr_of_mut!(SYSTEM_WQ),

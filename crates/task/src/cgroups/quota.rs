@@ -51,6 +51,8 @@ pub mod memory {
     use crate::cgroups::namespace::table::CGROUP_TABLE;
 
     pub fn check_memory_limit(requested_bytes: u64) -> bool {
+        // SAFETY: Slot 0 is statically initialized in `CGROUP_TABLE` and callers
+        // ensure no concurrent mutable references to `CGROUP_TABLE` are active.
         unsafe {
             let root_cg = &CGROUP_TABLE[0];
             if root_cg.used_memory_bytes + requested_bytes > root_cg.max_memory_bytes {

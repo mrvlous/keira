@@ -23,6 +23,8 @@ pub mod hooks {
     pub static mut TASK_CLEANUP_HOOK: Option<TaskResourceCleanupHook> = None;
 
     pub fn register_task_cleanup_hook(hook: TaskResourceCleanupHook) {
+        // SAFETY: Hook registration runs once during boot before tasks exit or read
+        // `TASK_CLEANUP_HOOK` concurrently.
         unsafe {
             TASK_CLEANUP_HOOK = Some(hook);
         }
@@ -45,6 +47,8 @@ pub mod hooks {
     }
 
     pub fn task_status_provider(pid: usize, buf: &mut [u8]) -> Option<usize> {
+        // SAFETY: `pid < MAX_TASKS` is checked below and ProcFS reads `TASKS[pid]`
+        // without concurrent mutations to that task slot.
         unsafe {
             if pid >= MAX_TASKS {
                 return None;
@@ -110,6 +114,8 @@ pub mod hooks {
     }
 
     pub fn task_cmdline_provider(pid: usize, buf: &mut [u8]) -> Option<usize> {
+        // SAFETY: `pid < MAX_TASKS` is checked below and ProcFS reads `TASKS[pid]`
+        // without concurrent mutations to that task slot.
         unsafe {
             if pid >= MAX_TASKS {
                 return None;
@@ -126,6 +132,8 @@ pub mod hooks {
     }
 
     pub fn task_stat_provider(pid: usize, buf: &mut [u8]) -> Option<usize> {
+        // SAFETY: `pid < MAX_TASKS` is checked below and ProcFS reads `TASKS[pid]`
+        // without concurrent mutations to that task slot.
         unsafe {
             if pid >= MAX_TASKS {
                 return None;
@@ -174,6 +182,8 @@ pub mod hooks {
     }
 
     pub fn task_statm_provider(pid: usize, buf: &mut [u8]) -> Option<usize> {
+        // SAFETY: `pid < MAX_TASKS` is checked below and ProcFS reads `TASKS[pid]`
+        // without concurrent mutations to that task slot.
         unsafe {
             if pid >= MAX_TASKS {
                 return None;
@@ -207,6 +217,8 @@ pub mod hooks {
     }
 
     pub fn task_exists_provider(pid: usize) -> bool {
+        // SAFETY: `pid < MAX_TASKS` is checked below before reading `TASKS[pid]`
+        // without concurrent task table mutations.
         unsafe {
             if pid >= MAX_TASKS {
                 return false;
@@ -216,6 +228,7 @@ pub mod hooks {
     }
 
     pub fn task_list_provider(out_pids: &mut [usize]) -> usize {
+        // SAFETY: ProcFS enumerates `TASKS` without concurrent task table mutations.
         unsafe {
             let mut count = 0;
             for (i, task) in TASKS.iter().enumerate() {
@@ -229,10 +242,14 @@ pub mod hooks {
     }
 
     pub fn current_pid_provider() -> usize {
+        // SAFETY: Reads `CURRENT_TASK_IDX` without concurrent modification during ProcFS
+        // PID lookup.
         unsafe { CURRENT_TASK_IDX }
     }
 
     pub fn task_limits_provider(pid: usize, buf: &mut [u8]) -> Option<usize> {
+        // SAFETY: `pid < MAX_TASKS` is checked below and `TASKS[pid]` is read
+        // without concurrent task slot mutations.
         unsafe {
             if pid >= MAX_TASKS {
                 return None;
@@ -251,6 +268,8 @@ pub mod hooks {
     }
 
     pub fn task_maps_provider(pid: usize, buf: &mut [u8]) -> Option<usize> {
+        // SAFETY: `pid < MAX_TASKS` is checked below and `TASKS[pid]` is read
+        // without concurrent task slot mutations.
         unsafe {
             if pid >= MAX_TASKS {
                 return None;
@@ -391,6 +410,8 @@ pub mod state {
     pub fn scheduler_get_stats() -> (u64, u64, usize) {
         let switches = TOTAL_CONTEXT_SWITCHES.load(Ordering::Relaxed) as u64;
         let ticks = TOTAL_SCHEDULER_TICKS.load(Ordering::Relaxed) as u64;
+        // SAFETY: Diagnostic counter reads `TASKS` occupancy without mutating slots
+        // or racing with concurrent task allocation.
         let active = unsafe { TASKS.iter().filter(|t| t.is_some()).count() };
         (switches, ticks, active)
     }
@@ -484,6 +505,8 @@ pub mod state {
     }
 
     fn mmap_aslr_offset_provider() -> u64 {
+        // SAFETY: `CURRENT_TASK_IDX` stays within `0..MAX_TASKS` and the active
+        // task slot is not concurrently mutated during its own mmap syscall.
         unsafe {
             let idx = CURRENT_TASK_IDX;
             if let Some(ref t) = TASKS[idx] {

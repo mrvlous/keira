@@ -33,6 +33,8 @@ pub mod expand {
                 if end > start {
                     if let Ok(var_name) = core::str::from_utf8(&bytes[start..end]) {
                         let mut val_buf = [0u8; 128];
+                        // SAFETY: Supervisor expands variables sequentially without
+                        // concurrent writes to static environment buffers.
                         if let Ok(vlen) = unsafe { get_env_var(var_name, &mut val_buf) } {
                             let to_copy = core::cmp::min(vlen, out_buf.len() - out_idx);
                             out_buf[out_idx..out_idx + to_copy]

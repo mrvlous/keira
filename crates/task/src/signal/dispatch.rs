@@ -20,6 +20,8 @@ pub mod kill {
     use crate::signal::posix::*;
 
     pub fn sys_kill(pid: u32, sig: u32) -> Result<u64, &'static str> {
+        // SAFETY: Runs in serialized syscall or supervisor signal path with no
+        // concurrent mutations to `JOB_TABLE`, `TASKS` or `SIGNAL_HANDLERS`.
         unsafe {
             vga::set_color(vga::Color::White, vga::Color::Black);
             vga::print_str("[SIGNAL] Dispatched POSIX Signal ");

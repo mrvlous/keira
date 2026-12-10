@@ -51,6 +51,8 @@ pub mod sandbox {
         pub static mut SECCOMP_STRICT_ACTIVE: bool = false;
 
         pub fn check_syscall(syscall_num: u64) -> bool {
+            // SAFETY: Syscall dispatch serializes seccomp checks on `SECCOMP_STATE` and
+            // bounds-checks `word_idx < allowed_mask.len()` before indexing.
             unsafe {
                 let state = &mut SECCOMP_STATE;
                 state.total_checked += 1;
@@ -87,6 +89,8 @@ pub mod sandbox {
         }
 
         pub fn set_mode(mode: SeccompMode) {
+            // SAFETY: Mode transitions mutate `SECCOMP_STATE.mode` and
+            // `SECCOMP_STRICT_ACTIVE` under serialized syscall or supervisor control.
             unsafe {
                 SECCOMP_STATE.mode = mode;
                 SECCOMP_STRICT_ACTIVE = matches!(mode, SeccompMode::Strict);
@@ -94,10 +98,13 @@ pub mod sandbox {
         }
 
         pub fn get_mode() -> SeccompMode {
+            // SAFETY: Reads `SECCOMP_STATE.mode` without concurrent seccomp state writes.
             unsafe { SECCOMP_STATE.mode }
         }
 
         pub fn allow_syscall(syscall_num: u64) {
+            // SAFETY: `word_idx` is bounds-checked against `allowed_mask.len()` and
+            // callers serialize `SECCOMP_STATE` modifications.
             unsafe {
                 let word_idx = (syscall_num / 64) as usize;
                 let bit_idx = (syscall_num % 64) as usize;
@@ -108,6 +115,8 @@ pub mod sandbox {
         }
 
         pub fn deny_syscall(syscall_num: u64) {
+            // SAFETY: `word_idx` is bounds-checked against `allowed_mask.len()` and
+            // callers serialize `SECCOMP_STATE` modifications.
             unsafe {
                 let word_idx = (syscall_num / 64) as usize;
                 let bit_idx = (syscall_num % 64) as usize;
@@ -118,6 +127,8 @@ pub mod sandbox {
         }
 
         pub fn is_syscall_allowed(syscall_num: u64) -> bool {
+            // SAFETY: `word_idx` is bounds-checked against `allowed_mask.len()` and
+            // `SECCOMP_STATE` is read without concurrent modifications.
             unsafe {
                 let word_idx = (syscall_num / 64) as usize;
                 let bit_idx = (syscall_num % 64) as usize;
@@ -130,6 +141,7 @@ pub mod sandbox {
         }
 
         pub fn get_stats() -> (u64, u64, u64) {
+            // SAFETY: Diagnostic query reads `SECCOMP_STATE` counters without writes.
             unsafe {
                 (
                     SECCOMP_STATE.total_checked,
@@ -140,6 +152,8 @@ pub mod sandbox {
         }
 
         pub fn reset() {
+            // SAFETY: Resets `SECCOMP_STATE` and `SECCOMP_STRICT_ACTIVE` during task
+            // cleanup or test setup without concurrent syscall filtering.
             unsafe {
                 SECCOMP_STATE.mode = SeccompMode::Disabled;
                 SECCOMP_STATE.allowed_mask = [0xFFFF_FFFF_FFFF_FFFF, 0xFFFF_FFFF_FFFF_FFFF];

@@ -76,6 +76,8 @@ impl WaitQueueSnapshot {
 pub fn get_wait_queue_snapshots() -> [WaitQueueSnapshot; REGISTERED_WAIT_QUEUES] {
     let mut snapshots = [WaitQueueSnapshot::empty(); REGISTERED_WAIT_QUEUES];
 
+    // SAFETY: Each static wait queue pointer is non-null and properly aligned; locking
+    // `wq.lock` serializes reads of waiter entries and counters during snapshot capture.
     unsafe {
         let queues: [&mut WaitQueueHead; REGISTERED_WAIT_QUEUES] = [
             &mut *core::ptr::addr_of_mut!(CHILD_EXIT_WQ),

@@ -23,6 +23,8 @@ pub mod balancer {
         if task_idx == 0 || task_idx >= MAX_TASKS {
             return false;
         }
+        // SAFETY: `task_idx` is verified in `1..MAX_TASKS` above and callers hold
+        // `SCHEDULER_LOCK` (with local IRQs masked) so `TASKS[task_idx]` is not mutated.
         unsafe {
             let ptr = &raw const TASKS;
             if let Some(ref task) = (*ptr)[task_idx] {

@@ -40,11 +40,13 @@ mod vars {
         F: FnOnce() -> R,
     {
         #[cfg(all(target_os = "none", not(test)))]
+        // SAFETY: Runs in Ring 0 kernel mode where `cli` is privileged and valid.
         unsafe {
             core::arch::asm!("cli");
         }
         let res = f();
         #[cfg(all(target_os = "none", not(test)))]
+        // SAFETY: Runs in Ring 0 kernel mode where `sti` restores maskable interrupts.
         unsafe {
             core::arch::asm!("sti");
         }

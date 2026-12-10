@@ -22,6 +22,8 @@ pub mod display {
 
     /// Print the kernel monitor shell prompt and record cursor position.
     pub fn print_prompt() {
+        // SAFETY: Runs in supervisor terminal context with exclusive access to prompt
+        // cursor globals; `HOSTNAME_LEN` and `SHELL_PATH_LEN` are clamped to bounds.
         unsafe {
             vga::set_color(vga::Color::White, vga::Color::Black);
             vga::print_str("ring0@");
