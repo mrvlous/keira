@@ -23,6 +23,7 @@ use crate::user_copy::{
 
 /// Syscall 24: Create an endpoint for communication.
 pub fn handle_socket(arg1: u64, arg2: u64, arg3: u64) -> u64 {
+    // SAFETY: Ring 0 syscall masks interrupts while mutating `SOCKET_TABLE` and `TASKS`.
     unsafe {
         let sock_res = keira_net::socket::create_socket(arg1, arg2, arg3);
         match sock_res {
@@ -56,6 +57,7 @@ pub fn handle_socket(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 
 /// Syscall 25: Initiate a connection on a socket.
 pub fn handle_connect(arg1: u64, arg2: u64, arg3: u64) -> u64 {
+    // SAFETY: `copy_from_user` validates `arg2`; `addr_buf` holds `copy_len` initialized bytes.
     unsafe {
         let fd = arg1 as usize;
         let addr_len = arg3 as usize;
@@ -103,6 +105,7 @@ unsafe fn ensure_open_socket_fd(fd: usize) -> Result<(), u64> {
 
 /// Syscall 26: Mark a socket as passive listener for incoming connections.
 pub fn handle_listen(arg1: u64, _arg2: u64) -> u64 {
+    // SAFETY: Ring 0 syscall masks interrupts while reading `TASKS[CURRENT_TASK_IDX]`.
     match unsafe { ensure_open_socket_fd(arg1 as usize) } {
         Ok(()) => errno_to_ret(crate::user_copy::ENOSYS),
         Err(e) => e,
@@ -111,6 +114,7 @@ pub fn handle_listen(arg1: u64, _arg2: u64) -> u64 {
 
 /// Syscall 27: Accept an incoming connection on a listening socket.
 pub fn handle_accept(arg1: u64, _arg2: u64, _arg3: u64) -> u64 {
+    // SAFETY: Ring 0 syscall masks interrupts while reading `TASKS[CURRENT_TASK_IDX]`.
     match unsafe { ensure_open_socket_fd(arg1 as usize) } {
         Ok(()) => errno_to_ret(crate::user_copy::ENOSYS),
         Err(e) => e,
@@ -121,6 +125,7 @@ pub fn handle_accept(arg1: u64, _arg2: u64, _arg3: u64) -> u64 {
 pub fn handle_tls_connect(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     if arg2 != 0 && (arg1 as usize) < MAX_FDS {
         let fd = arg1 as usize;
+        // SAFETY: `fd < MAX_FDS` was checked and interrupts are masked while reading `TASKS`.
         let sock_id = unsafe {
             let task = &TASKS[CURRENT_TASK_IDX];
             if let Some(t) = task {
@@ -135,6 +140,7 @@ pub fn handle_tls_connect(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         };
 
         let mut host_buf = [0u8; 128];
+        // SAFETY: `read_user_string` checks null, user bounds and page mappings into `host_buf`.
         let len = match unsafe { read_user_string(arg2 as *const u8, &mut host_buf) } {
             Ok(l) => l,
             Err(e) => return errno_to_ret(e),
@@ -144,11 +150,11 @@ pub fn handle_tls_connect(arg1: u64, arg2: u64, arg3: u64) -> u64 {
             Err(_) => return errno_to_ret(EINVAL),
         };
         let allow_insecure = (arg3 & 1) != 0;
-        if unsafe {
+        // SAFETY: `sock_id` belongs to an open socket fd and `host_str` is valid UTF-8.
+        let tls_res = unsafe {
             keira_net::socket::upgrade_socket_tls(sock_id as u64, host_str, allow_insecure)
-        }
-        .is_ok()
-        {
+        };
+        if tls_res.is_ok() {
             return 0;
         }
         return errno_to_ret(EIO);
@@ -156,6 +162,7 @@ pub fn handle_tls_connect(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 
     let host_ptr = arg1 as *const u8;
     let mut host_buf = [0u8; 64];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `host_buf`.
     let len = match unsafe { read_user_string(host_ptr, &mut host_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -177,6 +184,7 @@ pub fn handle_netfilter(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     if cmd == keira_net::filter::NETFILTER_CMD_ADD_RULE && arg2 != 0 {
         let rule_ptr = arg2 as *const u8;
         let mut spec_buf = [0u8; 128];
+        // SAFETY: `read_user_string` checks null, user bounds and page mappings into `spec_buf`.
         let len = match unsafe { read_user_string(rule_ptr, &mut spec_buf) } {
             Ok(l) => l,
             Err(e) => return errno_to_ret(e),
@@ -202,6 +210,7 @@ pub fn handle_netfilter(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         }
     }
 
+    // SAFETY: `sys_netfilter` treats `arg2` as an integer rule index without pointer dereference.
     unsafe { keira_net::filter::sys_netfilter(cmd, arg2, arg3).unwrap_or(errno_to_ret(EINVAL)) }
 }
 
@@ -209,11 +218,13 @@ pub fn handle_netfilter(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 pub fn handle_ping(arg1: u64, _arg2: u64) -> u64 {
     let target_ip_ptr = arg1 as *const u8;
     let mut ip_buf = [0u8; 64];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `ip_buf`.
     let len = match unsafe { read_user_string(target_ip_ptr, &mut ip_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
     };
     if let Ok(target_str) = core::str::from_utf8(&ip_buf[..len]) {
+        // SAFETY: `target_str` is valid UTF-8; Ring 0 serializes network device transmission.
         unsafe {
             match keira_net::icmp::send_ping(target_str) {
                 Ok(rtt_ms) => rtt_ms,
@@ -227,6 +238,7 @@ pub fn handle_ping(arg1: u64, _arg2: u64) -> u64 {
 
 /// Syscall 105: Create an interconnected pair of anonymous sockets.
 pub fn handle_socketpair(domain: u64, socket_type: u64, protocol: u64, sv_ptr: u64) -> u64 {
+    // SAFETY: `validate_user_ptr` verifies `sv_ptr`; `fds` spans 8 bytes and `TASKS` is masked.
     unsafe {
         if let Err(e) = validate_user_ptr(sv_ptr, 8, true) {
             return errno_to_ret(e);
@@ -283,6 +295,7 @@ pub fn handle_socketpair(domain: u64, socket_type: u64, protocol: u64, sv_ptr: u
 pub fn handle_dns_resolve(arg1: u64, arg2: u64) -> u64 {
     let host_ptr = arg1 as *const u8;
     let mut host_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `host_buf`.
     let len = match unsafe { read_user_string(host_ptr, &mut host_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -290,10 +303,12 @@ pub fn handle_dns_resolve(arg1: u64, arg2: u64) -> u64 {
     if len == 0 {
         return errno_to_ret(EINVAL);
     }
+    // SAFETY: `validate_user_ptr` checks `arg2` bounds and writable page mappings for 4 bytes.
     if let Err(e) = unsafe { validate_user_ptr(arg2, 4, true) } {
         return errno_to_ret(e);
     }
     if let Ok(host_str) = core::str::from_utf8(&host_buf[..len]) {
+        // SAFETY: `arg2` was validated writable for 4 bytes and Ring 0 serializes DNS queries.
         unsafe {
             match keira_net::dns::resolve_domain(host_str) {
                 Ok(ip) => {

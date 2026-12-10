@@ -33,6 +33,7 @@ pub fn handle_brk(arg1: u64) -> u64 {
             arg1 as i64
         }
     };
+    // SAFETY: Syscall runs with interrupts masked; `free_and_unmap_page` only unmaps shrunk heap.
     unsafe {
         let task = &mut TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
@@ -75,6 +76,7 @@ pub fn handle_brk(arg1: u64) -> u64 {
 
 /// Syscall 20: Map memory pages into process address space (anonymous or file-backed).
 pub fn handle_mmap(arg1: u64, arg2: u64, arg3: u64, arg4: u64, arg5: u64, arg6: u64) -> u64 {
+    // SAFETY: Syscall runs with interrupts masked; active PML4 and `VMA_TABLE` are serialized.
     unsafe {
         let len = arg2;
         let current_idx = CURRENT_TASK_IDX;
@@ -138,6 +140,7 @@ pub fn handle_mmap(arg1: u64, arg2: u64, arg3: u64, arg4: u64, arg5: u64, arg6: 
 
 /// Syscall 21: Unmap pages from process address space.
 pub fn handle_munmap(arg1: u64, arg2: u64) -> u64 {
+    // SAFETY: Syscall runs with an active identity-mapped PML4 and serialized `VMA_TABLE`.
     unsafe {
         match vmm::sys_munmap(arg1, arg2) {
             Ok(()) => 0,
@@ -148,6 +151,7 @@ pub fn handle_munmap(arg1: u64, arg2: u64) -> u64 {
 
 /// Syscall 31: Set protection on a region of memory.
 pub fn handle_mprotect(arg1: u64, arg2: u64, arg3: u64) -> u64 {
+    // SAFETY: Syscall runs with an active identity-mapped PML4 and serialized `VMA_TABLE`.
     unsafe {
         match vmm::sys_mprotect(arg1, arg2, arg3 as u32) {
             Ok(()) => 0,
@@ -158,6 +162,7 @@ pub fn handle_mprotect(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 
 /// Syscall 32: Give advice about use of memory pages.
 pub fn handle_madvise(arg1: u64, arg2: u64, arg3: u64) -> u64 {
+    // SAFETY: `madvise_pages` validates user virtual address bounds without dereferencing memory.
     unsafe {
         match vmm::madvise_pages(arg1, arg2, arg3 as u32) {
             Ok(()) => 0,
@@ -168,6 +173,7 @@ pub fn handle_madvise(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 
 /// Syscall 83: Synchronize a mapped memory region with storage.
 pub fn handle_msync(arg1: u64, arg2: u64, arg3: u64) -> u64 {
+    // SAFETY: Syscall runs with an active identity-mapped PML4 and serialized `VMA_TABLE`.
     unsafe {
         match vmm::sys_msync(arg1, arg2, arg3 as u32) {
             Ok(()) => 0,

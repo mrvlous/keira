@@ -16,6 +16,7 @@
 /// Kernel-wide resource cleanup hook for exiting or reaped processes.
 /// Automatically closes orphaned sockets and purges stale futex wait slots.
 pub fn syscall_task_cleanup_hook(pid: usize) {
+    // SAFETY: Callers hold `SCHEDULER_LOCK` or `TASKS` exclusivity with valid `pid < MAX_TASKS`.
     unsafe {
         if let Some(ref mut task) = keira_task::scheduler::TASKS[pid] {
             if task.clear_child_tid != 0 {

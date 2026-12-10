@@ -101,11 +101,13 @@ pub static mut SELECT_TELEMETRY: SelectTelemetry = SelectTelemetry {
 
 /// Retrieve snapshot of global select telemetry.
 pub fn get_select_telemetry() -> SelectTelemetry {
+    // SAFETY: `SELECT_TELEMETRY` is read as a `Copy` snapshot in Ring 0 context.
     unsafe { SELECT_TELEMETRY }
 }
 
 /// Reset global select telemetry state (used during unit testing).
 pub fn select_telemetry_reset() {
+    // SAFETY: Test harness resets `SELECT_TELEMETRY` exclusively.
     unsafe {
         SELECT_TELEMETRY = SelectTelemetry::default();
     }
@@ -136,13 +138,14 @@ pub fn handle_select(
             return errno_to_ret(EINVAL);
         }
 
-        if let Err(e) =
-            unsafe { validate_user_ptr(timeout_ptr, core::mem::size_of::<TimeVal>() as u64, false) }
-        {
+        let tv_sz = core::mem::size_of::<TimeVal>() as u64;
+        // SAFETY: `timeout_ptr` is non-null and aligned; `validate_user_ptr` checks readable pages.
+        if let Err(e) = unsafe { validate_user_ptr(timeout_ptr, tv_sz, false) } {
             return errno_to_ret(e);
         }
 
         let mut tv = TimeVal::default();
+        // SAFETY: `tv` is a stack `TimeVal` exclusively borrowed for `TimeVal`-byte writes.
         let tv_slice = unsafe {
             core::slice::from_raw_parts_mut(
                 &mut tv as *mut TimeVal as *mut u8,
@@ -150,6 +153,7 @@ pub fn handle_select(
             )
         };
 
+        // SAFETY: `timeout_ptr` was validated readable above and `tv_slice` spans `tv`.
         if let Err(e) = unsafe { copy_from_user(tv_slice, timeout_ptr) } {
             return errno_to_ret(e);
         }
@@ -186,50 +190,60 @@ pub fn handle_select(
     let mut in_except = FdSet::default();
 
     if readfds_ptr != 0 {
+        // SAFETY: `readfds_ptr` is non-null; `validate_user_ptr` checks writable user pages.
         if let Err(e) = unsafe { validate_user_ptr(readfds_ptr, fd_set_size, true) } {
             return errno_to_ret(e);
         }
+        // SAFETY: `in_read` is a stack `FdSet` exclusively borrowed for `fd_set_size` byte writes.
         let slice = unsafe {
             core::slice::from_raw_parts_mut(
                 &mut in_read as *mut FdSet as *mut u8,
                 fd_set_size as usize,
             )
         };
+        // SAFETY: `readfds_ptr` was validated above and `slice` spans `in_read`.
         if let Err(e) = unsafe { copy_from_user(slice, readfds_ptr) } {
             return errno_to_ret(e);
         }
     }
 
     if writefds_ptr != 0 {
+        // SAFETY: `writefds_ptr` is non-null; `validate_user_ptr` checks writable user pages.
         if let Err(e) = unsafe { validate_user_ptr(writefds_ptr, fd_set_size, true) } {
             return errno_to_ret(e);
         }
+        // SAFETY: `in_write` is a stack `FdSet` exclusively borrowed for `fd_set_size` byte writes.
         let slice = unsafe {
             core::slice::from_raw_parts_mut(
                 &mut in_write as *mut FdSet as *mut u8,
                 fd_set_size as usize,
             )
         };
+        // SAFETY: `writefds_ptr` was validated above and `slice` spans `in_write`.
         if let Err(e) = unsafe { copy_from_user(slice, writefds_ptr) } {
             return errno_to_ret(e);
         }
     }
 
     if exceptfds_ptr != 0 {
+        // SAFETY: `exceptfds_ptr` is non-null; `validate_user_ptr` checks writable user pages.
         if let Err(e) = unsafe { validate_user_ptr(exceptfds_ptr, fd_set_size, true) } {
             return errno_to_ret(e);
         }
+        // SAFETY: `in_except` is a stack `FdSet` borrowed for `fd_set_size` byte writes.
         let slice = unsafe {
             core::slice::from_raw_parts_mut(
                 &mut in_except as *mut FdSet as *mut u8,
                 fd_set_size as usize,
             )
         };
+        // SAFETY: `exceptfds_ptr` was validated above and `slice` spans `in_except`.
         if let Err(e) = unsafe { copy_from_user(slice, exceptfds_ptr) } {
             return errno_to_ret(e);
         }
     }
 
+    // SAFETY: Interrupts are masked during syscall dispatch for `SELECT_TELEMETRY` updates.
     unsafe {
         SELECT_TELEMETRY.total_selects = SELECT_TELEMETRY.total_selects.saturating_add(1);
     }
@@ -268,6 +282,7 @@ pub fn handle_select(
                 break;
             }
 
+            // SAFETY: `fd < MAX_FDS` was checked and interrupts are masked while reading `TASKS`.
             let desc_opt = unsafe {
                 let task_idx = CURRENT_TASK_IDX;
                 match TASKS[task_idx] {
@@ -286,6 +301,7 @@ pub fn handle_select(
             match desc_opt {
                 Some(desc) => {
                     if desc.is_pipe {
+                        // SAFETY: Syscall masks interrupts so `PIPE_TABLE` is not mutated.
                         let (readable, writable, hangup, error) = unsafe {
                             keira_ipc::pipe::query_pipe_readiness(desc.pipe_id, desc.pipe_write)
                         };
@@ -304,17 +320,19 @@ pub fn handle_select(
                         }
                     } else if desc.is_socket {
                         let sock_id = desc.socket_id as u64;
-                        if monitored_read
-                            && unsafe { keira_net::socket::socket_is_readable(sock_id) }
-                        {
-                            out_read.set(fd);
-                            ready_count += 1;
+                        if monitored_read {
+                            // SAFETY: `sock_id` is an open socket; IRQs mask `SOCKET_TABLE`.
+                            if unsafe { keira_net::socket::socket_is_readable(sock_id) } {
+                                out_read.set(fd);
+                                ready_count += 1;
+                            }
                         }
-                        if monitored_write
-                            && unsafe { keira_net::socket::socket_is_writable(sock_id) }
-                        {
-                            out_write.set(fd);
-                            ready_count += 1;
+                        if monitored_write {
+                            // SAFETY: `sock_id` is an open socket; IRQs mask `SOCKET_TABLE`.
+                            if unsafe { keira_net::socket::socket_is_writable(sock_id) } {
+                                out_write.set(fd);
+                                ready_count += 1;
+                            }
                         }
                     } else {
                         if monitored_read {
@@ -335,6 +353,7 @@ pub fn handle_select(
         }
 
         if badf_found {
+            // SAFETY: Interrupts are masked during syscall dispatch for `SELECT_TELEMETRY` updates.
             unsafe {
                 SELECT_TELEMETRY.total_badf_events =
                     SELECT_TELEMETRY.total_badf_events.saturating_add(1);
@@ -348,6 +367,7 @@ pub fn handle_select(
 
         iterations += 1;
         if timeout_ms >= 0 && iterations >= max_iterations {
+            // SAFETY: Interrupts are masked during syscall dispatch for `SELECT_TELEMETRY` updates.
             unsafe {
                 SELECT_TELEMETRY.total_timeouts = SELECT_TELEMETRY.total_timeouts.saturating_add(1);
             }
@@ -361,41 +381,48 @@ pub fn handle_select(
     }
 
     if readfds_ptr != 0 {
+        // SAFETY: `out_read` is an initialized stack `FdSet` valid for `fd_set_size` byte reads.
         let slice = unsafe {
             core::slice::from_raw_parts(
                 &out_read as *const FdSet as *const u8,
                 fd_set_size as usize,
             )
         };
+        // SAFETY: `readfds_ptr` was validated writable above and `slice` spans `out_read`.
         if let Err(e) = unsafe { copy_to_user(readfds_ptr, slice) } {
             return errno_to_ret(e);
         }
     }
 
     if writefds_ptr != 0 {
+        // SAFETY: `out_write` is an initialized stack `FdSet` valid for `fd_set_size` byte reads.
         let slice = unsafe {
             core::slice::from_raw_parts(
                 &out_write as *const FdSet as *const u8,
                 fd_set_size as usize,
             )
         };
+        // SAFETY: `writefds_ptr` was validated writable above and `slice` spans `out_write`.
         if let Err(e) = unsafe { copy_to_user(writefds_ptr, slice) } {
             return errno_to_ret(e);
         }
     }
 
     if exceptfds_ptr != 0 {
+        // SAFETY: `out_except` is an initialized stack `FdSet` valid for `fd_set_size` byte reads.
         let slice = unsafe {
             core::slice::from_raw_parts(
                 &out_except as *const FdSet as *const u8,
                 fd_set_size as usize,
             )
         };
+        // SAFETY: `exceptfds_ptr` was validated writable above and `slice` spans `out_except`.
         if let Err(e) = unsafe { copy_to_user(exceptfds_ptr, slice) } {
             return errno_to_ret(e);
         }
     }
 
+    // SAFETY: Interrupts are masked during syscall dispatch for `SELECT_TELEMETRY` updates.
     unsafe {
         SELECT_TELEMETRY.total_ready_events = SELECT_TELEMETRY
             .total_ready_events

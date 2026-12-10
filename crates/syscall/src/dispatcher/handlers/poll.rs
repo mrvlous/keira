@@ -73,11 +73,13 @@ pub static mut POLL_TELEMETRY: PollTelemetry = PollTelemetry {
 
 /// Retrieve snapshot of global polling telemetry.
 pub fn get_poll_telemetry() -> PollTelemetry {
+    // SAFETY: `POLL_TELEMETRY` is read as a `Copy` snapshot in Ring 0 context.
     unsafe { POLL_TELEMETRY }
 }
 
 /// Reset global polling telemetry (used during test harness reset).
 pub fn poll_telemetry_reset() {
+    // SAFETY: Test harness resets `POLL_TELEMETRY` exclusively.
     unsafe {
         POLL_TELEMETRY = PollTelemetry::default();
     }
@@ -113,6 +115,7 @@ pub fn handle_poll(fds_ptr: u64, nfds: u64, timeout: u64) -> u64 {
     }
 
     let byte_count = (nfds as usize) * core::mem::size_of::<PollFd>();
+    // SAFETY: `fds_ptr` is non-null and aligned; `validate_user_ptr` checks writable pages.
     if let Err(e) = unsafe { validate_user_ptr(fds_ptr, byte_count as u64, true) } {
         return errno_to_ret(e);
     }
@@ -120,6 +123,7 @@ pub fn handle_poll(fds_ptr: u64, nfds: u64, timeout: u64) -> u64 {
     let mut kernel_fds = [PollFd::default(); MAX_POLL_FDS];
     let num_fds = nfds as usize;
 
+    // SAFETY: `kernel_fds` has `MAX_POLL_FDS >= num_fds` elements valid for byte writes.
     let user_slice = unsafe {
         core::slice::from_raw_parts_mut(
             kernel_fds.as_mut_ptr() as *mut u8,
@@ -127,10 +131,12 @@ pub fn handle_poll(fds_ptr: u64, nfds: u64, timeout: u64) -> u64 {
         )
     };
 
+    // SAFETY: `fds_ptr` was validated above and `user_slice` covers `num_fds` `PollFd` entries.
     if let Err(e) = unsafe { copy_from_user(user_slice, fds_ptr) } {
         return errno_to_ret(e);
     }
 
+    // SAFETY: Interrupts are masked during syscall dispatch for `POLL_TELEMETRY` updates.
     unsafe {
         POLL_TELEMETRY.total_polls = POLL_TELEMETRY.total_polls.saturating_add(1);
     }
@@ -156,6 +162,7 @@ pub fn handle_poll(fds_ptr: u64, nfds: u64, timeout: u64) -> u64 {
             if (item.fd as usize) >= MAX_FDS {
                 item.revents = POLLNVAL;
                 ready_count += 1;
+                // SAFETY: Interrupts are masked in syscall context for `POLL_TELEMETRY` updates.
                 unsafe {
                     POLL_TELEMETRY.total_nval_events =
                         POLL_TELEMETRY.total_nval_events.saturating_add(1);
@@ -163,6 +170,7 @@ pub fn handle_poll(fds_ptr: u64, nfds: u64, timeout: u64) -> u64 {
                 continue;
             }
 
+            // SAFETY: `(item.fd as usize) < MAX_FDS` is checked and IRQs mask `TASKS` access.
             let desc_opt = unsafe {
                 let task_idx = CURRENT_TASK_IDX;
                 match TASKS[task_idx] {
@@ -183,6 +191,7 @@ pub fn handle_poll(fds_ptr: u64, nfds: u64, timeout: u64) -> u64 {
                     let mut rev = 0i16;
 
                     if desc.is_pipe {
+                        // SAFETY: Syscall masks interrupts so `PIPE_TABLE` is not mutated.
                         let (readable, writable, hangup, error) = unsafe {
                             keira_ipc::pipe::query_pipe_readiness(desc.pipe_id, desc.pipe_write)
                         };
@@ -194,6 +203,7 @@ pub fn handle_poll(fds_ptr: u64, nfds: u64, timeout: u64) -> u64 {
                         }
                         if hangup {
                             rev |= POLLHUP;
+                            // SAFETY: Interrupts are masked in Ring 0 for `POLL_TELEMETRY` updates.
                             unsafe {
                                 POLL_TELEMETRY.total_hup_events =
                                     POLL_TELEMETRY.total_hup_events.saturating_add(1);
@@ -204,15 +214,17 @@ pub fn handle_poll(fds_ptr: u64, nfds: u64, timeout: u64) -> u64 {
                         }
                     } else if desc.is_socket {
                         let sock_id = desc.socket_id as u64;
-                        if (item.events & POLLIN) != 0
-                            && unsafe { keira_net::socket::socket_is_readable(sock_id) }
-                        {
-                            rev |= POLLIN;
+                        if (item.events & POLLIN) != 0 {
+                            // SAFETY: `sock_id` is an open socket; IRQs mask `SOCKET_TABLE`.
+                            if unsafe { keira_net::socket::socket_is_readable(sock_id) } {
+                                rev |= POLLIN;
+                            }
                         }
-                        if (item.events & POLLOUT) != 0
-                            && unsafe { keira_net::socket::socket_is_writable(sock_id) }
-                        {
-                            rev |= POLLOUT;
+                        if (item.events & POLLOUT) != 0 {
+                            // SAFETY: `sock_id` is an open socket; IRQs mask `SOCKET_TABLE`.
+                            if unsafe { keira_net::socket::socket_is_writable(sock_id) } {
+                                rev |= POLLOUT;
+                            }
                         }
                     } else {
                         if (item.events & POLLIN) != 0 {
@@ -231,6 +243,7 @@ pub fn handle_poll(fds_ptr: u64, nfds: u64, timeout: u64) -> u64 {
                 None => {
                     item.revents = POLLNVAL;
                     ready_count += 1;
+                    // SAFETY: Interrupts are masked during syscall dispatch for `POLL_TELEMETRY`.
                     unsafe {
                         POLL_TELEMETRY.total_nval_events =
                             POLL_TELEMETRY.total_nval_events.saturating_add(1);
@@ -245,6 +258,7 @@ pub fn handle_poll(fds_ptr: u64, nfds: u64, timeout: u64) -> u64 {
 
         iterations += 1;
         if (timeout_ms > 0 || cfg!(test)) && iterations >= max_iterations {
+            // SAFETY: Interrupts are masked during syscall dispatch for `POLL_TELEMETRY` updates.
             unsafe {
                 POLL_TELEMETRY.total_timeouts = POLL_TELEMETRY.total_timeouts.saturating_add(1);
             }
@@ -259,12 +273,14 @@ pub fn handle_poll(fds_ptr: u64, nfds: u64, timeout: u64) -> u64 {
         }
     }
 
+    // SAFETY: Interrupts are masked during syscall dispatch for `POLL_TELEMETRY` updates.
     unsafe {
         POLL_TELEMETRY.total_ready_events = POLL_TELEMETRY
             .total_ready_events
             .saturating_add(ready_count as u64);
     }
 
+    // SAFETY: `kernel_fds` holds `num_fds <= MAX_POLL_FDS` initialized `PollFd` elements.
     let out_slice = unsafe {
         core::slice::from_raw_parts(
             kernel_fds.as_ptr() as *const u8,
@@ -272,6 +288,7 @@ pub fn handle_poll(fds_ptr: u64, nfds: u64, timeout: u64) -> u64 {
         )
     };
 
+    // SAFETY: `fds_ptr` was validated writable above and `out_slice` spans `num_fds` entries.
     if let Err(e) = unsafe { copy_to_user(fds_ptr, out_slice) } {
         return errno_to_ret(e);
     }

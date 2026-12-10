@@ -23,6 +23,7 @@ use crate::user_copy::{
 pub fn handle_kill(arg1: u64, arg2: u64) -> u64 {
     let pid = arg1 as usize;
     let sig = arg2 as u32;
+    // SAFETY: Syscall runs with interrupts masked so `TASKS` and `SIGNAL_HANDLERS` do not race.
     unsafe {
         if send_signal(pid, sig).is_ok() {
             0
@@ -34,6 +35,7 @@ pub fn handle_kill(arg1: u64, arg2: u64) -> u64 {
 
 /// Syscall 64: Examine and change a signal action.
 pub fn handle_sigaction(arg1: u64, arg2: u64, arg3: u64) -> u64 {
+    // SAFETY: `old_handler_ptr` is validated aligned and writable; Ring 0 serializes signals.
     unsafe {
         let sig = arg1 as u32;
         let handler = arg2;
@@ -80,6 +82,7 @@ pub fn handle_sigaction(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 
 /// Syscall 65: Return from signal handler and cleanup stack frame.
 pub fn handle_sigreturn() -> u64 {
+    // SAFETY: Syscall runs with interrupts masked while updating `TASKS[CURRENT_TASK_IDX]`.
     unsafe {
         if let Some(_ctx) = take_saved_sigcontext() {
             0
@@ -97,18 +100,21 @@ pub fn handle_sigprocmask(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     let mut set_val = 0u32;
 
     if !set_ptr.is_null() {
+        // SAFETY: `set_val` is a valid stack `u32` exclusively borrowed for 4-byte writes.
         let set_slice = unsafe {
             core::slice::from_raw_parts_mut(
                 &mut set_val as *mut u32 as *mut u8,
                 core::mem::size_of::<u32>(),
             )
         };
+        // SAFETY: `copy_from_user` checks user bounds and readable pages; `set_slice` is 4 B.
         if unsafe { copy_from_user(set_slice, arg2) }.is_err() {
             return errno_to_ret(EFAULT);
         }
     }
 
     let mut old_set_val = 0u32;
+    // SAFETY: Interrupts are masked for `TASKS`; `old_set` points to valid stack `u32` or null.
     let res = unsafe {
         keira_task::scheduler::sys_sigprocmask(
             how,
@@ -124,12 +130,14 @@ pub fn handle_sigprocmask(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     match res {
         Ok(_) => {
             if !old_set_ptr.is_null() {
+                // SAFETY: `old_set_val` is an initialized stack `u32` valid for reading 4 bytes.
                 let old_slice = unsafe {
                     core::slice::from_raw_parts(
                         &old_set_val as *const u32 as *const u8,
                         core::mem::size_of::<u32>(),
                     )
                 };
+                // SAFETY: `copy_to_user` checks `arg3` and writable pages; `old_slice` is 4 bytes.
                 if unsafe { copy_to_user(arg3, old_slice) }.is_err() {
                     return errno_to_ret(EFAULT);
                 }
@@ -146,13 +154,16 @@ pub fn handle_sigpending(arg1: u64) -> u64 {
     if set_ptr.is_null() {
         return errno_to_ret(EFAULT);
     }
+    // SAFETY: Interrupts are masked in Ring 0 while reading `TASKS[CURRENT_TASK_IDX]`.
     let pending = unsafe { keira_task::scheduler::get_current_pending_signals() };
+    // SAFETY: `pending` is an initialized stack `u32` valid for reading 4 bytes.
     let pending_slice = unsafe {
         core::slice::from_raw_parts(
             &pending as *const u32 as *const u8,
             core::mem::size_of::<u32>(),
         )
     };
+    // SAFETY: `copy_to_user` validates `arg1` bounds and writable pages; `pending_slice` is 4 B.
     if unsafe { copy_to_user(arg1, pending_slice) }.is_err() {
         return errno_to_ret(EFAULT);
     }

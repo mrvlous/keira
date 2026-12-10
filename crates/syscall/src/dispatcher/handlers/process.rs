@@ -59,9 +59,11 @@ pub fn handle_putc(arg1: u64) -> u64 {
 
 /// Syscall 2: Exit user mode / terminate process.
 pub fn handle_exit(arg1: u64) -> u64 {
+    // SAFETY: Syscall runs with interrupts masked so `CURRENT_TASK_IDX` is stable.
     let current_idx = unsafe { CURRENT_TASK_IDX };
     let exit_code = arg1 as i32;
     if current_idx != 0 {
+        // SAFETY: `current_idx` is a valid non-zero task slot and `SCHEDULER_LOCK` is not held.
         unsafe {
             if let Some(ref mut task) = keira_task::scheduler::TASKS[current_idx] {
                 if task.clear_child_tid != 0 {
@@ -84,9 +86,12 @@ pub fn handle_exit(arg1: u64) -> u64 {
 /// Syscall 3: Sleep current thread for specified milliseconds.
 pub fn handle_sleep(arg1: u64) -> u64 {
     let ms = arg1;
+    // SAFETY: `get_uptime_ms` reads the monotonic kernel timer tick counter in Ring 0.
     let start = unsafe { get_uptime_ms() };
     #[cfg(not(test))]
+    // SAFETY: `get_uptime_ms` reads the monotonic kernel timer tick counter in Ring 0.
     while unsafe { get_uptime_ms() }.saturating_sub(start) < ms {
+        // SAFETY: Ring 0 sleep loop safely enables interrupts to yield until the next timer tick.
         unsafe {
             core::arch::asm!("sti; int 32; cli");
         }
@@ -100,6 +105,7 @@ pub fn handle_sleep(arg1: u64) -> u64 {
 
 /// Syscall 4: Retrieve system uptime in milliseconds.
 pub fn handle_uptime() -> u64 {
+    // SAFETY: `get_uptime_ms` reads the monotonic kernel timer tick counter in Ring 0.
     unsafe { get_uptime_ms() }
 }
 
@@ -107,12 +113,14 @@ pub fn handle_uptime() -> u64 {
 pub fn handle_exec(arg1: u64, arg2: u64) -> u64 {
     let filename_ptr = arg1 as *const u8;
     let mut name_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `name_buf`.
     let len = match unsafe { read_user_string(filename_ptr, &mut name_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
     };
 
     if let Ok(filename_str) = core::str::from_utf8(&name_buf[..len]) {
+        // SAFETY: Syscall runs with interrupts masked so `CURRENT_TASK_IDX` is stable.
         let task_id = unsafe { CURRENT_TASK_IDX };
         if !keira_task::security::check_path_access(
             task_id as u64,
@@ -122,7 +130,9 @@ pub fn handle_exec(arg1: u64, arg2: u64) -> u64 {
             return errno_to_ret(EACCES);
         }
 
+        // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
         let euid = unsafe { get_current_euid() };
+        // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
         let egid = unsafe { get_current_egid() };
         if keira_fs::vfs::check_access(filename_str, keira_fs::vfs::X_OK, euid, egid).is_err() {
             return errno_to_ret(EACCES);
@@ -140,6 +150,7 @@ pub fn handle_exec(arg1: u64, arg2: u64) -> u64 {
 
             for (i, storage) in arg_storage.iter_mut().enumerate() {
                 let mut ptr_bytes = [0u8; 8];
+                // SAFETY: `copy_from_user` checks user bounds and readable pages for `ptr_bytes`.
                 if unsafe {
                     copy_from_user(
                         &mut ptr_bytes[..ptr_size],
@@ -157,6 +168,7 @@ pub fn handle_exec(arg1: u64, arg2: u64) -> u64 {
                     if user_str_ptr == 0 {
                         break;
                     }
+                    // SAFETY: `read_user_string` validates bounds and pages into `storage`.
                     if let Ok(l) = unsafe { read_user_string(user_str_ptr as *const u8, storage) } {
                         if let Ok(s) = core::str::from_utf8(&storage[..l]) {
                             arg_slices[i] = s;
@@ -227,6 +239,7 @@ pub fn handle_exec(arg1: u64, arg2: u64) -> u64 {
         }
 
         #[cfg(not(target_arch = "x86"))]
+        // SAFETY: Ring 0 syscall owns `child_pml4` and mapped stack pages before `spawn_user`.
         unsafe {
             let child_pml4 = match vmm::clone_kernel_pml4() {
                 Ok(p) => p,
@@ -327,6 +340,7 @@ pub fn handle_exec(arg1: u64, arg2: u64) -> u64 {
 /// Syscall 13: Wait for specific task termination.
 pub fn handle_wait(arg1: u64) -> u64 {
     let child_id = arg1 as usize;
+    // SAFETY: Called from Ring 0 syscall task context without holding `SCHEDULER_LOCK`.
     unsafe {
         wait_for_task(child_id);
     }
@@ -335,6 +349,7 @@ pub fn handle_wait(arg1: u64) -> u64 {
 
 /// Syscall 14: Get current process identifier.
 pub fn handle_getpid() -> u64 {
+    // SAFETY: Syscall runs with interrupts masked so `CURRENT_TASK_IDX` is stable.
     unsafe { CURRENT_TASK_IDX as u64 }
 }
 
@@ -342,6 +357,7 @@ pub fn handle_getpid() -> u64 {
 pub fn handle_getcwd(arg1: u64, arg2: u64) -> u64 {
     let buf_ptr = arg1;
     let len = arg2;
+    // SAFETY: Interrupts are masked for `TASKS`; `copy_to_user` validates `buf_ptr` before writes.
     unsafe {
         let task = &TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
@@ -422,6 +438,7 @@ pub fn normalize_path(cwd: &str, target: &str, out: &mut [u8]) -> Result<usize, 
 pub fn handle_chdir(arg1: u64) -> u64 {
     let path_ptr = arg1 as *const u8;
     let mut path_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `path_buf`.
     let len = match unsafe { read_user_string(path_ptr, &mut path_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -432,6 +449,7 @@ pub fn handle_chdir(arg1: u64) -> u64 {
         Err(_) => return errno_to_ret(EINVAL),
     };
 
+    // SAFETY: Interrupts are masked in syscall context while updating `TASKS[CURRENT_TASK_IDX]`.
     unsafe {
         let task = &mut TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
@@ -467,6 +485,7 @@ pub fn handle_chdir(arg1: u64) -> u64 {
 
 /// Syscall 30: Fork current process.
 pub fn handle_fork() -> u64 {
+    // SAFETY: Called from Ring 0 syscall entry without `SCHEDULER_LOCK`; `child_pid` is new.
     unsafe {
         match fork_current_task() {
             Ok(child_pid) => {
@@ -503,6 +522,7 @@ pub fn handle_clone_thread(arg1: u64, arg2: u64, arg3: u64, arg4: u64, arg5: u64
         if !ptid.is_multiple_of(4) {
             return errno_to_ret(EFAULT);
         }
+        // SAFETY: `ptid` is non-null and 4-byte aligned; `validate_user_ptr` checks writable pages.
         if let Err(e) = unsafe { validate_user_ptr(ptid, 4, true) } {
             return errno_to_ret(e);
         }
@@ -511,11 +531,13 @@ pub fn handle_clone_thread(arg1: u64, arg2: u64, arg3: u64, arg4: u64, arg5: u64
         if !ctid.is_multiple_of(4) {
             return errno_to_ret(EFAULT);
         }
+        // SAFETY: `ctid` is non-null and 4-byte aligned; `validate_user_ptr` checks writable pages.
         if let Err(e) = unsafe { validate_user_ptr(ctid, 4, true) } {
             return errno_to_ret(e);
         }
     }
 
+    // SAFETY: `ptid` and `ctid` were validated above; `SCHEDULER_LOCK` is not held here.
     unsafe {
         match keira_task::clone_current_task(flags, child_stack, ptid, ctid, newtls) {
             Ok(child_pid) => child_pid as u64,
@@ -529,16 +551,19 @@ pub fn handle_prctl(arg1: u64, arg2: u64) -> u64 {
     let option = arg1 as i32;
     match option {
         15 => {
+            // SAFETY: `validate_user_ptr` checks `arg2` bounds and readable pages for 16 bytes.
             if let Err(e) = unsafe { validate_user_ptr(arg2, 16, false) } {
                 return errno_to_ret(e);
             }
             0
         }
         16 => {
+            // SAFETY: `validate_user_ptr` checks `arg2` bounds and writable pages for 16 bytes.
             if let Err(e) = unsafe { validate_user_ptr(arg2, 16, true) } {
                 return errno_to_ret(e);
             }
             let name = b"keira_task\0";
+            // SAFETY: `arg2` was validated writable for 16 bytes above and `name` fits within it.
             if unsafe { copy_to_user(arg2, name) }.is_ok() {
                 0
             } else {
@@ -551,11 +576,13 @@ pub fn handle_prctl(arg1: u64, arg2: u64) -> u64 {
 
 /// Syscall 60: Get current user ID.
 pub fn handle_getuid() -> u64 {
+    // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
     unsafe { get_current_uid() as u64 }
 }
 
 /// Syscall 61: Set current user ID.
 pub fn handle_setuid(arg1: u64) -> u64 {
+    // SAFETY: Syscall runs with interrupts masked while updating `TASKS[CURRENT_TASK_IDX]`.
     unsafe {
         match set_current_uid(arg1 as u32) {
             Ok(()) => 0,
@@ -566,6 +593,7 @@ pub fn handle_setuid(arg1: u64) -> u64 {
 
 /// Syscall 62: Wait for process status changes.
 pub fn handle_waitpid(arg1: u64, arg2: u64, arg3: u64) -> u64 {
+    // SAFETY: `arg2` is checked aligned and writable; `status` is stack storage without locks.
     unsafe {
         if arg2 != 0 {
             if !arg2.is_multiple_of(4) {
@@ -615,6 +643,7 @@ pub fn handle_waitpid(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 
 /// Syscall 63: Get parent process ID.
 pub fn handle_getppid() -> u64 {
+    // SAFETY: Syscall runs with interrupts masked while reading `TASKS[CURRENT_TASK_IDX]`.
     unsafe {
         let task = &TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
@@ -627,11 +656,13 @@ pub fn handle_getppid() -> u64 {
 
 /// Syscall 68: Get current group ID.
 pub fn handle_getgid() -> u64 {
+    // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
     unsafe { get_current_gid() as u64 }
 }
 
 /// Syscall 69: Set current group ID.
 pub fn handle_setgid(arg1: u64) -> u64 {
+    // SAFETY: Syscall runs with interrupts masked while updating `TASKS[CURRENT_TASK_IDX]`.
     unsafe {
         match set_current_gid(arg1 as u32) {
             Ok(()) => 0,
@@ -642,16 +673,19 @@ pub fn handle_setgid(arg1: u64) -> u64 {
 
 /// Syscall 90: Get effective user ID.
 pub fn handle_geteuid() -> u64 {
+    // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
     unsafe { get_current_euid() as u64 }
 }
 
 /// Syscall 91: Get effective group ID.
 pub fn handle_getegid() -> u64 {
+    // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
     unsafe { get_current_egid() as u64 }
 }
 
 /// Syscall 111: Set process group ID.
 pub fn handle_setpgid(arg1: u64, arg2: u64) -> u64 {
+    // SAFETY: Syscall runs with interrupts masked while updating target `TASKS` pgid.
     unsafe {
         match set_task_pgid(arg1 as usize, arg2 as usize) {
             Ok(()) => 0,
@@ -664,6 +698,7 @@ pub fn handle_setpgid(arg1: u64, arg2: u64) -> u64 {
 
 /// Syscall 112: Get process group ID of current process.
 pub fn handle_getpgrp() -> u64 {
+    // SAFETY: Syscall runs with interrupts masked while reading current task pgid.
     unsafe { get_current_pgid() as u64 }
 }
 
@@ -672,6 +707,7 @@ pub fn handle_getpgid(arg1: u64) -> u64 {
     if arg1 == 0 {
         return handle_getpgrp();
     }
+    // SAFETY: Syscall runs with interrupts masked while reading target `TASKS` pgid.
     unsafe {
         match get_task_pgid(arg1 as usize) {
             Ok(pgid) => pgid as u64,
@@ -683,6 +719,7 @@ pub fn handle_getpgid(arg1: u64) -> u64 {
 
 /// Syscall 114: Create a new session and set process group ID.
 pub fn handle_setsid() -> u64 {
+    // SAFETY: Syscall runs with interrupts masked while updating `TASKS[CURRENT_TASK_IDX]`.
     unsafe {
         match setsid_current() {
             Ok(sid) => sid as u64,

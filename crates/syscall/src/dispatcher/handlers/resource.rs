@@ -29,11 +29,12 @@ pub fn handle_getrlimit(resource: u64, rlim_ptr: u64) -> u64 {
     if rlim_ptr == 0 {
         return errno_to_ret(EFAULT);
     }
-    if let Err(e) =
-        unsafe { validate_user_ptr(rlim_ptr, core::mem::size_of::<RLimit>() as u64, true) }
-    {
+    let rlim_sz = core::mem::size_of::<RLimit>() as u64;
+    // SAFETY: `rlim_ptr` is non-null; `validate_user_ptr` checks user bounds and writable pages.
+    if let Err(e) = unsafe { validate_user_ptr(rlim_ptr, rlim_sz, true) } {
         return errno_to_ret(e);
     }
+    // SAFETY: Interrupts are masked for `TASKS`; `rlim_ptr` was validated writable above.
     unsafe {
         let task_idx = CURRENT_TASK_IDX;
         let rlimit = match TASKS[task_idx] {
@@ -60,24 +61,27 @@ pub fn handle_setrlimit(resource: u64, rlim_ptr: u64) -> u64 {
     if rlim_ptr == 0 {
         return errno_to_ret(EFAULT);
     }
-    if let Err(e) =
-        unsafe { validate_user_ptr(rlim_ptr, core::mem::size_of::<RLimit>() as u64, false) }
-    {
+    let rlim_sz = core::mem::size_of::<RLimit>() as u64;
+    // SAFETY: `rlim_ptr` is non-null; `validate_user_ptr` checks user bounds and readable pages.
+    if let Err(e) = unsafe { validate_user_ptr(rlim_ptr, rlim_sz, false) } {
         return errno_to_ret(e);
     }
     let mut new_limit = RLimit { cur: 0, max: 0 };
+    // SAFETY: `new_limit` is a stack `RLimit` exclusively borrowed for `RLimit`-byte writes.
     let bytes = unsafe {
         core::slice::from_raw_parts_mut(
             &mut new_limit as *mut RLimit as *mut u8,
             core::mem::size_of::<RLimit>(),
         )
     };
+    // SAFETY: `rlim_ptr` was validated readable above and `bytes` spans `new_limit`.
     if let Err(e) = unsafe { copy_from_user(bytes, rlim_ptr) } {
         return errno_to_ret(e);
     }
     if new_limit.cur > new_limit.max {
         return errno_to_ret(EINVAL);
     }
+    // SAFETY: Interrupts are masked in Ring 0 while updating `TASKS[CURRENT_TASK_IDX]`.
     unsafe {
         let task_idx = CURRENT_TASK_IDX;
         let task = match TASKS[task_idx] {
@@ -103,29 +107,30 @@ pub fn handle_prlimit64(pid: u64, resource: u64, new_limit_ptr: u64, old_limit_p
         return errno_to_ret(EINVAL);
     }
 
+    let rlim_sz = core::mem::size_of::<RLimit>() as u64;
     if old_limit_ptr != 0 {
-        if let Err(e) =
-            unsafe { validate_user_ptr(old_limit_ptr, core::mem::size_of::<RLimit>() as u64, true) }
-        {
+        // SAFETY: `old_limit_ptr` is non-null; `validate_user_ptr` checks writable user mappings.
+        if let Err(e) = unsafe { validate_user_ptr(old_limit_ptr, rlim_sz, true) } {
             return errno_to_ret(e);
         }
     }
     if new_limit_ptr != 0 {
-        if let Err(e) = unsafe {
-            validate_user_ptr(new_limit_ptr, core::mem::size_of::<RLimit>() as u64, false)
-        } {
+        // SAFETY: `new_limit_ptr` is non-null; `validate_user_ptr` checks readable user mappings.
+        if let Err(e) = unsafe { validate_user_ptr(new_limit_ptr, rlim_sz, false) } {
             return errno_to_ret(e);
         }
     }
 
     let mut new_limit = RLimit { cur: 0, max: 0 };
     if new_limit_ptr != 0 {
+        // SAFETY: `new_limit` is a stack `RLimit` exclusively borrowed for `RLimit`-byte writes.
         let bytes = unsafe {
             core::slice::from_raw_parts_mut(
                 &mut new_limit as *mut RLimit as *mut u8,
                 core::mem::size_of::<RLimit>(),
             )
         };
+        // SAFETY: `new_limit_ptr` was validated readable above and `bytes` spans `new_limit`.
         if let Err(e) = unsafe { copy_from_user(bytes, new_limit_ptr) } {
             return errno_to_ret(e);
         }
@@ -134,6 +139,7 @@ pub fn handle_prlimit64(pid: u64, resource: u64, new_limit_ptr: u64, old_limit_p
         }
     }
 
+    // SAFETY: Interrupts are masked for `TASKS` access; `old_limit_ptr` was validated above.
     unsafe {
         let current_idx = CURRENT_TASK_IDX;
         let (caller_uid, caller_euid) = match TASKS[current_idx] {

@@ -77,6 +77,7 @@ pub fn handle_open(arg1: u64, arg2: u64) -> u64 {
     }
 
     let mut path_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `path_buf`.
     let len = match unsafe { read_user_string(path_ptr, &mut path_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -88,6 +89,7 @@ pub fn handle_open(arg1: u64, arg2: u64) -> u64 {
 
     let mut resolved_path_buf = [0u8; 128];
     let (target_path, target_len) = if !path_str.starts_with('/') {
+        // SAFETY: Syscall runs with interrupts masked while reading `TASKS[CURRENT_TASK_IDX]`.
         unsafe {
             if let Some(ref t) = TASKS[CURRENT_TASK_IDX] {
                 let current_cwd = core::str::from_utf8(&t.cwd[..t.cwd_len]).unwrap_or("/");
@@ -110,6 +112,7 @@ pub fn handle_open(arg1: u64, arg2: u64) -> u64 {
         (path_str, len)
     };
 
+    // SAFETY: Syscall runs with interrupts masked so `CURRENT_TASK_IDX` is stable.
     let task_id = unsafe { CURRENT_TASK_IDX };
     let mac_mask = if write_mode {
         keira_task::security::MAC_WRITE
@@ -122,7 +125,9 @@ pub fn handle_open(arg1: u64, arg2: u64) -> u64 {
 
     let is_directory = (flags & 0x0001_0000) != 0;
 
+    // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
     let current_euid = unsafe { get_current_euid() };
+    // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
     let current_egid = unsafe { get_current_egid() };
     let desired_access = if (flags & 0x0003) == 2 {
         R_OK | W_OK
@@ -132,6 +137,7 @@ pub fn handle_open(arg1: u64, arg2: u64) -> u64 {
         R_OK
     };
 
+    // SAFETY: Syscall runs with interrupts masked while searching `TASKS[CURRENT_TASK_IDX].fds`.
     let fd_slot = unsafe {
         match &TASKS[CURRENT_TASK_IDX] {
             Some(t) => {
@@ -154,11 +160,15 @@ pub fn handle_open(arg1: u64, arg2: u64) -> u64 {
         if !write_mode && !is_creat {
             return errno_to_ret(ENOENT);
         }
-        if write_mode && unsafe { keira_fs::lock::acquire_lock(target_path, task_id) }.is_err() {
-            return errno_to_ret(EACCES);
+        if write_mode {
+            // SAFETY: Interrupts are masked in Ring 0 so `FILE_LOCKS` access is exclusive.
+            if unsafe { keira_fs::lock::acquire_lock(target_path, task_id) }.is_err() {
+                return errno_to_ret(EACCES);
+            }
         }
         if create_file(target_path).is_err() {
             if write_mode {
+                // SAFETY: Interrupts are masked in Ring 0 so `FILE_LOCKS` access is exclusive.
                 unsafe {
                     keira_fs::lock::release_lock(target_path, task_id);
                 }
@@ -186,14 +196,18 @@ pub fn handle_open(arg1: u64, arg2: u64) -> u64 {
         if is_directory && !target_is_dir {
             return errno_to_ret(ENOTDIR);
         }
-        if write_mode && unsafe { keira_fs::lock::acquire_lock(target_path, task_id) }.is_err() {
-            return errno_to_ret(EACCES);
+        if write_mode {
+            // SAFETY: Interrupts are masked in Ring 0 so `FILE_LOCKS` access is exclusive.
+            if unsafe { keira_fs::lock::acquire_lock(target_path, task_id) }.is_err() {
+                return errno_to_ret(EACCES);
+            }
         }
         if is_trunc {
             let _ = write_file(target_path, &[]);
         }
     }
 
+    // SAFETY: `fd_slot < MAX_FDS` was verified free and interrupts mask `TASKS` access.
     unsafe {
         let task = &mut TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
@@ -272,10 +286,12 @@ pub fn handle_read(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     if len == 0 {
         return 0;
     }
+    // SAFETY: `validate_user_ptr` checks `buf_ptr` user bounds and writable page mappings.
     if let Err(e) = unsafe { validate_user_ptr(buf_ptr, len, true) } {
         return errno_to_ret(e);
     }
 
+    // SAFETY: `fd < MAX_FDS` and `buf_ptr` was validated writable; `frame` is a 4 KiB PMM page.
     unsafe {
         let task = &mut TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
@@ -448,10 +464,12 @@ pub fn handle_write(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     if len == 0 {
         return 0;
     }
+    // SAFETY: `validate_user_ptr` checks `buf_ptr` user bounds and readable page mappings.
     if let Err(e) = unsafe { validate_user_ptr(buf_ptr, len, false) } {
         return errno_to_ret(e);
     }
 
+    // SAFETY: `fd < MAX_FDS` and `buf_ptr` was validated readable; `frame` is a 4 KiB PMM page.
     unsafe {
         let task = &mut TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
@@ -598,6 +616,7 @@ pub fn handle_write(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         let mut written = 0usize;
         while written < len as usize {
             let to_read = (len as usize - written).min(chunk.len());
+            // SAFETY: `buf_ptr` was validated readable above and `to_read <= chunk.len()`.
             if unsafe { copy_from_user(&mut chunk[..to_read], buf_ptr + written as u64) }.is_err() {
                 return if written > 0 {
                     written as u64
@@ -629,6 +648,7 @@ pub fn handle_close(arg1: u64) -> u64 {
     if fd >= MAX_FDS {
         return errno_to_ret(EBADF);
     }
+    // SAFETY: `fd < MAX_FDS` and interrupts are masked across `TASKS`, sockets, pipes and locks.
     unsafe {
         let task = &mut TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
@@ -672,6 +692,7 @@ pub fn handle_lseek(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     if fd >= MAX_FDS {
         return errno_to_ret(EBADF);
     }
+    // SAFETY: `fd < MAX_FDS` and interrupts are masked while updating `TASKS[CURRENT_TASK_IDX]`.
     unsafe {
         let task = &mut TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
@@ -706,6 +727,7 @@ pub fn handle_vmsplice(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 
 /// Syscall 70: Commit buffer cache to disk.
 pub fn handle_sync() -> u64 {
+    // SAFETY: Ring 0 syscall serializes cache writeback and SSE2 `mfence` DMA flushing.
     unsafe {
         let _ = keira_fs::cache::kflushd_step();
         let _ = keira_fs::cache::icache_flush_dirty();
@@ -723,6 +745,7 @@ pub fn handle_fsync(arg1: u64) -> u64 {
     if fd >= MAX_FDS {
         return errno_to_ret(EBADF);
     }
+    // SAFETY: `fd < MAX_FDS` and Ring 0 serializes `TASKS`, cache writeback and DMA flushing.
     unsafe {
         let task = &TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
@@ -749,6 +772,7 @@ pub fn handle_fcntl(arg1: u64, arg2: u64) -> u64 {
     if fd >= MAX_FDS {
         return errno_to_ret(EBADF);
     }
+    // SAFETY: `fd < MAX_FDS` and interrupts are masked across `TASKS`, sockets and pipes.
     unsafe {
         let task = &mut TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
@@ -816,12 +840,14 @@ pub fn handle_ioctl(arg2: u64, arg3: u64) -> u64 {
                 ws_xpixel: 640,
                 ws_ypixel: 400,
             };
+            // SAFETY: `ws` is an initialized stack `Winsize` valid for struct-sized byte reads.
             let ws_bytes = unsafe {
                 core::slice::from_raw_parts(
                     &ws as *const _ as *const u8,
                     core::mem::size_of::<Winsize>(),
                 )
             };
+            // SAFETY: `argp` is non-null; `copy_to_user` checks writable bounds for `ws_bytes`.
             if unsafe { copy_to_user(argp, ws_bytes) }.is_err() {
                 return errno_to_ret(EFAULT);
             }
@@ -829,12 +855,14 @@ pub fn handle_ioctl(arg2: u64, arg3: u64) -> u64 {
         }
         0x5401 => {
             let term = keira_io::tty::get_termios();
+            // SAFETY: `term` is an initialized stack `Termios` valid for struct-sized byte reads.
             let term_bytes = unsafe {
                 core::slice::from_raw_parts(
                     &term as *const _ as *const u8,
                     core::mem::size_of::<keira_io::tty::Termios>(),
                 )
             };
+            // SAFETY: `argp` is non-null; `copy_to_user` checks writable bounds for `term_bytes`.
             if unsafe { copy_to_user(argp, term_bytes) }.is_err() {
                 return errno_to_ret(EFAULT);
             }
@@ -851,12 +879,14 @@ pub fn handle_ioctl(arg2: u64, arg3: u64) -> u64 {
                 c_ispeed: 0,
                 c_ospeed: 0,
             };
+            // SAFETY: `term` is a stack `Termios` exclusively borrowed for struct-sized writes.
             let term_bytes = unsafe {
                 core::slice::from_raw_parts_mut(
                     &mut term as *mut _ as *mut u8,
                     core::mem::size_of::<keira_io::tty::Termios>(),
                 )
             };
+            // SAFETY: `argp` is non-null; `copy_from_user` validates `term_bytes` read bounds.
             if unsafe { copy_from_user(term_bytes, argp) }.is_err() {
                 return errno_to_ret(EFAULT);
             }
@@ -881,12 +911,14 @@ pub fn handle_ioctl(arg2: u64, arg3: u64) -> u64 {
                 psk: [0u8; 64],
                 psk_len: 0,
             };
+            // SAFETY: `req` is a stack `WifiConnectReq` exclusively borrowed for struct writes.
             let req_bytes = unsafe {
                 core::slice::from_raw_parts_mut(
                     &mut req as *mut _ as *mut u8,
                     core::mem::size_of::<WifiConnectReq>(),
                 )
             };
+            // SAFETY: `argp` is non-null; `copy_from_user` checks readable bounds into `req_bytes`.
             if unsafe { copy_from_user(req_bytes, argp) }.is_err() {
                 return errno_to_ret(EFAULT);
             }
@@ -918,6 +950,7 @@ pub fn handle_ioctl(arg2: u64, arg3: u64) -> u64 {
 
 /// Syscall 84: Duplicate open file descriptor.
 pub fn handle_dup(arg1: u64) -> u64 {
+    // SAFETY: `oldfd < MAX_FDS` is checked and interrupts are masked across `TASKS` and FD ops.
     unsafe {
         let oldfd = arg1 as usize;
         if oldfd >= MAX_FDS {
@@ -962,6 +995,7 @@ pub fn handle_dup(arg1: u64) -> u64 {
 
 /// Syscall 85: Duplicate open file descriptor to target fd.
 pub fn handle_dup2(arg1: u64, arg2: u64) -> u64 {
+    // SAFETY: `oldfd` and `newfd` are `< MAX_FDS`; interrupts mask `TASKS`, FDs and file locks.
     unsafe {
         let oldfd = arg1 as usize;
         let newfd = arg2 as usize;
@@ -1048,12 +1082,13 @@ pub fn handle_getdents(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     if count < core::mem::size_of::<Dirent>() {
         return errno_to_ret(EINVAL);
     }
-    if let Err(e) =
-        unsafe { validate_user_ptr(buf_ptr, core::mem::size_of::<Dirent>() as u64, true) }
-    {
+    let dirent_sz = core::mem::size_of::<Dirent>() as u64;
+    // SAFETY: `validate_user_ptr` checks `buf_ptr` user bounds and writable page mappings.
+    if let Err(e) = unsafe { validate_user_ptr(buf_ptr, dirent_sz, true) } {
         return errno_to_ret(e);
     }
 
+    // SAFETY: `fd < MAX_FDS`, `buf_ptr` is validated writable and `Dirent` slice spans one struct.
     unsafe {
         let task = &mut TASKS[CURRENT_TASK_IDX];
         if let Some(t) = task {
@@ -1280,6 +1315,7 @@ pub fn handle_getdents(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 pub fn handle_unlink(arg1: u64) -> u64 {
     let path_ptr = arg1 as *const u8;
     let mut path_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `path_buf`.
     let len = match unsafe { read_user_string(path_ptr, &mut path_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -1291,6 +1327,7 @@ pub fn handle_unlink(arg1: u64) -> u64 {
 
     let mut resolved_path_buf = [0u8; 128];
     let (target_path, _target_len) = if !path_str.starts_with('/') {
+        // SAFETY: Syscall runs with interrupts masked while reading `TASKS[CURRENT_TASK_IDX]`.
         unsafe {
             if let Some(ref t) = TASKS[CURRENT_TASK_IDX] {
                 let current_cwd = core::str::from_utf8(&t.cwd[..t.cwd_len]).unwrap_or("/");
@@ -1313,6 +1350,7 @@ pub fn handle_unlink(arg1: u64) -> u64 {
         (path_str, len)
     };
 
+    // SAFETY: Syscall runs with interrupts masked so `CURRENT_TASK_IDX` is stable.
     let task_id = unsafe { CURRENT_TASK_IDX };
     if !keira_task::security::check_path_access(
         task_id as u64,
@@ -1340,6 +1378,7 @@ pub fn handle_unlink(arg1: u64) -> u64 {
 pub fn handle_mkdir(arg1: u64, _arg2: u64) -> u64 {
     let path_ptr = arg1 as *const u8;
     let mut path_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `path_buf`.
     let len = match unsafe { read_user_string(path_ptr, &mut path_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -1355,6 +1394,7 @@ pub fn handle_mkdir(arg1: u64, _arg2: u64) -> u64 {
 
     let mut resolved_path_buf = [0u8; 128];
     let (target_path, _target_len) = if !path_str.starts_with('/') {
+        // SAFETY: Syscall runs with interrupts masked while reading `TASKS[CURRENT_TASK_IDX]`.
         unsafe {
             if let Some(ref t) = TASKS[CURRENT_TASK_IDX] {
                 let current_cwd = core::str::from_utf8(&t.cwd[..t.cwd_len]).unwrap_or("/");
@@ -1377,6 +1417,7 @@ pub fn handle_mkdir(arg1: u64, _arg2: u64) -> u64 {
         (path_str, len)
     };
 
+    // SAFETY: Syscall runs with interrupts masked so `CURRENT_TASK_IDX` is stable.
     let task_id = unsafe { CURRENT_TASK_IDX };
     if !keira_task::security::check_path_access(
         task_id as u64,
@@ -1392,7 +1433,9 @@ pub fn handle_mkdir(arg1: u64, _arg2: u64) -> u64 {
 
     match keira_fs::vfs::create_dir(target_path) {
         Ok(_) => {
+            // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
             let current_euid = unsafe { get_current_euid() };
+            // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
             let current_egid = unsafe { get_current_egid() };
             let dir_mode = if _arg2 != 0 {
                 (_arg2 as u32) & 0o777
@@ -1421,6 +1464,7 @@ pub fn handle_symlink(arg1: u64, arg2: u64) -> u64 {
     let link_ptr = arg2 as *const u8;
 
     let mut target_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `target_buf`.
     let target_len = match unsafe { read_user_string(target_ptr, &mut target_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -1431,6 +1475,7 @@ pub fn handle_symlink(arg1: u64, arg2: u64) -> u64 {
     };
 
     let mut link_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `link_buf`.
     let link_len = match unsafe { read_user_string(link_ptr, &mut link_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -1446,6 +1491,7 @@ pub fn handle_symlink(arg1: u64, arg2: u64) -> u64 {
 
     let mut resolved_link_buf = [0u8; 128];
     let (target_link_path, _norm_len) = if !link_str.starts_with('/') {
+        // SAFETY: Syscall runs with interrupts masked while reading `TASKS[CURRENT_TASK_IDX]`.
         unsafe {
             if let Some(ref t) = TASKS[CURRENT_TASK_IDX] {
                 let current_cwd = core::str::from_utf8(&t.cwd[..t.cwd_len]).unwrap_or("/");
@@ -1468,6 +1514,7 @@ pub fn handle_symlink(arg1: u64, arg2: u64) -> u64 {
         (link_str, link_len)
     };
 
+    // SAFETY: Syscall runs with interrupts masked so `CURRENT_TASK_IDX` is stable.
     let task_id = unsafe { CURRENT_TASK_IDX };
     if !keira_task::security::check_path_access(
         task_id as u64,
@@ -1504,6 +1551,7 @@ pub fn handle_readlink(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     }
 
     let mut path_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `path_buf`.
     let len = match unsafe { read_user_string(path_ptr, &mut path_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -1515,6 +1563,7 @@ pub fn handle_readlink(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 
     let mut resolved_path_buf = [0u8; 128];
     let (target_path, _norm_len) = if !path_str.starts_with('/') {
+        // SAFETY: Syscall runs with interrupts masked while reading `TASKS[CURRENT_TASK_IDX]`.
         unsafe {
             if let Some(ref t) = TASKS[CURRENT_TASK_IDX] {
                 let current_cwd = core::str::from_utf8(&t.cwd[..t.cwd_len]).unwrap_or("/");
@@ -1537,6 +1586,7 @@ pub fn handle_readlink(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         (path_str, len)
     };
 
+    // SAFETY: Syscall runs with interrupts masked so `CURRENT_TASK_IDX` is stable.
     let task_id = unsafe { CURRENT_TASK_IDX };
     if !keira_task::security::check_path_access(
         task_id as u64,
@@ -1550,6 +1600,7 @@ pub fn handle_readlink(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     match keira_fs::vfs::read_symlink(target_path, &mut kbuf) {
         Ok(bytes_read) => {
             let to_copy = core::cmp::min(bufsiz, bytes_read);
+            // SAFETY: `to_copy <= kbuf.len()` and `copy_to_user` validates `user_buf` pages.
             if let Err(e) = unsafe { copy_to_user(user_buf, &kbuf[..to_copy]) } {
                 return errno_to_ret(e);
             }
@@ -1576,6 +1627,7 @@ pub fn handle_mount(arg1: u64, arg2: u64, arg3: u64, arg4: u64, _arg5: u64) -> u
         return errno_to_ret(EINVAL);
     }
 
+    // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
     let uid = unsafe { get_current_uid() };
     if uid != 0 {
         return errno_to_ret(EPERM);
@@ -1583,6 +1635,7 @@ pub fn handle_mount(arg1: u64, arg2: u64, arg3: u64, arg4: u64, _arg5: u64) -> u
 
     let mut source_buf = [0u8; 128];
     let source_str = if !source_ptr.is_null() {
+        // SAFETY: `read_user_string` checks null, user bounds and page mappings into `source_buf`.
         match unsafe { read_user_string(source_ptr, &mut source_buf) } {
             Ok(l) => match core::str::from_utf8(&source_buf[..l]) {
                 Ok(s) => s,
@@ -1595,6 +1648,7 @@ pub fn handle_mount(arg1: u64, arg2: u64, arg3: u64, arg4: u64, _arg5: u64) -> u
     };
 
     let mut target_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `target_buf`.
     let target_len = match unsafe { read_user_string(target_ptr, &mut target_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -1609,6 +1663,7 @@ pub fn handle_mount(arg1: u64, arg2: u64, arg3: u64, arg4: u64, _arg5: u64) -> u
     }
 
     let mut fstype_buf = [0u8; 32];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `fstype_buf`.
     let fstype_len = match unsafe { read_user_string(fstype_ptr, &mut fstype_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -1625,6 +1680,7 @@ pub fn handle_mount(arg1: u64, arg2: u64, arg3: u64, arg4: u64, _arg5: u64) -> u
 
     let mut resolved_path_buf = [0u8; 128];
     let (target_path, _norm_len) = if !target_str.starts_with('/') {
+        // SAFETY: Syscall runs with interrupts masked while reading `TASKS[CURRENT_TASK_IDX]`.
         unsafe {
             if let Some(ref t) = TASKS[CURRENT_TASK_IDX] {
                 let current_cwd = core::str::from_utf8(&t.cwd[..t.cwd_len]).unwrap_or("/");
@@ -1670,12 +1726,14 @@ pub fn handle_umount(arg1: u64, arg2: u64) -> u64 {
         return errno_to_ret(EINVAL);
     }
 
+    // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
     let uid = unsafe { get_current_uid() };
     if uid != 0 {
         return errno_to_ret(EPERM);
     }
 
     let mut target_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `target_buf`.
     let target_len = match unsafe { read_user_string(target_ptr, &mut target_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -1691,6 +1749,7 @@ pub fn handle_umount(arg1: u64, arg2: u64) -> u64 {
 
     let mut resolved_path_buf = [0u8; 128];
     let (target_path, _norm_len) = if !target_str.starts_with('/') {
+        // SAFETY: Syscall runs with interrupts masked while reading `TASKS[CURRENT_TASK_IDX]`.
         unsafe {
             if let Some(ref t) = TASKS[CURRENT_TASK_IDX] {
                 let current_cwd = core::str::from_utf8(&t.cwd[..t.cwd_len]).unwrap_or("/");
@@ -1737,6 +1796,7 @@ pub fn handle_chmod(arg1: u64, arg2: u64) -> u64 {
     }
 
     let mut path_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `path_buf`.
     let len = match unsafe { read_user_string(path_ptr, &mut path_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -1752,6 +1812,7 @@ pub fn handle_chmod(arg1: u64, arg2: u64) -> u64 {
 
     let mut resolved_path_buf = [0u8; 128];
     let (target_path, _norm_len) = if !path_str.starts_with('/') {
+        // SAFETY: Syscall runs with interrupts masked while reading `TASKS[CURRENT_TASK_IDX]`.
         unsafe {
             if let Some(ref t) = TASKS[CURRENT_TASK_IDX] {
                 let current_cwd = core::str::from_utf8(&t.cwd[..t.cwd_len]).unwrap_or("/");
@@ -1778,6 +1839,7 @@ pub fn handle_chmod(arg1: u64, arg2: u64) -> u64 {
         return errno_to_ret(ENOENT);
     }
 
+    // SAFETY: Syscall runs with interrupts masked so `CURRENT_TASK_IDX` is stable.
     let task_id = unsafe { CURRENT_TASK_IDX };
     if !keira_task::security::check_path_access(
         task_id as u64,
@@ -1787,6 +1849,7 @@ pub fn handle_chmod(arg1: u64, arg2: u64) -> u64 {
         return errno_to_ret(EACCES);
     }
 
+    // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
     let current_euid = unsafe { get_current_euid() };
     let (owner_uid, _, _) = get_metadata(target_path);
 
@@ -1812,6 +1875,7 @@ pub fn handle_chown(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     }
 
     let mut path_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `path_buf`.
     let len = match unsafe { read_user_string(path_ptr, &mut path_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -1827,6 +1891,7 @@ pub fn handle_chown(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 
     let mut resolved_path_buf = [0u8; 128];
     let (target_path, _norm_len) = if !path_str.starts_with('/') {
+        // SAFETY: Syscall runs with interrupts masked while reading `TASKS[CURRENT_TASK_IDX]`.
         unsafe {
             if let Some(ref t) = TASKS[CURRENT_TASK_IDX] {
                 let current_cwd = core::str::from_utf8(&t.cwd[..t.cwd_len]).unwrap_or("/");
@@ -1853,6 +1918,7 @@ pub fn handle_chown(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         return errno_to_ret(ENOENT);
     }
 
+    // SAFETY: Syscall runs with interrupts masked so `CURRENT_TASK_IDX` is stable.
     let task_id = unsafe { CURRENT_TASK_IDX };
     if !keira_task::security::check_path_access(
         task_id as u64,
@@ -1862,6 +1928,7 @@ pub fn handle_chown(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         return errno_to_ret(EACCES);
     }
 
+    // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
     let current_euid = unsafe { get_current_euid() };
 
     // POSIX DAC check: only superuser (EUID 0) may change file owner
@@ -1884,13 +1951,14 @@ pub fn handle_stat(arg1: u64, arg2: u64) -> u64 {
         return errno_to_ret(EINVAL);
     }
 
-    if let Err(e) =
-        unsafe { validate_user_ptr(statbuf_ptr, core::mem::size_of::<KernelStat>() as u64, true) }
-    {
+    let stat_sz = core::mem::size_of::<KernelStat>() as u64;
+    // SAFETY: `statbuf_ptr` is non-null; `validate_user_ptr` checks writable user pages.
+    if let Err(e) = unsafe { validate_user_ptr(statbuf_ptr, stat_sz, true) } {
         return errno_to_ret(e);
     }
 
     let mut path_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `path_buf`.
     let len = match unsafe { read_user_string(path_ptr, &mut path_buf) } {
         Ok(l) => l,
         Err(e) => return errno_to_ret(e),
@@ -1906,6 +1974,7 @@ pub fn handle_stat(arg1: u64, arg2: u64) -> u64 {
 
     let mut resolved_path_buf = [0u8; 128];
     let (target_path, _norm_len) = if !path_str.starts_with('/') {
+        // SAFETY: Syscall runs with interrupts masked while reading `TASKS[CURRENT_TASK_IDX]`.
         unsafe {
             if let Some(ref t) = TASKS[CURRENT_TASK_IDX] {
                 let current_cwd = core::str::from_utf8(&t.cwd[..t.cwd_len]).unwrap_or("/");
@@ -1935,6 +2004,7 @@ pub fn handle_stat(arg1: u64, arg2: u64) -> u64 {
         return errno_to_ret(ENOENT);
     }
 
+    // SAFETY: Syscall runs with interrupts masked so `CURRENT_TASK_IDX` is stable.
     let task_id = unsafe { CURRENT_TASK_IDX };
     if !keira_task::security::check_path_access(
         task_id as u64,
@@ -1967,6 +2037,7 @@ pub fn handle_stat(arg1: u64, arg2: u64) -> u64 {
         st_ctime: 1700000000,
     };
 
+    // SAFETY: `stat` is an initialized stack `KernelStat` valid for struct-sized byte reads.
     let stat_slice = unsafe {
         core::slice::from_raw_parts(
             &stat as *const KernelStat as *const u8,
@@ -1974,6 +2045,7 @@ pub fn handle_stat(arg1: u64, arg2: u64) -> u64 {
         )
     };
 
+    // SAFETY: `statbuf_ptr` was validated writable above and `stat_slice` spans `stat`.
     if let Err(e) = unsafe { copy_to_user(statbuf_ptr, stat_slice) } {
         return errno_to_ret(e);
     }
@@ -1990,12 +2062,13 @@ pub fn handle_fstat(arg1: u64, arg2: u64) -> u64 {
         return errno_to_ret(EBADF);
     }
 
-    if let Err(e) =
-        unsafe { validate_user_ptr(statbuf_ptr, core::mem::size_of::<KernelStat>() as u64, true) }
-    {
+    let stat_sz = core::mem::size_of::<KernelStat>() as u64;
+    // SAFETY: `statbuf_ptr` is non-null; `validate_user_ptr` checks writable user pages.
+    if let Err(e) = unsafe { validate_user_ptr(statbuf_ptr, stat_sz, true) } {
         return errno_to_ret(e);
     }
 
+    // SAFETY: `fd < MAX_FDS` was checked and interrupts mask `TASKS` and credential reads.
     let (st_mode, st_size, st_ino, st_uid, st_gid, st_nlink, st_rdev) = unsafe {
         if let Some(ref t) = TASKS[CURRENT_TASK_IDX] {
             let f = &t.fds[fd];
@@ -2086,6 +2159,7 @@ pub fn handle_fstat(arg1: u64, arg2: u64) -> u64 {
         st_ctime: 1700000000,
     };
 
+    // SAFETY: `stat` is an initialized stack `KernelStat` valid for struct-sized byte reads.
     let stat_slice = unsafe {
         core::slice::from_raw_parts(
             &stat as *const KernelStat as *const u8,
@@ -2093,6 +2167,7 @@ pub fn handle_fstat(arg1: u64, arg2: u64) -> u64 {
         )
     };
 
+    // SAFETY: `statbuf_ptr` was validated writable above and `stat_slice` spans `stat`.
     if let Err(e) = unsafe { copy_to_user(statbuf_ptr, stat_slice) } {
         return errno_to_ret(e);
     }
