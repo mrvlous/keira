@@ -112,6 +112,7 @@ int run_phase1_syscall_fuzzing(int *out_calls) {
             a2 = 1; /* FUTEX_WAKE */
         }
         if (vec == SYS_EPOLL_WAIT) {
+            a3 &= 0xFFFFFFFFULL;
             a4 = 0; /* timeout = 0 */
         }
 

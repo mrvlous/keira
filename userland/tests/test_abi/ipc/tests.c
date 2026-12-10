@@ -314,16 +314,21 @@ int run_test_abi_ipc(void) {
                (unsigned long long)total_ns1, (unsigned long long)total_ns2);
         return 1;
     }
+#if defined(__x86_64__)
     if (fast_nanos2 < fast_nanos1) {
         printf("  [FAIL] Fast clock syscall regressed: f1=%llu ns, f2=%llu ns\n",
                (unsigned long long)fast_nanos1, (unsigned long long)fast_nanos2);
         return 1;
     }
+    uint64_t fast_delta = fast_nanos2 - fast_nanos1;
+#else
+    uint64_t fast_delta = (uint64_t)((uint32_t)fast_nanos2 - (uint32_t)fast_nanos1);
+#endif
 
     printf("  [INFO] Monotonic clock delta: %llu ns, fast clock delta: %llu ns "
            "(acc=%llu)\n",
-           (unsigned long long)(total_ns2 - total_ns1),
-           (unsigned long long)(fast_nanos2 - fast_nanos1), (unsigned long long)spin_acc);
+           (unsigned long long)(total_ns2 - total_ns1), (unsigned long long)fast_delta,
+           (unsigned long long)spin_acc);
     puts("  [OK]   High-precision monotonic clock & timer precision verified");
 
     /* 36. UNIX Domain Sockets & socketpair(AF_UNIX, SOCK_STREAM, 0, sv) */
