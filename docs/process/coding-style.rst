@@ -75,7 +75,7 @@ Assembly (.asm, .inc):
    ; the Free Software Foundation; version 2 of the License.
 
 Python & Shell Scripts (.py, .sh):
----------------------------------
+----------------------------------
 
 .. code-block:: text
 
@@ -88,7 +88,7 @@ Python & Shell Scripts (.py, .sh):
    # the Free Software Foundation; version 2 of the License.
 
 Build Manifests, Kconfig & Config Files (Makefile, Kconfig*, Kbuild*, *.toml, *_defconfig, .*):
-----------------------------------------------------------------------------------------------
+-----------------------------------------------------------------------------------------------
 
 Following the upstream Linux Kernel convention, build manifests, Kconfig/Kbuild descriptors, Cargo manifests, defconfig profiles and repository configuration dotfiles use a concise single-line SPDX tag followed by an empty line without redundant GPL boilerplate:
 
