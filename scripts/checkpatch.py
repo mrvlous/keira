@@ -1,6 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
 
 """Code Style, Commit Message and Patch Verification Utility for Keira Kernel.
 
@@ -188,7 +197,9 @@ def check_commit_msg_file(file_path):
 def check_git_log(rev_range):
     """Validate commit messages across a Git revision or range specification."""
     cmd = ["git", "log", "--format=%H%x1e%B%x1d", rev_range]
-    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False)
+    res = subprocess.run(
+        cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False
+    )
     if res.returncode != 0:
         print(f"ERROR: git log failed: {res.stderr.strip()}", file=sys.stderr)
         return 1

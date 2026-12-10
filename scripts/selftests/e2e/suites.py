@@ -3,6 +3,15 @@
 #
 # Architecture-Specific QEMU E2E Verification Suites
 # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
 
 """Implements bare-metal ISO, x86_64 full and i686 full E2E verification suites."""
 
@@ -153,7 +162,9 @@ def _verify_x86_64_network(proc, mon, api_server, online):
         f"fetch -o /tmp/dl_fw.bin http://10.0.2.2:{port}/download/firmware.bin",
     ):
         mon.send_cmd_wait(proc, cmd, prompt_prefix="keira:/", timeout=10.0, delay=0.6)
-    mon.send_cmd_wait(proc, "cat /tmp/dl_sample.txt", prompt_prefix="keira:/", timeout=6.0, delay=0.3)
+    mon.send_cmd_wait(
+        proc, "cat /tmp/dl_sample.txt", prompt_prefix="keira:/", timeout=6.0, delay=0.3
+    )
 
     expected = {
         "/api/status",
@@ -177,7 +188,11 @@ def _verify_x86_64_network(proc, mon, api_server, online):
     )
     mon.capture_screenshot("net_online_icanhazip", "x86_64")
     ok_ip2, vga_ip2 = mon.send_cmd_wait(
-        proc, "fetch http://api.ipify.org/?format=json", marker='"ip"', timeout=25.0, delay=1.0
+        proc,
+        "fetch http://api.ipify.org/?format=json",
+        marker='"ip"',
+        timeout=25.0,
+        delay=1.0,
     )
     mon.capture_screenshot("net_online_ipify", "x86_64")
     ok_ip3, vga_ip3 = mon.send_cmd_wait(
@@ -185,7 +200,11 @@ def _verify_x86_64_network(proc, mon, api_server, online):
     )
     mon.capture_screenshot("net_online_httpbin", "x86_64")
     mon.send_cmd_wait(
-        proc, "fetch -o /tmp/geo.json http://ip-api.com/json", prompt_prefix="keira:/", timeout=25.0, delay=1.0
+        proc,
+        "fetch -o /tmp/geo.json http://ip-api.com/json",
+        prompt_prefix="keira:/",
+        timeout=25.0,
+        delay=1.0,
     )
     ok_ip4, vga_ip4 = mon.send_cmd_wait(
         proc, "cat /tmp/geo.json", marker='"country"', timeout=10.0, delay=0.5
@@ -258,7 +277,11 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
     ):
         mon.send_cmd_wait(proc, cmd, prompt_prefix="keira:/", timeout=8.0, delay=0.35)
     ok_e4, vga_e4 = mon.send_cmd_wait(
-        proc, "cat /mnt/ext4/e2e_rw/hello.txt", marker="EXT4_PERSIST_KEIRA_2026", timeout=10.0, delay=0.5
+        proc,
+        "cat /mnt/ext4/e2e_rw/hello.txt",
+        marker="EXT4_PERSIST_KEIRA_2026",
+        timeout=10.0,
+        delay=0.5,
     )
     mon.capture_screenshot("ext4_rw_kflushd", "x86_64")
     if not ok_e4:
@@ -274,14 +297,19 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
         proc.kill()
         mon.close()
         return False
-    mon.send_lines(proc, "cat /usr/src/main.c > /tmp/ktest.c\nkcc -o /tmp/kapp /tmp/ktest.c", delay=0.7)
+    mon.send_lines(
+        proc,
+        "cat /usr/src/main.c > /tmp/ktest.c\nkcc -o /tmp/kapp /tmp/ktest.c",
+        delay=0.7,
+    )
     ok_k1, vga_k1 = mon.send_cmd_wait(
         proc, "/tmp/kapp", marker="KCC compilation & execution complete!", timeout=6.0
     )
     mon.send_lines(
         proc,
         "echo 'int add(int a, int b) { return a + b; }' > /tmp/custom.c\n"
-        'echo \'void main(void) { if (add(19, 23) == 42) { printf("KCC_CUSTOM_OK=42\\n"); } else { printf("KCC_CUSTOM_FAIL\\n"); } }\' >> /tmp/custom.c\n'
+        'echo \'void main(void) { if (add(19, 23) == 42) { printf("KCC_CUSTOM_OK=42\\n"); } '
+        'else { printf("KCC_CUSTOM_FAIL\\n"); } }\' >> /tmp/custom.c\n'
         "kcc -o /tmp/custom /tmp/custom.c",
         delay=0.6,
     )
@@ -325,7 +353,11 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
     mon.capture_screenshot("user_tests_abi", "x86_64")
 
     ok_scr, vga_scr = mon.send_cmd_wait(
-        proc, "/bin/sh /etc/test_scripting.sh arg_one", marker="version=0.10.0", timeout=10.0, delay=0.7
+        proc,
+        "/bin/sh /etc/test_scripting.sh arg_one",
+        marker="version=0.10.0",
+        timeout=10.0,
+        delay=0.7,
     )
     if not ok_scr:
         print(f"  [FAIL] test_scripting.sh version=0.10.0 check failed:\n{vga_scr}")
@@ -415,15 +447,28 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
             return False
     mon.capture_screenshot("user_tests", "i686")
 
-    ok_kv32, vga_kv32 = mon.send_cmd_wait(proc, "run /bin/kcc -v", marker="0.10.0", timeout=10.0, delay=0.6)
+    ok_kv32, vga_kv32 = mon.send_cmd_wait(
+        proc, "run /bin/kcc -v", marker="0.10.0", timeout=10.0, delay=0.6
+    )
     ok_kc32, _ = mon.send_cmd_wait(
-        proc, "run /bin/kcc -o /tmp/k32 /usr/src/main.c", timeout=10.0, delay=1.0, prompt_prefix="ring0@keira:"
+        proc,
+        "run /bin/kcc -o /tmp/k32 /usr/src/main.c",
+        timeout=10.0,
+        delay=1.0,
+        prompt_prefix="ring0@keira:",
     )
     ok_k32, vga_k32 = mon.send_cmd_wait(
-        proc, "run /tmp/k32", marker="KCC compilation & execution complete!", timeout=10.0, delay=0.8
+        proc,
+        "run /tmp/k32",
+        marker="KCC compilation & execution complete!",
+        timeout=10.0,
+        delay=0.8,
     )
     if not (ok_kv32 and ok_kc32 and ok_k32):
-        print(f"  [FAIL] i686 KCC execution failed: kv={ok_kv32} kc={ok_kc32} k={ok_k32}\n{vga_kv32}\n{vga_k32}")
+        print(
+            f"  [FAIL] i686 KCC execution failed: "
+            f"kv={ok_kv32} kc={ok_kc32} k={ok_k32}\n{vga_kv32}\n{vga_k32}"
+        )
         proc.kill()
         mon.close()
         return False
@@ -474,14 +519,19 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         if not (ok_ip32 and ok_tls32 and ok_geo32):
             print(
                 f"  [FAIL] i686 public internet HTTP/HTTPS fetch failed! "
-                f"ip32={ok_ip32} tls32={ok_tls32} geo32={ok_geo32}\n{vga_ip32}\n{vga_tls32}\n{vga_geo32}"
+                f"ip32={ok_ip32} tls32={ok_tls32} geo32={ok_geo32}\n"
+                f"{vga_ip32}\n{vga_tls32}\n{vga_geo32}"
             )
             proc.kill()
             mon.close()
             return False
 
     ok_scr32, vga_scr32 = mon.send_cmd_wait(
-        proc, "run /bin/sh /etc/test_scripting.sh arg_one", marker="version=0.10.0", timeout=10.0, delay=1.2
+        proc,
+        "run /bin/sh /etc/test_scripting.sh arg_one",
+        marker="version=0.10.0",
+        timeout=10.0,
+        delay=1.2,
     )
     mon.capture_screenshot("sh_scripting", "i686")
     if not ok_scr32:

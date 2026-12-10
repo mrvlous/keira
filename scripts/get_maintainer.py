@@ -1,6 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
 
 """Subsystem Maintainer Query Utility for Keira Kernel.
 
@@ -46,7 +55,11 @@ def find_maintainers(target_path, sections):
         for pattern in files:
             norm_pattern = pattern.rstrip("/")
             norm_target = target_path.lstrip("./").rstrip("/")
-            if pattern == "*" or fnmatch.fnmatch(norm_target, norm_pattern) or norm_target.startswith(norm_pattern + "/"):
+            if (
+                pattern == "*"
+                or fnmatch.fnmatch(norm_target, norm_pattern)
+                or norm_target.startswith(norm_pattern + "/")
+            ):
                 matched.append((title, entries))
                 break
     return matched

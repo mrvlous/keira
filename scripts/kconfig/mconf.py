@@ -1,6 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
 
 """Interactive Curses Menuconfig Configuration Editor for Keira Kernel.
 
@@ -128,7 +137,10 @@ class MenuconfigTUI:
                     elif isinstance(selected_item, Choice):
                         # Cycle choice selection
                         curr_sel = selected_item.get_selected(self.kconf)
-                        idx_sel = selected_item.items.index(curr_sel) if curr_sel in selected_item.items else -1
+                        if curr_sel in selected_item.items:
+                            idx_sel = selected_item.items.index(curr_sel)
+                        else:
+                            idx_sel = -1
                         next_sel = selected_item.items[(idx_sel + 1) % len(selected_item.items)]
                         for sym in selected_item.items:
                             sym.value = (sym == next_sel)
@@ -166,7 +178,8 @@ class MenuconfigTUI:
 
         win = curses.newwin(max_y - 8, max_x - 10, 4, 5)
         win.box()
-        win.addstr(1, 2, f" Help: {getattr(item, 'prompt', getattr(item, 'name', 'Symbol'))} ", curses.A_BOLD)
+        label = getattr(item, "prompt", getattr(item, "name", "Symbol"))
+        win.addstr(1, 2, f" Help: {label} ", curses.A_BOLD)
 
         lines = help_text.strip().split("\n")
         for idx, line in enumerate(lines[:max_y - 12]):

@@ -1,6 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
 
 """Keira Kernel Kconfig Batch Processor.
 
@@ -17,8 +26,12 @@ from kconfig import Kconfig
 def main():
     parser = argparse.ArgumentParser(description="Keira Kernel Kconfig Batch Processor")
     parser.add_argument("kconfig_file", nargs="?", default="Kconfig", help="Root Kconfig file")
-    parser.add_argument("--defconfig", nargs="?", const="default", help="Generate default configuration")
-    parser.add_argument("--pure-defconfig", action="store_true", help="Generate pure Ring 0 configuration")
+    parser.add_argument(
+        "--defconfig", nargs="?", const="default", help="Generate default configuration"
+    )
+    parser.add_argument(
+        "--pure-defconfig", action="store_true", help="Generate pure Ring 0 configuration"
+    )
     parser.add_argument("--savedefconfig", metavar="FILE", help="Save minimal defconfig")
     parser.add_argument("--oldconfig", action="store_true", help="Validate existing .config")
     parser.add_argument("--autoconf", metavar="FILE", help="Generate autoconf C header")
@@ -55,7 +68,8 @@ def main():
     elif args.savedefconfig:
         kconf.load_config(args.output)
         with open(args.savedefconfig, "w", encoding="utf-8") as f:
-            f.write("# SPDX-License-Identifier: GPL-2.0-only\n\n")
+            f.write("# SPDX-License-Identifier: GPL-2.0-only\n#\n")
+            f.write("# Copyright (C) 2026 Moh. Ananda Firmansyah Putra\n#\n")
             f.write("# Keira Kernel Configuration Baseline (Minimal)\n#\n")
             f.write("# Automatically generated minimal defconfig; non-default overrides.\n\n")
             for name, sym in sorted(kconf.symbols.items()):

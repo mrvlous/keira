@@ -1,6 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
 
 """Autoconf C Header Generator for Keira Kernel.
 
@@ -46,8 +55,9 @@ def main():
                         macros.append(f"#define {key} {val}")
 
     with open(header_path, "w", encoding="utf-8") as f:
-        f.write("/* SPDX-License-Identifier: GPL-2.0-only */\n\n")
-        f.write("/*\n * Automatically generated file; DO NOT EDIT.\n")
+        f.write("/* SPDX-License-Identifier: GPL-2.0-only */\n/*\n")
+        f.write(" * Copyright (C) 2026 Moh. Ananda Firmansyah Putra\n *\n")
+        f.write(" * Automatically generated file; DO NOT EDIT.\n")
         f.write(" * Keira Kernel Configuration Header\n */\n\n")
         f.write("#ifndef _KEIRA_AUTOCONF_H\n#define _KEIRA_AUTOCONF_H\n\n")
         for m in sorted(macros):
