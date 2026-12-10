@@ -34,7 +34,10 @@ pub mod manager {
         total_count: AtomicUsize,
     }
 
+    // SAFETY: Internal CPU depots use per-core `cpu_locks`, global depot uses `IrqSpinLock`,
+    // and slab counters/free-list use atomics protected by `slab_lock`.
     unsafe impl Send for KmemCache {}
+    // SAFETY: All interior state of `KmemCache` is synchronized via locks or atomics.
     unsafe impl Sync for KmemCache {}
 
     impl KmemCache {
@@ -154,11 +157,13 @@ pub mod manager {
                 let _guard = self.cpu_locks[core_id].lock();
                 let (mut act, mut bkp) = unsafe { (*cache_ptr).cpu_depots[core_id].drain() };
                 while let Some(ptr) = act.pop() {
-                    kfree(ptr);
+                    // SAFETY: `ptr` was allocated by `kmalloc` via `refill_magazine`.
+                    unsafe { kfree(ptr) };
                     self.total_count.fetch_sub(1, Ordering::Relaxed);
                 }
                 while let Some(ptr) = bkp.pop() {
-                    kfree(ptr);
+                    // SAFETY: `ptr` was allocated by `kmalloc` via `refill_magazine`.
+                    unsafe { kfree(ptr) };
                     self.total_count.fetch_sub(1, Ordering::Relaxed);
                 }
             }
@@ -167,7 +172,8 @@ pub mod manager {
             let (full_mags, count) = self.global_depot.drain_full();
             for mut mag in full_mags.into_iter().take(count).flatten() {
                 while let Some(ptr) = mag.pop() {
-                    kfree(ptr);
+                    // SAFETY: `ptr` was allocated by `kmalloc` via `refill_magazine`.
+                    unsafe { kfree(ptr) };
                     self.total_count.fetch_sub(1, Ordering::Relaxed);
                 }
             }
@@ -183,7 +189,8 @@ pub mod manager {
 
             while !head.is_null() {
                 let next = unsafe { *(head as *mut *mut u8) };
-                kfree(head);
+                // SAFETY: `head` points to a free slab object previously allocated via `kmalloc`.
+                unsafe { kfree(head) };
                 self.total_count.fetch_sub(1, Ordering::Relaxed);
                 head = next;
             }

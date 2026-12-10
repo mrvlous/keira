@@ -410,6 +410,11 @@ pub mod task {
             run_user_program_with_depth(filename, args, 0)
         }
 
+        /// Executes a user mode ELF program tracking `#!` interpreter recursion depth.
+        ///
+        /// # Safety
+        ///
+        /// Modifies userland address mappings, task memory breaks and drops execution to Ring 3.
         unsafe fn run_user_program_with_depth(
             filename: &str,
             args: &[&str],

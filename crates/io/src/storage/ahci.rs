@@ -170,6 +170,11 @@ pub mod driver {
         core::arch::asm!("mfence", options(nostack, preserves_flags));
     }
 
+    /// Resets and restarts an AHCI port command engine after an error or timeout.
+    ///
+    /// # Safety
+    ///
+    /// Callers must ensure AHCI MMIO is mapped and `port < 32` refers to a valid port register set.
     unsafe fn recover_port_cmd_engine(port: usize) {
         let cmd = read_port(port, PORT_REG_CMD);
         if (cmd & (1 << 0)) != 0 {

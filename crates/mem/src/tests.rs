@@ -48,7 +48,8 @@ fn test_memory_subsystem_e2e_orchestration() {
     let heap_ptr = kmalloc(128);
     assert!(!heap_ptr.is_null());
     assert_eq!(heap_get_active_alloc_count(), 1);
-    kfree(heap_ptr);
+    // SAFETY: `heap_ptr` was allocated by `kmalloc` above.
+    unsafe { kfree(heap_ptr) };
     assert_eq!(heap_get_active_alloc_count(), 0);
 
     // 6. Test Object Cache (Slab)

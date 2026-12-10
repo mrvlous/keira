@@ -23,7 +23,9 @@ pub struct Magazine {
     pub rounds: usize,
 }
 
+// SAFETY: Magazine object pointers are only dereferenced by synchronized slab cache owners.
 unsafe impl Send for Magazine {}
+// SAFETY: Shared access is always guarded by per-CPU or depot `IrqSpinLock`s.
 unsafe impl Sync for Magazine {}
 
 impl Default for Magazine {
@@ -64,13 +66,13 @@ impl Magazine {
         }
     }
 
-    /// Returns  if the magazine contains no objects.
+    /// Returns `true` if the magazine contains no objects.
     #[inline]
     pub const fn is_empty(&self) -> bool {
         self.rounds == 0
     }
 
-    /// Returns  if the magazine is at full capacity.
+    /// Returns `true` if the magazine is at full capacity.
     #[inline]
     pub const fn is_full(&self) -> bool {
         self.rounds == MAGAZINE_CAPACITY
@@ -103,7 +105,9 @@ pub mod depot {
         lock: IrqSpinLock,
     }
 
+    // SAFETY: All accesses to `full_stack`/`empty_stack` acquire `GlobalDepot::lock`.
     unsafe impl Send for GlobalDepot {}
+    // SAFETY: Accesses across cores are serialized by `GlobalDepot::lock`.
     unsafe impl Sync for GlobalDepot {}
 
     impl Default for GlobalDepot {
@@ -223,7 +227,9 @@ pub mod percpu {
         exchanges: AtomicUsize,
     }
 
+    // SAFETY: `CpuDepot` magazines are only accessed under their per-core `IrqSpinLock`.
     unsafe impl Send for CpuDepot {}
+    // SAFETY: Statistics use atomics and magazines are exclusively locked by callers.
     unsafe impl Sync for CpuDepot {}
 
     impl Default for CpuDepot {

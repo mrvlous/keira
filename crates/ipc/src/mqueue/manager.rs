@@ -267,7 +267,7 @@ pub mod table {
     pub unsafe fn find_queue_mut(
         name_or_id: &str,
     ) -> Result<&'static mut PosixMessageQueue, &'static str> {
-        if let Ok(id) = parse_u32(name_or_id) {
+        if let Some(id) = parse_u32(name_or_id) {
             for q in MQUEUE_TABLE.iter_mut() {
                 if q.in_use && q.id == id {
                     return Ok(q);
@@ -284,20 +284,19 @@ pub mod table {
         Err("Specified message queue does not exist")
     }
 
-    #[allow(clippy::result_unit_err)]
-    pub fn parse_u32(s: &str) -> Result<u32, ()> {
+    pub fn parse_u32(s: &str) -> Option<u32> {
         if s.is_empty() {
-            return Err(());
+            return None;
         }
         let mut val: u32 = 0;
         for b in s.bytes() {
             if !b.is_ascii_digit() {
-                return Err(());
+                return None;
             }
-            val = val.checked_mul(10).ok_or(())?;
-            val = val.checked_add((b - b'0') as u32).ok_or(())?;
+            val = val.checked_mul(10)?;
+            val = val.checked_add((b - b'0') as u32)?;
         }
-        Ok(val)
+        Some(val)
     }
 }
 

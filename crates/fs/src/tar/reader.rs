@@ -26,6 +26,11 @@ pub mod bounds {
     }
 
     /// Validates and decodes the USTAR header at `addr` within `[INITRD_START, end)`.
+    ///
+    /// # Safety
+    ///
+    /// `addr` must point to a valid, readable 512-byte USTAR header within `[INITRD_START, end)`
+    /// mapped in the active address space for the `'static` slice lifetime returned.
     pub(crate) unsafe fn read_tar_entry(
         addr: u64,
         end: u64,

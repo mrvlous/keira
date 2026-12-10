@@ -108,9 +108,8 @@ pub mod buffer {
             } else if byte == b'\r' {
                 TEXT_CURSOR_X = 0;
             } else if byte == 0x08 {
-                #[allow(clippy::implicit_saturating_sub)]
-                if TEXT_CURSOR_X > 0 {
-                    TEXT_CURSOR_X -= 1;
+                if let Some(prev_x) = TEXT_CURSOR_X.checked_sub(1) {
+                    TEXT_CURSOR_X = prev_x;
                     #[cfg(target_os = "none")]
                     {
                         let idx = (TEXT_CURSOR_Y * 80 + TEXT_CURSOR_X) as isize;
@@ -145,13 +144,17 @@ pub mod buffer {
         }
     }
 
+    /// Prints `len` characters from a C character buffer to the VGA text console.
+    ///
+    /// # Safety
+    ///
+    /// Callers must ensure `str` points to at least `len` readable bytes valid for the duration
+    /// of the call.
     #[no_mangle]
-    #[allow(clippy::not_unsafe_ptr_arg_deref)]
-    pub extern "C" fn vga_print_n(str: *const core::ffi::c_char, len: u64) {
+    pub unsafe extern "C" fn vga_print_n(str: *const core::ffi::c_char, len: u64) {
         for i in 0..len {
-            unsafe {
-                vga_putchar(*str.offset(i as isize));
-            }
+            // SAFETY: Caller guarantees `str` is valid for `len` bytes.
+            vga_putchar(*str.offset(i as isize));
         }
     }
 

@@ -173,8 +173,6 @@ pub mod telemetry {
 }
 
 pub mod engine {
-    #![allow(static_mut_refs)]
-
     use keira_io::vga;
 
     use crate::filter::bpf::BpfInstruction;

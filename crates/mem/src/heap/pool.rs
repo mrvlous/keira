@@ -94,7 +94,8 @@ pub mod stats {
             if ptr.is_null() {
                 for p in ptrs.iter_mut() {
                     if !p.is_null() {
-                        kfree(*p);
+                        // SAFETY: `*p` was returned by `kmalloc` above.
+                        unsafe { kfree(*p) };
                         *p = core::ptr::null_mut();
                     }
                 }
@@ -104,7 +105,8 @@ pub mod stats {
             if !(ptr as usize).is_multiple_of(16) {
                 for p in ptrs.iter_mut() {
                     if !p.is_null() {
-                        kfree(*p);
+                        // SAFETY: `*p` was returned by `kmalloc` above.
+                        unsafe { kfree(*p) };
                         *p = core::ptr::null_mut();
                     }
                 }
@@ -141,7 +143,8 @@ pub mod stats {
 
         // Phase 3: Free alternating blocks to exercise free-lists
         for i in (0..TEST_BLOCKS).step_by(2) {
-            kfree(ptrs[i]);
+            // SAFETY: `ptrs[i]` was returned by `kmalloc` in Phase 1.
+            unsafe { kfree(ptrs[i]) };
             ptrs[i] = core::ptr::null_mut();
         }
 
@@ -152,7 +155,8 @@ pub mod stats {
             if ptr.is_null() {
                 for p in ptrs.iter_mut() {
                     if !p.is_null() {
-                        kfree(*p);
+                        // SAFETY: `*p` is an active block returned by `kmalloc`.
+                        unsafe { kfree(*p) };
                         *p = core::ptr::null_mut();
                     }
                 }
@@ -164,7 +168,8 @@ pub mod stats {
         // Phase 5: Reclaim all remaining allocations
         for p in ptrs.iter_mut() {
             if !p.is_null() {
-                kfree(*p);
+                // SAFETY: `*p` is an active block returned by `kmalloc`.
+                unsafe { kfree(*p) };
                 *p = core::ptr::null_mut();
             }
         }
@@ -399,9 +404,14 @@ pub mod allocator {
         unsafe { (header as *mut u8).add(HEADER_SIZE) }
     }
 
+    /// Frees a kernel heap block previously allocated by `kmalloc`.
+    ///
+    /// # Safety
+    ///
+    /// If non-null and within the active heap bounds, `ptr` must originate from `kmalloc`
+    /// with an intact `BlockHeader` immediately preceding it.
     #[no_mangle]
-    #[allow(clippy::not_unsafe_ptr_arg_deref)]
-    pub extern "C" fn kfree(ptr: *mut u8) {
+    pub unsafe extern "C" fn kfree(ptr: *mut u8) {
         if ptr.is_null() {
             return;
         }

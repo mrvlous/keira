@@ -71,8 +71,6 @@ pub mod insn {
 }
 
 pub mod map {
-    #![allow(static_mut_refs)]
-
     pub const MAX_BPF_MAPS: usize = 8;
     pub const MAX_MAP_ENTRIES: usize = 16;
 
@@ -231,8 +229,6 @@ pub mod map {
 }
 
 pub mod prog {
-    #![allow(static_mut_refs)]
-
     use crate::filter::bpf::insn::{BpfInstruction, MAX_BPF_INSTRUCTIONS};
 
     pub const MAX_BPF_PROGS: usize = 8;
@@ -397,8 +393,6 @@ pub mod verifier {
 }
 
 pub mod vm {
-    #![allow(static_mut_refs)]
-
     use crate::filter::bpf::insn::*;
     use crate::filter::bpf::map::{create_map_internal, BpfMapType, BPF_MAPS};
     use crate::filter::bpf::prog::{load_program_internal, BpfProgType, BPF_PROGRAMS};

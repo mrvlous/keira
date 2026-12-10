@@ -16,7 +16,7 @@
 pub mod engine {
     use keira_io::vga;
 
-    use crate::autocomplete::word::matcher::find_last_word;
+    use crate::autocomplete::word::find_last_word;
     use crate::state::session::{BUFFER_LEN, INPUT_BUFFER};
 
     pub const COMMANDS_LIST: &[&str] = &[

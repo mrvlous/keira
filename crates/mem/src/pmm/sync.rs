@@ -14,10 +14,12 @@
 //! Physical memory manager synchronization lock and debug assertions.
 
 pub mod guard {
-    use core::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+    #[cfg(debug_assertions)]
+    use core::sync::atomic::AtomicIsize;
+    use core::sync::atomic::{AtomicBool, Ordering};
 
     pub(crate) static PMM_LOCK: AtomicBool = AtomicBool::new(false);
-    #[allow(dead_code)]
+    #[cfg(debug_assertions)]
     pub(crate) static PMM_HOLDER_CORE: AtomicIsize = AtomicIsize::new(-1);
 
     #[cfg(test)]
@@ -53,7 +55,6 @@ pub mod guard {
     }
 
     pub struct PmmGuard {
-        #[allow(dead_code)]
         pub irq_state: bool,
     }
 
@@ -126,6 +127,8 @@ pub mod guard {
             if self.irq_state {
                 keira_arch::cpu::sti();
             }
+            #[cfg(not(target_os = "none"))]
+            let _ = self.irq_state;
         }
     }
 

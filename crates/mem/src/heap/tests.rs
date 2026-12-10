@@ -35,9 +35,8 @@ fn test_kmalloc_kfree_reuse_lifecycle() {
 
     unsafe {
         core::ptr::write_bytes(ptr1, 0xAA, 32);
+        kfree(ptr1);
     }
-
-    kfree(ptr1);
     assert_eq!(heap_get_active_alloc_count(), 0);
     assert_eq!(heap_get_used(), 0);
 
@@ -47,7 +46,7 @@ fn test_kmalloc_kfree_reuse_lifecycle() {
     assert_eq!(heap_get_active_alloc_count(), 1);
     assert_eq!(heap_get_used(), used_after_alloc);
 
-    kfree(ptr2);
+    unsafe { kfree(ptr2) };
     assert_eq!(heap_get_active_alloc_count(), 0);
 }
 
@@ -61,13 +60,15 @@ fn test_double_free_rejection() {
     assert!(!ptr.is_null());
     assert_eq!(heap_get_active_alloc_count(), 1);
 
-    kfree(ptr);
-    assert_eq!(heap_get_active_alloc_count(), 0);
+    unsafe {
+        kfree(ptr);
+        assert_eq!(heap_get_active_alloc_count(), 0);
 
-    kfree(ptr);
-    assert_eq!(heap_get_active_alloc_count(), 0);
+        kfree(ptr);
+        assert_eq!(heap_get_active_alloc_count(), 0);
 
-    kfree(ptr);
+        kfree(ptr);
+    }
     assert_eq!(heap_get_active_alloc_count(), 0);
 }
 
@@ -84,9 +85,8 @@ fn test_magic_canary_corruption_rejection() {
     let header = unsafe { ptr.sub(HEADER_SIZE) as *mut BlockHeader };
     unsafe {
         (*header).magic = 0xDEADBEEF;
+        kfree(ptr);
     }
-
-    kfree(ptr);
     assert_eq!(heap_get_active_alloc_count(), 1);
 }
 
@@ -107,17 +107,19 @@ fn test_segregated_size_classes_independence() {
     assert!(!p4096.is_null());
     assert_eq!(heap_get_active_alloc_count(), 4);
 
-    kfree(p64);
+    unsafe { kfree(p64) };
     assert_eq!(heap_get_active_alloc_count(), 3);
 
     let p64_again = kmalloc(64);
     assert_eq!(p64, p64_again);
     assert_eq!(heap_get_active_alloc_count(), 4);
 
-    kfree(p16);
-    kfree(p64_again);
-    kfree(p512);
-    kfree(p4096);
+    unsafe {
+        kfree(p16);
+        kfree(p64_again);
+        kfree(p512);
+        kfree(p4096);
+    }
     assert_eq!(heap_get_active_alloc_count(), 0);
     assert_eq!(heap_get_used(), 0);
 }
@@ -135,9 +137,8 @@ fn test_large_allocation_lifecycle() {
 
     unsafe {
         core::ptr::write_bytes(ptr, 0x55, 8192);
+        kfree(ptr);
     }
-
-    kfree(ptr);
     assert_eq!(heap_get_active_alloc_count(), 0);
     assert_eq!(heap_get_used(), 0);
 }
@@ -148,10 +149,12 @@ fn test_invalid_pointer_free_safety() {
     let mut buffer = [0u8; 8192];
     heap_init(buffer.as_mut_ptr(), buffer.len());
 
-    kfree(core::ptr::null_mut());
-    let mut dummy = 42u8;
-    kfree(&mut dummy as *mut u8);
-    kfree(0x1234_5678 as *mut u8);
+    unsafe {
+        kfree(core::ptr::null_mut());
+        let mut dummy = 42u8;
+        kfree(&mut dummy as *mut u8);
+        kfree(0x1234_5678 as *mut u8);
+    }
     assert_eq!(heap_get_active_alloc_count(), 0);
 }
 
@@ -175,7 +178,7 @@ fn test_heap_telemetry_calculation() {
     assert!(used_after >= 128);
     assert_eq!(active_after, 1);
 
-    kfree(p);
+    unsafe { kfree(p) };
     let (_, used_end, _, _, active_end, _) = heap_get_telemetry();
     assert_eq!(used_end, 0);
     assert_eq!(active_end, 0);
