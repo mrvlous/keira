@@ -29,17 +29,17 @@ In accordance with UNIX purity and the Keira v0.8.0 milestone roadmap, synchrono
      - Pipe Readiness Transitions
      - Verifies writable readiness on write end and non-readable status on empty read end, followed by readability upon write
    * - **Test 2**
-     - Multi-Descriptor Bitmask Multiplexing
-     - Tests concurrent multiplexing across multiple distinct pipes and validates bitmask filtering
+     - Unopened Descriptor Error (``EBADF``)
+     - Asserts that unopened descriptors in ``fd_set`` return ``-1`` with ``errno == EBADF`` without kernel faults
    * - **Test 3**
-     - Zero-Timeout Non-Blocking
-     - Asserts immediate return without sleeping when ``struct timeval`` is configured to 0 seconds and 0 microseconds
+     - Microsecond Timeout Expiration
+     - Asserts that a 5 millisecond ``select()`` on an idle pipe reader returns ``0`` with cleared bitmasks
    * - **Test 4**
-     - Closed Pipe Handoff (``EOF``)
-     - Verifies that closing a pipe write end correctly flags readability to allow child processes to detect EOF
+     - Null Bitmask Sleep
+     - Verifies high-resolution sleep via ``select(0, NULL, NULL, NULL, &tv)`` with a 2 millisecond timeout
    * - **Test 5**
-     - Descriptor Boundary & Error Safety (``EBADF``)
-     - Asserts that invalid descriptors or negative descriptor bounds return ``EBADF`` without kernel faults
+     - Closed Pipe Handoff (``EOF``)
+     - Verifies that closing a pipe write end correctly flags readability to allow readers to detect EOF
 
 3. Usage Examples
 =================
@@ -50,19 +50,22 @@ Executing Full Select Test Battery
 .. code-block:: bash
 
    keira:/# test_select
+   ==================================================
+   Keira Kernel POSIX select() Subsystem Verification
+   ==================================================
    [TEST 1] Select readiness transitions on anonymous pipe...
-     [PASS] Empty pipe correctly reported writable and not readable
-     [PASS] Pipe reader correctly reported readable after write
-     [PASS] Drain read succeeded
-   [TEST 2] Multi-descriptor bitmask multiplexing...
-     [PASS] Multiplexed select correctly detected only pipe B readable
-   [TEST 3] Zero timeout non-blocking select...
-     [PASS] Zero-timeout select on empty pipe returned 0 immediately
-   [TEST 4] EOF and hangup handling on closed pipe writer...
-     [PASS] Closed writer pipe correctly reported readable for EOF detection
-   [TEST 5] Invalid file descriptor and boundary rejection (EBADF)...
-     [PASS] Invalid descriptor correctly rejected with EBADF
-   [SUMMARY] All 5 select() tests PASSED!
+     [OK] Pipe readiness transitions verified
+   [TEST 2] EBADF error on unopened descriptor...
+     [OK] Unopened descriptor EBADF rejection verified
+   [TEST 3] Microsecond timeout expiration on idle descriptor...
+     [OK] Timeout expiration verified
+   [TEST 4] High-resolution sleep via select(0, NULL, NULL, NULL, &tv)...
+     [OK] Null bitmask sleep verified
+   [TEST 5] Pipe EOF hangup detection on writer close...
+     [OK] Pipe EOF hangup verified
+   ==================================================
+   [DONE] All POSIX select test cases PASSED.
+   ==================================================
 
 Executing Via Canonical Symlink
 -------------------------------

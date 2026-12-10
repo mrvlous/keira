@@ -17,6 +17,7 @@ Subtopics & Specifications
    id
    init
    kill
+   mount
    pmap
    poweroff
    ps
@@ -25,5 +26,6 @@ Subtopics & Specifications
    sleep
    su
    sysinfo
+   umount
    uname
    whoami

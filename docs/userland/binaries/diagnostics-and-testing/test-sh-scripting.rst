@@ -25,14 +25,14 @@ Introduced in Milestone 61, this test suite verifies that ``sh`` correctly evalu
    Keira Kernel - Shell Scripting Engine Conformance Suite
    ======================================================================
    [TEST 1] Testing variable assignment and interpolation...
-     [PASS] Variable assignment and expansion verified
+     [OK]   Variable assignment and expansion verified
    [TEST 2] Testing conditional branching (if-then-elif-else-fi)...
-     [PASS] Multi-branch conditional logic verified
+     [OK]   Multi-branch conditional logic verified
    [TEST 3] Testing iterative for loop (for-in-do-done)...
-     [PASS] For loop word iteration verified
+     [OK]   For loop word iteration verified
    [TEST 4] Testing iterative while loop (while-do-done)...
-     [PASS] While loop execution verified
+     [OK]   While loop execution verified
    [TEST 5] Executing canonical script file /etc/test_scripting.sh...
-     [PASS] Script file execution completed with status 0
+     [OK]   Script file execution completed with status 0
    ======================================================================
-   [SUCCESS] All 5 shell scripting engine tests passed cleanly!
+   [DONE] All 5 shell scripting engine tests PASSED.

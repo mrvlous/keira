@@ -19,8 +19,8 @@ Initialization & Teardown
    int io_uring_queue_init(uint32_t entries, struct io_uring *ring, uint32_t flags);
    void io_uring_queue_exit(struct io_uring *ring);
 
-* ``io_uring_queue_init()``: Invokes ``sys_io_uring_setup`` (Syscall 80) to allocate kernel ring instances and binds the userspace pointers to the mapped SQ and CQ memory pages.
-* ``io_uring_queue_exit()``: Closes the ring file descriptor via ``sys_close`` (Syscall 6), signaling the kernel to clean up virtual memory mappings and reclaim physical frames.
+* ``io_uring_queue_init()``: Invokes ``SYS_IO_URING_SETUP`` (Syscall 38) to allocate kernel ring instances and binds the userspace pointers to the mapped SQ and CQ memory pages.
+* ``io_uring_queue_exit()``: Closes the ring file descriptor via ``sys_close`` (Syscall 9), signaling the kernel to clean up virtual memory mappings and reclaim physical frames.
 
 Submission Queue Management
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -31,7 +31,7 @@ Submission Queue Management
    int io_uring_submit(struct io_uring *ring);
 
 * ``io_uring_get_sqe()``: Returns a pointer to the next available SQE in the submission ring, automatically zeroing its payload and incrementing the internal tail pointer.
-* ``io_uring_submit()``: Calculates pending submission count and triggers kernel processing via ``sys_io_uring_enter`` (Syscall 81).
+* ``io_uring_submit()``: Calculates pending submission count and triggers kernel processing via ``SYS_IO_URING_ENTER`` (Syscall 39).
 
 Completion Queue Harvesting
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~

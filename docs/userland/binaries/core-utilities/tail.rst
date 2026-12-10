@@ -3,7 +3,7 @@
 tail Freestanding Core Utility
 ==============================
 
-The ``tail`` executable (``/bin/tail``) is a freestanding Ring 3 core utility that outputs the last part (default 10 lines or a specified number of lines or bytes) of files or standard input streams.
+The ``tail`` executable (``/bin/tail``) is a freestanding Ring 3 core utility that outputs the last part (default 10 lines or a specified number of lines) of files or standard input streams.
 
 1. Architectural Purpose
 ========================
@@ -25,17 +25,8 @@ As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``tail`` provide
      - Long Option
      - Description
    * - ``-n <N>``
-     - ``--lines=<N>``
-     - Print the last N lines (default: 10)
-   * - ``-c <N>``
-     - ``--bytes=<N>``
-     - Print the last N bytes
-   * - ``-q``
-     - ``--quiet``
-     - Never print file header banners
-   * - ``-v``
-     - ``--verbose``
-     - Always print file header banners
+     - *N/A*
+     - Print the last N lines (default: 10; also accepts ``-<N>``)
    * - ``-h``
      - ``--help``
      - Display usage summary and exit with status 0
@@ -52,10 +43,6 @@ Slicing File Suffixes
    keira:/# tail -n 2 /etc/hosts
    ::1		localhost
    10.0.2.15	keira
-
-   # Extracting the last 15 bytes:
-   keira:/# tail -c 15 /etc/hostname
-   keira
 
 Log Inspection
 --------------

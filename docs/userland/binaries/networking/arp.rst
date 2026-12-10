@@ -25,11 +25,11 @@ ARP neighbor table inspection in Keira adheres to strict separation of concerns 
      - Long Option
      - Description
    * - ``-a``
-     - None
+     - ``--all``
      - Displays all neighbor cache entries (default)
    * - ``-n``
-     - None
-     - Displays numerical IP addresses
+     - ``--numeric``
+     - Displays numerical IP addresses (do not resolve hostnames)
    * - ``-h``
      - ``--help``
      - Displays usage summary and exits with status 0
@@ -41,9 +41,9 @@ ARP neighbor table inspection in Keira adheres to strict separation of concerns 
 
    # Display ARP neighbor cache:
    keira:/# arp
-   IP address       HW type     Flags       HW address            Mask     Device
-   10.0.2.2         0x1         0x2         52:54:00:12:34:56     *        eth0
-   10.0.2.3         0x1         0x2         52:54:00:12:34:57     *        eth0
+   Address                  HWtype  HWaddress           Flags Mask            Iface
+   10.0.2.2                 ether   52:54:00:12:34:56   C     *               eth0
+   10.0.2.3                 ether   52:54:00:12:34:57   C     *               eth0
 
 4. Technical Specifications
 ===========================

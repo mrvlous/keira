@@ -26,4 +26,4 @@ File Status Flags & Control Operations
 * ``O_NONBLOCK``: Non-blocking mode where ``read`` and ``write`` return ``EAGAIN`` or ``EWOULDBLOCK`` instead of suspending the task when data is unavailable.
 * ``O_APPEND``: File write operations automatically seek to the current file end before appending data.
 * ``O_CLOEXEC``: File descriptors flagged with close-on-exec are automatically closed upon successful ``execve`` system calls.
-* Descriptor flags and status are configured at runtime via ``fcntl(fd, cmd, arg)`` (Syscall 55).
+* Descriptor flags and status are configured at runtime via ``fcntl(fd, cmd, arg)`` (Syscall 72).

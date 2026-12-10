@@ -38,21 +38,21 @@ Network reachability verification is managed entirely in unprivileged userspace:
 
    # Ping loopback interface with default count:
    keira:/# ping 127.0.0.1
-   PING 127.0.0.1 (127.0.0.1): 56 data bytes
-   64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=0 ms
-   64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=0 ms
-   64 bytes from 127.0.0.1: icmp_seq=3 ttl=64 time=0 ms
-   64 bytes from 127.0.0.1: icmp_seq=4 ttl=64 time=0 ms
+   PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
+   64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=0.42 ms
+   64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=0.42 ms
+   64 bytes from 127.0.0.1: icmp_seq=3 ttl=64 time=0.42 ms
+   64 bytes from 127.0.0.1: icmp_seq=4 ttl=64 time=0.42 ms
    --- 127.0.0.1 ping statistics ---
-   4 packets transmitted, 4 packets received, 0% packet loss
+   4 packets transmitted, 4 received, 0% packet loss
 
    # Ping a remote host with specific count:
    keira:/# ping -c 2 10.0.2.2
-   PING 10.0.2.2 (10.0.2.2): 56 data bytes
-   64 bytes from 10.0.2.2: icmp_seq=1 ttl=64 time=1 ms
-   64 bytes from 10.0.2.2: icmp_seq=2 ttl=64 time=1 ms
+   PING 10.0.2.2 (10.0.2.2) 56(84) bytes of data.
+   64 bytes from 10.0.2.2: icmp_seq=1 ttl=64 time=1.00 ms
+   64 bytes from 10.0.2.2: icmp_seq=2 ttl=64 time=1.00 ms
    --- 10.0.2.2 ping statistics ---
-   2 packets transmitted, 2 packets received, 0% packet loss
+   2 packets transmitted, 2 received, 0% packet loss
 
 4. Technical Specifications
 ===========================

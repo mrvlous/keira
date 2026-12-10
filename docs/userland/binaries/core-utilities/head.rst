@@ -3,7 +3,7 @@
 head Freestanding Core Utility
 ==============================
 
-The ``head`` executable (``/bin/head``) is a freestanding Ring 3 core utility that outputs the first part (default 10 lines or a specified number of lines or bytes) of files or standard input streams.
+The ``head`` executable (``/bin/head``) is a freestanding Ring 3 core utility that outputs the first part (default 10 lines or a specified number of lines) of files or standard input streams.
 
 1. Architectural Purpose
 ========================
@@ -11,8 +11,8 @@ The ``head`` executable (``/bin/head``) is a freestanding Ring 3 core utility th
 As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``head`` enables prefix stream slicing:
 
 1. **Ring 3 Privilege Isolation**: Executes entirely in unprivileged userspace, reading input via ``sys_read`` and emitting stream data to stdout.
-2. **Flexible Truncation**: Supports line-based prefix extraction (``-n <lines>``) as well as byte-based truncation (``-c <bytes>``).
-3. **Multi-File Header Headers**: When operating on multiple file arguments, cleanly renders header separators unless suppressed with quiet mode (``-q``).
+2. **Flexible Line Truncation**: Supports line-based prefix extraction via ``-n <lines>`` or numeric shorthand ``-<lines>``.
+3. **Multi-File Headers**: When operating on multiple file arguments, prints ``==> <file> <==`` header separators before each file.
 
 2. Command-Line Options
 =======================
@@ -25,17 +25,8 @@ As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``head`` enables
      - Long Option
      - Description
    * - ``-n <N>``
-     - ``--lines=<N>``
-     - Print the first N lines (default: 10)
-   * - ``-c <N>``
-     - ``--bytes=<N>``
-     - Print the first N bytes
-   * - ``-q``
-     - ``--quiet``
-     - Never print file header banners
-   * - ``-v``
-     - ``--verbose``
-     - Always print file header banners
+     - *N/A*
+     - Print the first N lines (default: 10; also accepts ``-<N>``)
    * - ``-h``
      - ``--help``
      - Display usage summary and exit with status 0
@@ -53,9 +44,8 @@ Slicing File Prefixes
    127.0.0.1	localhost
    ::1		localhost
 
-   # Reading the first 16 bytes:
-   keira:/# head -c 16 /tmp/main.c
-   /* Keira Compreh
+   # Using numeric shorthand for the first 5 lines:
+   keira:/# head -5 /tmp/main.c
 
 Pipeline Truncation
 -------------------

@@ -10,8 +10,8 @@ The ``kill`` executable (``/bin/kill``) is a freestanding Ring 3 core utility th
 
 Signal transmission is delegated to userspace, utilizing the standard ``sys_kill(pid, sig)`` system call vector:
 
-1. **POSIX Signal Delivery**: Dispatches signals to target process IDs via vector 18 (``sys_kill``).
-2. **Signal Number and Name Resolution**: Resolves numeric signals (e.g. ``9``, ``15``) and textual signal identifiers (e.g. ``SIGTERM``, ``SIGKILL``, ``SIGINT``, ``SIGHUP``).
+1. **POSIX Signal Delivery**: Dispatches signals to target process IDs via vector 22 (``sys_kill``).
+2. **Numeric Signal Specification**: Accepts numeric signal arguments (e.g. ``-9``, ``-15``), defaulting to ``SIGTERM`` (15).
 3. **Signal Table Listing**: Supports ``-l``/``--list`` to inspect supported signals and their associated numeric values.
 
 2. Command-Line Options
@@ -26,10 +26,7 @@ Signal transmission is delegated to userspace, utilizing the standard ``sys_kill
      - Description
    * - ``-<sig>``
      - *N/A*
-     - Sends signal ``<sig>`` (numeric or name like ``-9`` or ``-TERM``)
-   * - ``-s <sig>``
-     - ``--signal <sig>``
-     - Explicitly specifies signal number or signal name
+     - Sends numeric signal ``<sig>`` (default: 15 for ``SIGTERM``)
    * - ``-l``
      - ``--list``
      - Lists all supported signal names and values
@@ -47,13 +44,12 @@ Signal transmission is delegated to userspace, utilizing the standard ``sys_kill
 
    # Force kill process 42 (SIGKILL 9):
    keira:/# kill -9 42
-   keira:/# kill -KILL 42
 
    # List all available signals:
    keira:/# kill -l
-    1) SIGHUP       2) SIGINT       3) SIGQUIT      9) SIGKILL
-   10) SIGUSR1     11) SIGSEGV     12) SIGUSR2     13) SIGPIPE
-   14) SIGALRM     15) SIGTERM
+    1) SIGHUP       2) SIGINT       3) SIGQUIT      6) SIGABRT
+    9) SIGKILL     11) SIGSEGV     13) SIGPIPE     14) SIGALRM
+   15) SIGTERM     17) SIGCHLD     18) SIGCONT     19) SIGSTOP
 
 4. Technical Specifications
 ===========================
@@ -61,4 +57,4 @@ Signal transmission is delegated to userspace, utilizing the standard ``sys_kill
 - **Source Path**: ``userland/procutils/kill.c``
 - **Binary Location**: ``/bin/kill``
 - **Privilege Level**: Ring 3 unprivileged
-- **System Call**: ``sys_kill`` (vector 18)
+- **System Call**: ``sys_kill`` (vector 22)

@@ -19,16 +19,7 @@ Pipe verification exercises the dynamic IPC subsystem (``crates/ipc``) from user
 2. Command-Line Options
 =======================
 
-.. list-table::
-   :header-rows: 1
-   :widths: 10 11 46
-
-   * - Option
-     - Long Option
-     - Description
-   * - ``-h``
-     - ``--help``
-     - Displays usage summary and exits with status 0
+This test does not parse command-line options.
 
 3. Usage Examples
 =================
@@ -54,7 +45,7 @@ Pipe verification exercises the dynamic IPC subsystem (``crates/ipc``) from user
      [OK] EPIPE error and broken pipe handling validated
 
    ----------------------------------------
-   Test Suite Result: [PASSED] (5/5 tests successful)
+   [DONE] All 5 anonymous pipe tests PASSED.
 
 4. Technical Specifications
 ===========================

@@ -11,7 +11,7 @@ The ``sleep`` executable (``/bin/sleep``) is a freestanding Ring 3 core utility 
 As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``sleep`` introduces deterministic process timing and synchronization:
 
 1. **Ring 3 Privilege Isolation**: Executes entirely in unprivileged userspace, delegating sleep intervals to the kernel through ``sys_nanosleep``.
-2. **Flexible Time Suffixes**: Supports pure numerical seconds or suffixed notation (``s`` for seconds, ``m`` for minutes, ``h`` for hours, ``d`` for days).
+2. **Seconds Suffix Support**: Supports pure numerical seconds or explicit ``s``-suffixed notation.
 3. **Script Coordination**: Enables delay loops, polling intervals and periodic monitoring in userland shell scripts.
 
 2. Command-Line Options
@@ -24,9 +24,9 @@ As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``sleep`` introd
    * - Option
      - Long Option
      - Description
-   * - ``<number>[smhd]``
+   * - ``<number>[s]``
      - *N/A*
-     - Suspend execution for the given duration
+     - Suspend execution for the given duration in seconds
    * - ``-h``
      - ``--help``
      - Display usage summary and exit with status 0

@@ -13,7 +13,7 @@ Dynamic Memory Allocator (malloc / free)
 
 Userland heap allocation utilizes a two-level memory management architecture:
 
-1. **Page-Level Kernel Sourcing**: When the application heap requires expansion, the allocator requests 4096-byte virtual pages from the kernel via ``sys_mmap`` or advances the break pointer via ``sys_brk`` (Syscall 45).
+1. **Page-Level Kernel Sourcing**: When the application heap requires expansion, the allocator requests 4096-byte virtual pages from the kernel via ``sys_mmap`` (Syscall 20) or advances the break pointer via ``sys_brk`` (Syscall 12).
 2. **Chunk-Level Free-List Allocator**: Segregated free-list buckets split backing pages into sized chunks with boundary tag header guards:
 
 .. code-block:: c
@@ -32,7 +32,7 @@ Userland heap allocation utilizes a two-level memory management architecture:
 Process Termination & Environment
 ---------------------------------
 
-* ``exit(status)``: Flushes open stdio buffers, executes registered ``atexit`` callbacks and terminates the process via ``sys_exit`` (Syscall 1).
+* ``exit(status)``: Flushes open stdio buffers, executes registered ``atexit`` callbacks and terminates the process via ``sys_exit`` (Syscall 2).
 * ``abort()``: Raises ``SIGABRT`` to trigger immediate process termination and diagnostic containment.
 * ``getenv(name)``: Searches the process environment array (``environ``) for matching key-value definitions.
 

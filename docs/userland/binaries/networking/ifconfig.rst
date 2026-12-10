@@ -25,7 +25,7 @@ Network interface telemetry and configuration inspection is decoupled from Ring 
      - Long Option
      - Description
    * - ``-a``
-     - None
+     - ``--all``
      - Displays all network interfaces (default)
    * - ``-h``
      - ``--help``
@@ -38,21 +38,21 @@ Network interface telemetry and configuration inspection is decoupled from Ring 
 
    # Display all configured network interfaces:
    keira:/# ifconfig
-   lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536
-           inet 127.0.0.1  netmask 255.0.0.0
-           loop  txqueuelen 1000  (Local Loopback)
-           RX packets 32  bytes 4096 (4.0 KiB)
-           RX errors 0  dropped 0  overruns 0  frame 0
-           TX packets 32  bytes 4096 (4.0 KiB)
-           TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0
-
    eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500
            inet 10.0.2.15  netmask 255.255.255.0  broadcast 10.0.2.255
-           ether 52:54:00:12:34:56  txqueuelen 1000  (Ethernet)
+           ether 52:54:00:12:35:02  txqueuelen 1000  (Ethernet)
            RX packets 512  bytes 131072 (128.0 KiB)
            RX errors 0  dropped 0  overruns 0  frame 0
            TX packets 256  bytes 65536 (64.0 KiB)
-           TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0
+           TX errors 0  dropped 0 overruns 0 carrier 0  collisions 0
+
+   lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536
+           inet 127.0.0.1  netmask 255.0.0.0
+           loop  txqueuelen 1000  (Local Loopback)
+           RX packets 32  bytes 4096 (4096.0 B)
+           RX errors 0  dropped 0  overruns 0  frame 0
+           TX packets 32  bytes 4096 (4096.0 B)
+           TX errors 0  dropped 0 overruns 0 carrier 0  collisions 0
 
 4. Technical Specifications
 ===========================

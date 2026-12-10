@@ -29,17 +29,14 @@ In accordance with UNIX purity and the Keira v0.8.0 milestone roadmap, synchrono
      - Pipe Readiness Transitions
      - Verifies ``POLLOUT`` on write end and lack of ``POLLIN`` on empty read end, followed by active ``POLLIN`` upon transmission
    * - **Test 2**
-     - Multi-Descriptor Multiplexing
-     - Tests concurrent polling across multiple distinct pipe channels simultaneously
+     - Negative & Invalid Descriptors
+     - Verifies that negative descriptors (``-1``) are ignored and unopened descriptors report ``POLLNVAL`` without kernel faults
    * - **Test 3**
-     - Zero-Timeout Non-Blocking
-     - Asserts immediate return without sleeping when timeout is set to 0 milliseconds
+     - Timeout Expiration
+     - Asserts that a 5 millisecond poll on an empty pipe reader returns ``0`` with zero ``revents``
    * - **Test 4**
      - Closed Pipe Handoff (``POLLHUP``)
-     - Verifies that closing a pipe write end correctly triggers ``POLLHUP`` and ``POLLIN`` on reader
-   * - **Test 5**
-     - Invalid Descriptor Safety (``POLLNVAL``)
-     - Asserts that out-of-bounds or closed descriptors correctly report ``POLLNVAL`` without kernel faults
+     - Verifies that closing a pipe write end correctly triggers ``POLLHUP`` on the reader
 
 3. Usage Examples
 =================
@@ -50,19 +47,20 @@ Executing Full Poll Test Battery
 .. code-block:: bash
 
    keira:/# test_poll
+   ==================================================
+   Keira Kernel POSIX I/O Multiplexing Verification
+   ==================================================
    [TEST 1] Poll readiness transitions on anonymous pipe...
-     [PASS] Empty pipe correctly reported POLLOUT and not POLLIN
-     [PASS] Pipe reader correctly reported POLLIN after write
-     [PASS] Drain read succeeded
-   [TEST 2] Multi-descriptor multiplexing across pipe endpoints...
-     [PASS] Multiplexed poll correctly detected only pipe B ready
-   [TEST 3] Zero and immediate timeout non-blocking polling...
-     [PASS] Zero-timeout poll on empty pipe returned 0 immediately
-   [TEST 4] POLLHUP detection on closed pipe writer...
-     [PASS] Closed writer pipe correctly reported POLLHUP and POLLIN
-   [TEST 5] Invalid file descriptor handling (POLLNVAL)...
-     [PASS] Invalid descriptor correctly reported POLLNVAL
-   [SUMMARY] All 5 poll() tests PASSED!
+     [OK] Pipe readiness transitions verified
+   [TEST 2] Negative and unopened descriptor handling...
+     [OK] Negative descriptor ignoring and POLLNVAL verified
+   [TEST 3] Millisecond timeout expiration on idle descriptor...
+     [OK] Timeout expiration verified
+   [TEST 4] Peer disconnect and POLLHUP propagation...
+     [OK] POLLHUP detection verified
+   ==================================================
+   [DONE] All POSIX poll test cases PASSED.
+   ==================================================
 
 Executing Via Canonical Symlink
 -------------------------------

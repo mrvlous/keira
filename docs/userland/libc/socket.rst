@@ -22,11 +22,11 @@ Supported Domains & Socket Types
 Core Socket Functions
 ---------------------
 
-* ``socket(domain, type, protocol)``: Allocates an endpoint file descriptor via ``sys_socket`` (Syscall 80).
-* ``bind(sockfd, addr, addrlen)``: Binds a local protocol address or filesystem path to the socket descriptor via ``sys_bind`` (Syscall 81).
-* ``connect(sockfd, addr, addrlen)``: Initiates a connection to a remote socket address via ``sys_connect`` (Syscall 82).
-* ``listen(sockfd, backlog)``: Marks a connection-oriented socket as passive, accepting incoming connections up to the specified backlog via ``sys_listen`` (Syscall 83).
-* ``accept(sockfd, addr, addrlen)``: Extracts the first connection request on the queue, creating a new connected socket descriptor via ``sys_accept`` (Syscall 84).
-* ``send(sockfd, buf, len, flags)`` / ``sendto()``: Transmits payload bytes over connected or unconnected datagram channels via ``sys_sendto`` (Syscall 85).
-* ``recv(sockfd, buf, len, flags)`` / ``recvfrom()``: Receives inbound packet data via ``sys_recvfrom`` (Syscall 86).
-* ``shutdown(sockfd, how)``: Shuts down all or part of a full-duplex connection (``SHUT_RD``, ``SHUT_WR``, ``SHUT_RDWR``) via ``sys_shutdown`` (Syscall 87).
+* ``socket(domain, type, protocol)``: Allocates an endpoint file descriptor via ``sys_socket`` (Syscall 24).
+* ``socketpair(domain, type, protocol, sv)``: Creates a pair of connected anonymous sockets via ``sys_socketpair`` (Syscall 105).
+* ``connect(sockfd, addr, addrlen)``: Initiates a connection to a remote socket address via ``sys_connect`` (Syscall 25).
+* ``listen(sockfd, backlog)``: Marks a connection-oriented socket as passive, accepting incoming connections up to the specified backlog via ``SYS_LISTEN`` (Syscall 26).
+* ``accept(sockfd, addr, addrlen)``: Extracts the first connection request on the queue, creating a new connected socket descriptor via ``SYS_ACCEPT`` (Syscall 27).
+* ``send(sockfd, buf, len, flags)``: Transmits payload bytes over a connected socket descriptor via ``write()`` / ``sys_write`` (Syscall 8).
+* ``recv(sockfd, buf, len, flags)``: Receives inbound payload bytes from a connected socket descriptor via ``read()`` / ``sys_read`` (Syscall 7).
+* ``sys_tls_attach(sockfd, hostname, flags)``: Upgrades a connected TCP socket to an RFC 8446 TLS 1.3 session via ``SYS_TLS_CONNECT`` (Syscall 33).

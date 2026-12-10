@@ -29,16 +29,16 @@ Userland processes interact with the credentials engine strictly via canonical P
    * - Syscall Vector
      - Name
      - Description
-   * - ``23``
+   * - ``61``
      - ``SYS_SETUID``
      - Mutates process UID (restricted to superuser UID 0)
-   * - ``24``
+   * - ``60``
      - ``SYS_GETUID``
      - Queries real UID of calling process
-   * - ``46``
+   * - ``69``
      - ``SYS_SETGID``
      - Mutates process GID (restricted to superuser UID 0)
-   * - ``47``
+   * - ``68``
      - ``SYS_GETGID``
      - Queries real GID of calling process
    * - ``90``

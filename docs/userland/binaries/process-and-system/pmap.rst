@@ -12,7 +12,7 @@ In accordance with UNIX purity and the Keira v0.8.0 milestone roadmap, address s
 
 1. **Ring 3 Privilege Isolation**: Executes entirely in unprivileged Ring 3, inspecting process address space mappings via ``/proc/[pid]/maps``.
 2. **Canonical Output Formatting**: Parses ``/proc/[pid]/maps`` records and emits standard columns for virtual address range, size in KiB, permission bits, backing offset and mapping description.
-3. **Multi-Target Inspection**: Accepts one or more target process IDs on the command line or defaults to inspecting the current process (``self`` / PID 1) when no arguments are provided.
+3. **Multi-Target Inspection**: Accepts one or more target process IDs on the command line or defaults to inspecting the current ``pmap`` process (via ``getpid()``) when no arguments are provided.
 4. **Summary Memory Accounting**: Tallies total virtual address space size and summarizes total mapped kilobytes.
 
 2. Command-Line Options
@@ -26,17 +26,11 @@ In accordance with UNIX purity and the Keira v0.8.0 milestone roadmap, address s
      - Long Option
      - Description
    * - ``-x``
-     - *N/A*
-     - Displays extended format with device and inode metadata
+     - ``--extended``
+     - Displays extended address mappings
    * - ``-d``
-     - *N/A*
-     - Displays device format information
-   * - ``-q``
-     - *N/A*
-     - Quiet mode omitting header and footer lines
-   * - ``-V``
-     - ``--version``
-     - Displays version information and exits
+     - ``--device``
+     - Shows device and inode mapping columns
    * - ``-h``
      - ``--help``
      - Displays usage summary and exits with status 0
@@ -51,12 +45,14 @@ Inspecting Current Process
 
    keira:/# pmap 1
    1: /bin/init
-   0000000000400000      16K r-xp 00000000 00:00 0 /bin/init
-   0000000000404000       4K r--p 00004000 00:00 0 /bin/init
-   0000000000405000       4K rw-p 00005000 00:00 0 /bin/init
-   0000000000406000      64K rw-p 00000000 00:00 0 [heap]
-   00007fffffdde000     128K rw-p 00000000 00:00 0 [stack]
-    total               216K
+   Address           Kbytes Mode  Offset           Mapping
+   0000000000400000      16 r-xp  0000000000000000 /bin/init
+   0000000000404000       4 r--p  0000000000004000 /bin/init
+   0000000000405000       4 rw-p  0000000000005000 /bin/init
+   0000000000406000      64 rw-p  0000000000000000 [heap]
+   00007fffffdde000     128 rw-p  0000000000000000 [stack]
+   ---------------- -------
+   total kB             216
 
 Inspecting Via Canonical Symlink
 --------------------------------

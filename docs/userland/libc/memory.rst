@@ -9,7 +9,7 @@ Two-Tier Heap Allocator Architecture
 The heap allocator in ``userland/libc/src/mem/`` implements a high-performance, two-tiered memory allocation engine:
 
 1. **Tier 1 (Large Allocations > 128 KiB)**: Large allocation requests bypass the process heap entirely and are satisfied using anonymous memory mappings via ``sys_mmap`` (Syscall 20).
-2. **Tier 2 (Small & Medium Allocations)**: Requests below 128 KiB are carved out of the process heap managed via ``sys_brk`` (Syscall 45).
+2. **Tier 2 (Small & Medium Allocations)**: Requests below 128 KiB are carved out of the process heap managed via ``sys_brk`` (Syscall 12).
 
 Block Headers & Heap Integrity
 ------------------------------

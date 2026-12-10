@@ -24,7 +24,7 @@ Keira enforces a strict separation between Ring 0 supervisor execution and Ring 
        Libc --> Sys["sysutils/<br/>11 System Control Utilities"]
        Libc --> Init["init/<br/>3 Supervisor & Shutdown Utilities"]
        Libc --> Shell["shell/<br/>POSIX Interactive Shell"]
-       Libc --> Net["netutils/<br/>7 Network & HTTP Utilities"]
+       Libc --> Net["netutils/<br/>8 Network & HTTP Utilities"]
        Libc --> Toolchain["toolchain/<br/>KCC Native C Compiler"]
        Libc --> Tests["tests/<br/>9 ABI & Stress Test Suites"]
        Init --> Config["etc/<br/>Bootstrap Scripts & Auto Configs"]
@@ -57,8 +57,8 @@ The ``userland/`` tree is partitioned into specialized domains to maximize maint
      - 1 binary
      - Standalone Ring 3 interactive command interpreter: ``sh``.
    * - ``netutils/``
-     - 7 binaries
-     - Socket telemetry, interface configuration and HTTP client: ``arp``, ``fetch``, ``ifconfig``, ``iptables``, ``netstat``, ``ping`` and ``route``.
+     - 8 binaries
+     - Socket telemetry, interface configuration, wireless diagnostics and HTTP client: ``arp``, ``fetch``, ``ifconfig``, ``iptables``, ``iw``, ``netstat``, ``ping`` and ``route``.
    * - ``toolchain/``
      - 1 binary
      - Native C compiler suite: ``kcc`` (preprocessor, recursive descent parser, AST, codegen and ELF emitter).
@@ -69,8 +69,8 @@ The ``userland/`` tree is partitioned into specialized domains to maximize maint
      - Static Library
      - Freestanding ISO C and POSIX runtime routines, CRT0 startup stubs (``arch/``) and 46 standard headers (``include/``).
    * - ``etc/``
-     - Bootstrap Script
-     - Canonical system bootstrap script: ``init.sh``.
+     - Bootstrap Scripts
+     - Canonical system bootstrap and test scripts: ``init.sh`` and ``test_scripting.sh``.
 
 3. Dynamic Configuration Auto-Generation
 ========================================
@@ -110,7 +110,7 @@ The ``userland/Makefile`` provides targeted build recipes for cross-compilation,
 When introducing new utilities or extending existing packages in ``userland/``, contributors must observe the following invariants:
 
 1. **Freestanding C Compliance**: All userland code must compile with ``-ffreestanding -nostdlib -fno-stack-protector``. Never include host platform headers; use standard headers provided by ``userland/libc/include/``.
-2. **License Specification**: Every new file must start with the canonical Linux kernel SPDX tag: ``// SPDX-License-Identifier: GPL-2.0-only`` for C sources or ``# SPDX-License-Identifier: GPL-2.0-only`` for scripts.
+2. **License Specification**: Every new file must start with the canonical Linux kernel SPDX tag: ``/* SPDX-License-Identifier: GPL-2.0-only */`` for C sources or ``# SPDX-License-Identifier: GPL-2.0-only`` for scripts.
 3. **Typography & Style Guidelines**: Strictly enforce zero Oxford commas and zero double whitespaces across all source comments and documentation text.
 4. **Domain Placement**:
    - Single-file utilities: Place the source file directly inside the matching domain (``coreutils/``, ``procutils/``, ``sysutils/``, ``init/``, ``shell/`` or ``netutils/``) and append the executable name to the corresponding list in ``userland/Makefile``.

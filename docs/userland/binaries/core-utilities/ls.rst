@@ -48,7 +48,7 @@ Standard Directory Listing
 
    # Listing an explicit target directory:
    keira:/# ls /bin
-   cat  cat  ls  ls  sh  sh  sysinfo  kcc
+   cat  ls  sh  sysinfo  kcc
 
 Detailed Long Listing (-l)
 --------------------------
@@ -58,11 +58,10 @@ Detailed Long Listing (-l)
    # Listing with file attributes:
    keira:/# ls -l /bin
    -rwxr-xr-x  1    0    0    12856 cat
-   -rwxr-xr-x  1    0    0    12856 cat
-   -rwxr-xr-x  1    0    0    14320 ls
    -rwxr-xr-x  1    0    0    14320 ls
    -rwxr-xr-x  1    0    0    28416 sh
-   -rwxr-xr-x  1    0    0    28416 sh
+   -rwxr-xr-x  1    0    0    18432 sysinfo
+   -rwxr-xr-x  1    0    0    45056 kcc
 
 All Entries Listing (-a)
 ------------------------

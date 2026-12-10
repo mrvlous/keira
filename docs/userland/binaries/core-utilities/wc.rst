@@ -3,7 +3,7 @@
 wc Freestanding Core Utility
 ============================
 
-The ``wc`` executable (``/bin/wc``) is a freestanding Ring 3 core utility that counts newline characters, words, bytes and characters in files or standard input streams.
+The ``wc`` executable (``/bin/wc``) is a freestanding Ring 3 core utility that counts newline characters, words and bytes in files or standard input streams.
 
 1. Architectural Purpose
 ========================
@@ -25,17 +25,14 @@ As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``wc`` provides 
      - Long Option
      - Description
    * - ``-l``
-     - ``--lines``
+     - *N/A*
      - Print newline counts only
    * - ``-w``
-     - ``--words``
+     - *N/A*
      - Print word counts only
    * - ``-c``
-     - ``--bytes``
+     - *N/A*
      - Print byte counts only
-   * - ``-m``
-     - ``--chars``
-     - Print character counts only (equivalent to ``-c`` in ASCII/8-bit mode)
    * - ``-h``
      - ``--help``
      - Display usage summary and exit with status 0

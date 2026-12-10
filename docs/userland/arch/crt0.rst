@@ -13,7 +13,7 @@ When the kernel loader (``crates/fs/src/elf/loader.rs``) parses an ELF binary an
 1. The kernel pushes ``argc``, ``argv``, ``envp`` and the ``auxv`` vector onto the userland stack.
 2. The instruction pointer is set to the ELF entry address (``_start``).
 3. ``crt0.asm`` retrieves arguments from the stack, initializes the global ``environ`` pointer, extracts ``AT_RANDOM`` to seed ``__stack_chk_guard``, aligns the stack to a 16-byte boundary and calls ``main(argc, argv, envp)``.
-4. Upon return from ``main()``, ``crt0.asm`` invokes ``exit(retval)`` via the ``SYS_exit`` system call.
+4. Upon return from ``main()``, ``crt0.asm`` invokes ``exit(retval)`` via the ``SYS_EXIT`` system call (vector 2).
 
 i686 Implementation (userland/libc/arch/x86/i686/crt0.asm)
 ==========================================================
@@ -37,19 +37,22 @@ i686 Implementation (userland/libc/arch/x86/i686/crt0.asm)
 
        mov [environ], ecx
 
-       ; Align stack and invoke main(argc, argv, envp)
-       push ecx
-       push edx
-       push eax
+       ; Align stack pointer to 16 bytes
+       and esp, -16
+
+       ; Push arguments for main(argc, argv, envp) with 4-byte pad for CDECL call alignment
+       sub esp, 4
+       push ecx                ; envp
+       push edx                ; argv
+       push eax                ; argc
        call main
-       add esp, 12
 
        push eax                ; exit code
        call exit
 
-   .halt:
-       hlt
-       jmp .halt
+   .hang:
+       pause
+       jmp .hang
 
 x86_64 Implementation (userland/libc/arch/x86/x86_64/crt0.asm)
 ==============================================================
@@ -77,13 +80,12 @@ x86_64 Implementation (userland/libc/arch/x86/x86_64/crt0.asm)
        mov [rel environ], rdx
 
        ; 16-byte stack alignment
-       mov rbx, rsp
        and rsp, -16
        call main
 
        mov rdi, rax            ; exit status
        call exit
 
-   .halt:
-       hlt
-       jmp .halt
+   .hang:
+       pause
+       jmp .hang

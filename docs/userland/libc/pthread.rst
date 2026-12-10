@@ -11,7 +11,7 @@ The POSIX threads implementation in ``userland/libc/src/pthread/`` provides ligh
 Core Threading Functions
 ------------------------
 
-* ``pthread_create(thread, attr, start_routine, arg)``: Allocates a new user stack and invokes ``sys_clone`` (Syscall 56) with flags ``CLONE_VM | CLONE_FS | CLONE_FILES | CLONE_SIGHAND | CLONE_THREAD``.
+* ``pthread_create(thread, attr, start_routine, arg)``: Allocates a new user stack and invokes ``SYS_CLONE_THREAD`` (Syscall 41) with flags ``CLONE_VM | CLONE_FS | CLONE_FILES | CLONE_SIGHAND | CLONE_THREAD``.
 * ``pthread_join(thread, retval)``: Waits for thread termination using ``sys_futex`` and reclaims stack memory.
 * ``pthread_exit(retval)``: Terminates the calling thread, waking joining threads via futex wakeups.
 

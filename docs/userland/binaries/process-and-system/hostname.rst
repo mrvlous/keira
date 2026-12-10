@@ -38,12 +38,11 @@ System hostname management is separated from Ring 0 supervisor space:
    keira
 
    # Set new system hostname:
-   keira:/# hostname keira-box
-   Hostname set to 'keira-box'
+   keira:/# hostname keira-node
 
    # Verify updated hostname:
    keira:/# hostname
-   keira-box
+   keira-node
 
 4. Technical Specifications
 ===========================

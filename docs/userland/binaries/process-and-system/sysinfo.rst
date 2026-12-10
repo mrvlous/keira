@@ -6,7 +6,7 @@ sysinfo System Telemetry Utility
 Utility Overview
 ----------------
 
-The ``sysinfo`` utility displays comprehensive hardware, kernel, memory and runtime telemetry retrieved directly via system calls (such as ``sysinfo``) and the ``/proc`` pseudo-filesystem:
+The ``sysinfo`` utility (``/bin/sysinfo``, ``userland/sysutils/sysinfo/``) displays hardware, kernel, memory and runtime telemetry retrieved via system calls (such as ``sys_getpid`` and ``sys_uptime``) and configuration files such as ``/etc/hostname``:
 
 Telemetry Information Categories
 --------------------------------
