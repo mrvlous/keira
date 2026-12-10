@@ -44,18 +44,16 @@ pub fn early_bringup() {
     }
 
     pr_info!("serial", "16550A UART at port 0x3f8 (irq 4, baud 115200)");
-    pr_info!("console", "colour VGA+ 80x25 text console ready");
+    pr_info!("console", "color VGA+ text console ready");
     pr_info!("idt", "256 interrupt descriptor gates mapped");
     pr_info!("pic", "dual 8259A cascaded PIC remapped to IRQ 0x20-0x2F");
     pr_info!("pit", "i8253 timer configured to 1000 Hz (1 ms tick)");
-    pr_info!("hpet", "high-precision event timer detected and calibrated");
     pr_info!(
         "ps2/kbd",
         "i8042 standard AT keyboard controller initialized"
     );
     pr_info!("ps2/aux", "i8042 generic PS/2 pointing device initialized");
     pr_info!("rtc", "CMOS real-time clock synced");
-    pr_info!("pcie", "ECAM configuration space mapped at 0xe0000000");
 }
 
 pub mod bringup {

@@ -371,7 +371,7 @@ pub mod daemon {
                     vga::print_str("Low (<20% free - active)");
                 }
                 keira_mem::vmm::MemoryPressure::Critical => {
-                    vga::set_color(vga::Color::Red, vga::Color::Black);
+                    vga::set_color(vga::Color::LightRed, vga::Color::Black);
                     vga::print_str("Critical (<5% free - urgent)");
                 }
             }
@@ -591,11 +591,10 @@ pub mod daemon {
                     vga::print_str(
                         "SLOT  REGISTER  ADDRESS             CONDITION       SIZE    STATUS\n",
                     );
-                    vga::set_color(vga::Color::DarkGrey, vga::Color::Black);
+                    vga::set_color(vga::Color::LightGrey, vga::Color::Black);
                     vga::print_str(
                         "----  --------  ------------------  --------------  ------  --------\n",
                     );
-                    vga::set_color(vga::Color::LightGrey, vga::Color::Black);
 
                     for (slot, watchpoint_opt) in WATCHPOINTS.iter().enumerate() {
                         vga::print_str("DR");
@@ -642,9 +641,7 @@ pub mod daemon {
                             vga::set_color(vga::Color::LightGrey, vga::Color::Black);
                         } else {
                             vga::print_str("Disabled        -       ");
-                            vga::set_color(vga::Color::DarkGrey, vga::Color::Black);
                             vga::print_str("INACTIVE\n");
-                            vga::set_color(vga::Color::LightGrey, vga::Color::Black);
                         }
                     }
                 },
@@ -1882,11 +1879,10 @@ pub mod info {
                 print_padded_str("Units", 12);
                 vga::print_str("\n");
 
-                vga::set_color(vga::Color::DarkGrey, vga::Color::Black);
+                vga::set_color(vga::Color::LightGrey, vga::Color::Black);
                 vga::print_str(
             "-------------------------------------------------------------------------------\n",
         );
-                vga::set_color(vga::Color::LightGrey, vga::Color::Black);
 
                 for (res, &rlim) in current_task.rlimits.iter().enumerate().take(RLIM_NLIMITS) {
                     let name = resource_name(res);
@@ -1912,11 +1908,10 @@ pub mod info {
                     print_padded_str("Data Limit", 14);
                     vga::print_str("\n");
 
-                    vga::set_color(vga::Color::DarkGrey, vga::Color::Black);
+                    vga::set_color(vga::Color::LightGrey, vga::Color::Black);
                     vga::print_str(
                 "------------------------------------------------------------------------------\n",
             );
-                    vga::set_color(vga::Color::LightGrey, vga::Color::Black);
 
                     for t in TASKS.iter().take(MAX_TASKS).flatten() {
                         let open_fds = t.fds.iter().filter(|fd| fd.is_open).count();
@@ -2751,9 +2746,8 @@ pub mod info {
 
                 vga::set_color(vga::Color::White, vga::Color::Black);
                 vga::print_str("CORE     APIC ID    ROLE    STATUS\n");
-                vga::set_color(vga::Color::DarkGrey, vga::Color::Black);
-                vga::print_str("-------  ---------  ------  ----------------\n");
                 vga::set_color(vga::Color::LightGrey, vga::Color::Black);
+                vga::print_str("-------  ---------  ------  ----------------\n");
 
                 for i in 0..total_cores {
                     if let Some(core) = get_core_info(i) {
@@ -3378,7 +3372,6 @@ pub mod info {
                 vga::print_str("\n");
 
                 if args.has_flag('v', "verbose") && snap.waiters_count > 0 {
-                    vga::set_color(vga::Color::DarkGrey, vga::Color::Black);
                     vga::print_str("  `- Waiting PIDs: [");
                     for i in 0..snap.waiting_pids_len {
                         vga::print_u64(snap.waiting_pids[i] as u64);
@@ -3387,7 +3380,6 @@ pub mod info {
                         }
                     }
                     vga::print_str("]\n");
-                    vga::set_color(vga::Color::LightGrey, vga::Color::Black);
                 }
             }
         }

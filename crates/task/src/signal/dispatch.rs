@@ -14,8 +14,6 @@
 //! POSIX signal dispatch and kill syscall implementation.
 
 pub mod kill {
-    use keira_io::vga;
-
     use crate::signal::job::{JobState, JOB_COUNT, JOB_TABLE};
     use crate::signal::posix::*;
 
@@ -23,12 +21,7 @@ pub mod kill {
         // SAFETY: Runs in serialized syscall or supervisor signal path with no
         // concurrent mutations to `JOB_TABLE`, `TASKS` or `SIGNAL_HANDLERS`.
         unsafe {
-            vga::set_color(vga::Color::White, vga::Color::Black);
-            vga::print_str("[SIGNAL] Dispatched POSIX Signal ");
-            vga::print_u64(sig as u64);
-            vga::print_str(" -> PID ");
-            vga::print_u64(pid as u64);
-            vga::print_str(" (Syscall 22)\n");
+            keira_core::pr_info!("signal", "dispatched POSIX signal {} -> PID {}", sig, pid);
 
             for job in JOB_TABLE.iter_mut().take(JOB_COUNT).flatten() {
                 if job.pid == pid {
@@ -47,7 +40,6 @@ pub mod kill {
                     }
                 }
             }
-            vga::set_color(vga::Color::LightGrey, vga::Color::Black);
 
             crate::scheduler::send_signal(pid as usize, sig)?;
         }

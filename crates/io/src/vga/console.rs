@@ -894,7 +894,7 @@ pub mod print {
             keira_core::KERN_WARNING => Color::Yellow,
             keira_core::KERN_NOTICE => Color::White,
             keira_core::KERN_INFO => Color::LightGrey,
-            _ => Color::DarkGrey,
+            _ => Color::LightGrey,
         };
         set_color(fg, Color::Black);
         print_str(formatted);

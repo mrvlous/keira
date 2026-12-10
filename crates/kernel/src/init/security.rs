@@ -60,10 +60,17 @@ pub unsafe fn init_security_and_measure(initrd_start: u64, initrd_end: u64) {
 
     scheduler_init();
 
-    keira_core::pr_info!(
-        "tpm",
-        "TPM 2.0 hardware security enclave and PCR banks initialized"
-    );
+    if keira_crypto::tpm::get_status().hardware.present {
+        keira_core::pr_info!(
+            "tpm",
+            "TPM 2.0 hardware security enclave and PCR banks initialized"
+        );
+    } else {
+        keira_core::pr_info!(
+            "tpm",
+            "software TPM 2.0 measured-boot PCR banks initialized"
+        );
+    }
     if initrd_start != 0 && initrd_end > initrd_start {
         keira_core::pr_info!(
             "ima",

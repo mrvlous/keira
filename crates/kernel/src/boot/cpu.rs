@@ -33,10 +33,7 @@ pub const ARCH_BOOT_STR: &str = "CPU active in target mode";
 
 /// Detects processor vendor string via CPUID leaf 0 and logs hardware context.
 pub fn detect_cpu() {
-    pr_info!(
-        "x86/boot",
-        "Multiboot2 bootloader handover verified; page frames mapped"
-    );
+    pr_info!("x86/boot", "Multiboot2 bootloader handover verified");
     pr_info!("x86/cpu", "{}", ARCH_BOOT_STR);
 
     #[cfg(target_arch = "x86_64")]

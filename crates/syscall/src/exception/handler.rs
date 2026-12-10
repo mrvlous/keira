@@ -522,6 +522,9 @@ pub mod dispatch {
                 if (dr6 & (1 << slot)) != 0 {
                     serial::print_str("[HW WATCHPOINT] Slot ");
                     print_decimal_serial(slot as u64);
+                    #[cfg(target_arch = "x86")]
+                    serial::print_str(" triggered at EIP: 0x");
+                    #[cfg(not(target_arch = "x86"))]
                     serial::print_str(" triggered at RIP: 0x");
                     print_hex_serial(rip);
                     serial::print_str("\n");

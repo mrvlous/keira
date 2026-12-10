@@ -38,15 +38,27 @@ pub unsafe fn init_smp_and_timers(acpi_rsdp_ptr: u64) {
         keira_arch::timers::DEFAULT_HPET_BASE
     };
     let _ = vmm::map_page(hpet_phys, hpet_phys, vmm::PAGE_WRITABLE);
-    let _ = keira_arch::timers::hpet::init_at(hpet_phys);
+    let hpet_ok = keira_arch::timers::hpet::init_at(hpet_phys).is_ok();
 
     keira_arch::smp::init_smp();
 
-    keira_core::pr_info!(
-        "acpi",
-        "MADT parsed: ACPI APIC multi-core topology discovered"
-    );
-    keira_core::pr_info!("hpet", "MMIO register space mapped and timer calibrated");
+    if keira_arch::power::acpi::ACPI_TOPOLOGY.madt_found {
+        keira_core::pr_info!(
+            "acpi",
+            "MADT parsed: ACPI APIC multi-core topology discovered"
+        );
+    } else {
+        keira_core::pr_info!("acpi", "MADT not present; using baseline CPU topology");
+    }
+    if hpet_ok {
+        keira_core::pr_info!("hpet", "MMIO register space mapped and timer calibrated");
+    } else {
+        keira_core::pr_warn!(
+            "hpet",
+            "HPET device absent at {:#x}; using PIT clock fallback",
+            hpet_phys
+        );
+    }
 }
 
 pub mod topology {

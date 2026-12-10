@@ -301,8 +301,6 @@ pub mod table {
 }
 
 pub mod ops {
-    use keira_io::vga;
-
     use crate::mqueue::manager::table::mq_open;
     use crate::mqueue::queue::message::{MQUEUE_MAX_MSGS, MQUEUE_MSG_SIZE};
 
@@ -336,13 +334,12 @@ pub mod ops {
         let name_str = core::str::from_utf8(&name_buf[..len]).unwrap_or("/mq_unnamed");
         let mqid = mq_open(name_str, oflag as u32, MQUEUE_MAX_MSGS, MQUEUE_MSG_SIZE)?;
 
-        vga::set_color(vga::Color::White, vga::Color::Black);
-        vga::print_str("[MQUEUE] Opened POSIX Message Queue (MQFD #");
-        vga::print_u64(mqid as u64);
-        vga::print_str(", Mode: 0o");
-        vga::print_u64(mode as u64);
-        vga::print_str(")\n");
-        vga::set_color(vga::Color::LightGrey, vga::Color::Black);
+        keira_core::pr_info!(
+            "mqueue",
+            "opened POSIX message queue (mqfd=#{}, mode={:#05o})",
+            mqid,
+            mode
+        );
 
         Ok(mqid as u64)
     }

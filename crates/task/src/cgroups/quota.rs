@@ -46,8 +46,6 @@ pub mod limits {
 }
 
 pub mod memory {
-    use keira_io::vga;
-
     use crate::cgroups::namespace::table::CGROUP_TABLE;
 
     pub fn check_memory_limit(requested_bytes: u64) -> bool {
@@ -56,9 +54,7 @@ pub mod memory {
         unsafe {
             let root_cg = &CGROUP_TABLE[0];
             if root_cg.used_memory_bytes + requested_bytes > root_cg.max_memory_bytes {
-                vga::set_color(vga::Color::LightRed, vga::Color::Black);
-                vga::print_str("[CGROUPS] Memory limit exceeded for active task cgroup!\n");
-                vga::set_color(vga::Color::LightGrey, vga::Color::Black);
+                keira_core::pr_warn!("cgroups", "memory limit exceeded for active task cgroup");
                 false
             } else {
                 true
