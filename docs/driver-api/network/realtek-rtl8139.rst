@@ -6,7 +6,7 @@ Realtek RTL8139 Fast Ethernet Driver
 Architecture & Device Identification
 ------------------------------------
 
-The Realtek RTL8139 network driver in ``crates/net/src/driver/rtl8139.rs`` supports 10/100 Mbps Fast Ethernet controllers matching PCI Device ID ``0x10EC:0x8139``.
+The Realtek RTL8139 network driver in ``crates/net/src/driver/rtl8139.rs`` targets 10/100 Mbps Fast Ethernet controllers matching ``RTL8139_VENDOR_ID`` (``0x10EC``) and ``RTL8139_DEVICE_ID`` (``0x8139``), tracking device state in ``Rtl8139Device`` (``io_base``, ``mac`` and ``active``).
 
 I/O Port & Register Mapping
 ---------------------------

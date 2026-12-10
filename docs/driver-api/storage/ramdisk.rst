@@ -11,6 +11,6 @@ The RAM disk storage driver in ``crates/io/src/storage/ramdisk.rs`` creates high
 Block Device Abstraction
 ------------------------
 
-* **Sector Sizing**: Standard 512-byte logical sectors.
-* **Storage Allocation**: Allocated dynamically from the kernel's binary buddy allocator in order levels matching requested capacity.
-* **Zero-Overhead Transfer**: Sector read and write operations translate to direct ``core::ptr::copy_nonoverlapping`` memory operations under a spinlock, avoiding storage controller DMA setup and interrupt delays.
+* **Device Descriptor**: ``RamBlockDevice`` (device name ``"ram0"``) implements ``BlockDevice`` with 512-byte sectors (8 sectors per 4 KiB frame).
+* **Storage Allocation**: Tracks up to 1024 physical 4 KiB frames (``MAX_RAMDISK_FRAMES = 1024``) in its ``frames`` array.
+* **Zero-Overhead Transfer**: ``read_sector`` and ``write_sector`` translate sector indices to frame offsets and perform direct ``core::ptr::copy_nonoverlapping`` memory copies, avoiding storage controller DMA setup and interrupt delays.

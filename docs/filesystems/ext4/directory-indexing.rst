@@ -6,7 +6,7 @@ EXT4 Directory Indexing & Namespace Architecture
 Directory Entry Formats
 -----------------------
 
-Directories in EXT4 are stored as specialized files containing variable-length directory entries (``struct ext4_dir_entry_2``):
+Directories in EXT4 are stored as specialized files containing variable-length directory entries modeled by ``Ext4DirEntry`` in ``crates/fs/src/ext4/dir.rs``:
 
 .. code-block:: text
 
@@ -33,4 +33,4 @@ Directory Traversal & Lookup
 Page Cache Integration & Writeback
 ----------------------------------
 
-Directory manipulations (such as ``mkdir`` and ``create_file``) stage modified directory blocks as dirty pages in the unified page cache. The kernel writeback daemon (``[kflushd]``) periodically flushes dirty directory blocks to storage, ensuring directory consistency while preventing synchronous I/O stalls on interactive shell operations.
+Directory manipulations (such as ``ext4_create_dir`` and ``ext4_create_file``) stage modified directory blocks as dirty pages in the unified page cache. The kernel writeback daemon (``[kflushd]``) periodically flushes dirty directory blocks to storage, ensuring directory consistency while preventing synchronous I/O stalls on interactive shell operations.

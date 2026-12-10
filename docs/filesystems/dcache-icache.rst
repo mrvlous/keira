@@ -4,7 +4,7 @@ Milestone 39: Pure Kernel VFS Dentry Cache (dcache) & Century Milestone Syscall 
 ===============================================================================================
 
 1. Overview & Architectural Motivation
-======================================
+--------------------------------------
 
 Milestone 39 establishes two major milestones in Keira's progression as a freestanding monolithic kernel in Ring 0, operating strictly in accordance with pure kernel engineering principles and zero distribution bloat:
 
@@ -13,53 +13,40 @@ Milestone 39 establishes two major milestones in Keira's progression as a freest
    - Modeled after the Linux kernel's ``fs/dcache.c``, this subsystem accelerates path resolution from repeated :math:`O(N)` storage extent scans to instantaneous :math:`O(1)` fast-path in-memory hash table lookups.
    - Includes positive caching, negative dentry caching to prevent wasted disk I/O on missing paths, second-chance LRU eviction and automatic prefix invalidation on directory and file mutations.
 
-2. **Century Milestone: System Call 100 (``SYS_FSTAT``)**:
+2. **VFS In-Memory Inode Cache (``icache``)**:
 
-   - Keira achieves exactly 100 registered system call vectors with the introduction of canonical POSIX ``fstat(int fd, struct stat *statbuf)`` on Vector 100.
-   - Complements Vector 99 (``SYS_STAT``) by allowing Ring 3 processes to query metadata directly from open file descriptors, anonymous pipes, sockets and character devices.
+   - Implemented in ``crates/fs/src/cache/inode.rs`` with ``INODE_CACHE_CAPACITY`` (64 ``CachedInode`` slots), caching POSIX metadata (``mode``, ``uid``, ``gid``), dirty tracking (``INODE_FLAG_DIRTY``) and second-chance CLOCK/LRU eviction.
 
-3. **Supervisor Telemetry & Observability (``dcache``)**:
+3. **Century Milestone: System Call 100 (``SYS_FSTAT``)**:
+
+   - Registered on Vector 100, complementing Vector 99 (``SYS_STAT``) by allowing Ring 3 processes to query metadata directly from open file descriptors, anonymous pipes, sockets and character devices.
+
+4. **Supervisor Telemetry & Observability (``dcache``)**:
 
    - Integrates the ``dcache`` command into the Ring 0 emergency supervisor shell, reporting real-time hit ratios, active positive and negative entry counts, LRU evictions and memory footprint.
 
 2. Technical Architecture & Component Interaction
-=================================================
+-------------------------------------------------
 
 .. code-block:: text
 
-   graph TD
-       subgraph Ring3["Ring 3 Userland"]
-           UserApp["Userland Binary / C Application"] --> FstatCall["fstat(fd, &statbuf)"]
-           UserApp --> VFSCall["open('/bin/sh')"]
-       end
+   Ring 3 Userland
+     |-- fstat(fd, &statbuf) --> syscall_dispatcher(100) --> handle_fstat(fd, statbuf)
+     '-- open('/bin/sh')     --> dcache_lookup(path)
+                                   |-- Hit (Positive) --> Return Inode & Kind (O(1))
+                                   |-- Hit (Negative) --> Return ENOENT (Zero Disk I/O)
+                                   '-- Miss           --> Scan FAT16 / Ext4 / Tmpfs
+                                                            |-- Found   --> dcache_add()
+                                                            '-- Missing --> dcache_add_negative()
 
-       subgraph Ring0Syscall["Ring 0 System Call Dispatcher (Vector 100)"]
-           FstatCall --> Sys100["syscall_dispatcher(100, fd, statbuf)"]
-           Sys100 --> HandleFstat["handle_fstat(fd, statbuf)"]
-           HandleFstat --> ValFD["Validate Descriptor & Process TCB"]
-           ValFD --> QueryMeta["Populate KernelStat Buffer"]
-           QueryMeta --> CopyUser["copy_to_user(statbuf, KernelStat)"]
-       end
-
-       subgraph Ring0VFS["Ring 0 VFS & Dentry Cache Subsystem"]
-           VFSCall --> DLookup["dcache_lookup(path)"]
-           DLookup -- Hit (Positive) --> FastRes["Return Inode & Kind (O(1))"]
-           DLookup -- Hit (Negative) --> FastErr["Return ENOENT (Zero Disk I/O)"]
-           DLookup -- Miss --> DriverScan["Scan FAT16 / Ext4 / Tmpfs Nodes"]
-           DriverScan -- Found --> DAddPos["dcache_add(positive)"]
-           DriverScan -- Missing --> DAddNeg["dcache_add_negative()"]
-       end
-
-       subgraph Supervisor["Ring 0 Emergency Supervisor Console"]
-           ShellPrompt["keira:/# dcache"] --> Telemetry["dcache_stats()"]
-           Telemetry --> Report["Print Hit Ratio, Slots and Memory Usage"]
-       end
+   Ring 0 Supervisor Console
+     '-- keira:/# dcache --> dcache_stats() --> Print Hit Ratio, Slots and Memory Usage
 
 3. Implementation Details
-=========================
+-------------------------
 
 VFS Dentry Cache Engine (crates/fs/src/cache/dentry.rs)
--------------------------------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 - ``DENTRY_CACHE_CAPACITY``: 64 resident dentry slots.
 - ``DENTRY_PATH_MAX``: 96 bytes canonical path capacity.
@@ -69,7 +56,7 @@ VFS Dentry Cache Engine (crates/fs/src/cache/dentry.rs)
 - ``dcache_invalidate(path)``: Recursively purges path and descendant sub-paths upon writes and deletions.
 
 Century Syscall 100 (SYS_FSTAT)
--------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 - Registered in ``crates/syscall/src/table/numbers/io.rs``: ``pub const SYS_FSTAT: u64 = 100;``.
 - Implemented in ``crates/syscall/src/dispatcher/handlers/fs.rs``: ``handle_fstat(arg1, arg2)``.
@@ -78,13 +65,13 @@ Century Syscall 100 (SYS_FSTAT)
 - Validated via userland test harness ``userland/tests/test_abi/fs/tests.c`` (Section 38).
 
 Ring 0 Supervisor Telemetry (crates/shell/src/cmds/fs.rs)
----------------------------------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 - ``dcache`` command displaying total slots, active positive and negative dentries, cache hits, misses, LRU evictions and lookup hit ratio percentage.
 - Supports ``-c`` or ``--clear`` flag to manually flush cached entries for debugging.
 
 4. Dual-Architecture & Zero-Warning Compliance
-==============================================
+----------------------------------------------
 
 Milestone 39 enforces all repository invariants across both bare-metal targets:
 

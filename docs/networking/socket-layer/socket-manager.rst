@@ -6,18 +6,18 @@ Kernel Socket Table & Port Registry
 Registry Architecture
 ---------------------
 
-The global socket table in ``crates/net/src/socket/table.rs`` maintains active socket instances across all processes:
+The global ``SOCKET_TABLE`` in ``crates/net/src/socket/table.rs`` maintains active ``SocketEntry`` instances across all processes:
 
-* **Capacity**: Up to 64 active socket instances concurrently.
-* **Synchronization**: Protected by a global ticket spinlock for thread-safe binding, connection state transitions and descriptor lookups.
+* **Capacity**: Up to 32 active socket instances concurrently (``MAX_SOCKETS = 32``), each with a 16384-byte receive buffer (``SOCKET_BUF_SIZE``) and a 4096-byte transmit buffer (``SOCKET_TX_BUF_SIZE``).
+* **Identifier Allocation**: Monotonic non-zero ``u32`` socket IDs assigned via ``NEXT_SOCKET_ID``.
 
 Socket System Call Dispatch
 ---------------------------
 
 The socket manager coordinates POSIX socket operations:
 
-* ``sys_socket`` (Syscall 48): Allocates an unused slot in the global table and installs a corresponding file descriptor.
-* ``sys_bind`` (Syscall 49): Validates and associates a local IPv4 port or UNIX filesystem path with the socket handle.
-* ``sys_connect`` (Syscall 50): Initiates a three-way TCP handshake or associates destination addresses for UDP datagrams.
-* ``sys_listen`` (Syscall 51): Configures incoming connection backlog queues for TCP servers.
-* ``sys_accept`` (Syscall 52): Dequeues established connections, returning newly provisioned socket file descriptors.
+* ``sys_socket`` (Syscall 24): Allocates an unused slot in ``SOCKET_TABLE`` and installs a corresponding file descriptor.
+* ``sys_connect`` (Syscall 25): Initiates a three-way TCP handshake or associates destination addresses for UDP/UNIX sockets.
+* ``sys_listen`` (Syscall 26): Configures incoming connection listening state for TCP servers.
+* ``sys_accept`` (Syscall 27): Dequeues established connections, returning newly provisioned socket file descriptors.
+* ``sys_socketpair`` (Syscall 105): Allocates two interconnected ``AF_UNIX`` socket descriptors via ``create_socketpair``.

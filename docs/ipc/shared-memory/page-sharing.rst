@@ -11,12 +11,11 @@ Keira implements System V and POSIX shared memory primitives within ``crates/ipc
 Shared Memory Lifecycle
 -----------------------
 
-Shared memory coordination proceeds across four system call vectors:
+Shared memory coordination proceeds across three system call vectors:
 
-* ``sys_shmget`` (Syscall 73): Allocates or retrieves a shared memory segment identifier for a given IPC key and size.
-* ``sys_shmat`` (Syscall 74): Maps the designated physical frames into the calling process's virtual memory map at an aligned page address.
-* ``sys_shmdt`` (Syscall 75): Detaches and unmaps the shared segment from the process's page table.
-* ``sys_shmctl`` (Syscall 76): Performs administrative queries, permission changes and marks segments for destruction upon final detachment.
+* ``sys_shmget`` (Syscall 28): Allocates or retrieves a shared memory segment identifier for a given IPC key and size.
+* ``sys_shmat`` (Syscall 29): Maps the designated physical frames into the calling process's virtual memory map at an aligned page address.
+* ``sys_shm_sem`` (Syscall 75): Multiplexes shared memory and semaphore management operations via command codes ``SHM_CMD_INFO`` (1), ``SHM_CMD_GET`` (2), ``SHM_CMD_AT`` (3), ``SHM_CMD_DT`` (4), ``SHM_CMD_RM`` (5) and ``SEM_CMD_RM`` (6).
 
 Memory Coherency & Safety Invariants
 ------------------------------------

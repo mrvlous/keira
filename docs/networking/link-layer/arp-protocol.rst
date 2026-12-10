@@ -51,4 +51,4 @@ Each ARP message comprises 28 contiguous bytes following the 14-byte Ethernet he
 ARP Cache Management & Table Eviction
 -------------------------------------
 
-Resolved MAC addresses are stored in a fixed-size kernel ARP table (32 entries). When the table reaches maximum capacity, an eviction policy replaces stale entries based on access timestamps harvested from the monotonic system clock.
+Resolved MAC addresses are stored in a fixed-size kernel ``ARP_CACHE`` table of 16 ``ArpEntry`` slots in ``crates/net/src/arp/cache.rs``. When an IPv4 address is already cached, its MAC entry is updated in place; when the table is full, new entries overwrite slots in round-robin order using ``ARP_CACHE_COUNT % 16``.

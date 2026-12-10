@@ -11,12 +11,13 @@ Keira implements Linux-compatible fast userspace mutex primitives in ``crates/ip
 Futex Operation Modes
 ---------------------
 
-Invoked via ``sys_futex`` (Syscall 40), the engine coordinates sleep and wake operations using a global hashed bucket table:
+Invoked via ``sys_futex`` (Syscall 40), the engine coordinates sleep, wake and requeue operations using the global ``FUTEX_TABLE`` waiter array:
 
-* ``FUTEX_WAIT``: Compares the 32-bit integer value at user virtual address ``uaddr`` with expected value ``val``. If ``*uaddr == val``, the calling task atomically enqueues onto the hash bucket wait queue and transitions to ``TaskState::Blocked``. If ``*uaddr != val``, the call immediately returns ``-EAGAIN`` without blocking.
-* ``FUTEX_WAKE``: Wakes up to ``val`` tasks currently waiting on the hash bucket associated with user virtual address ``uaddr``. Awakened tasks transition to ``TaskState::Ready`` and are pushed onto the per-core runqueue.
+* ``FUTEX_WAIT`` (0): Registers the calling task in ``FUTEX_TABLE`` for user virtual address ``uaddr`` with expected value ``val`` and full bitset ``0xFFFFFFFF`` via ``futex_wait``.
+* ``FUTEX_WAKE`` (1): Wakes up to ``val`` tasks currently waiting on ``uaddr`` via ``futex_wake``.
+* ``FUTEX_REQUEUE`` (3): Moves up to ``val`` waiters queued on ``uaddr`` to ``uaddr2`` via ``futex_requeue``.
 
-Hash Bucket Table & Concurrency
--------------------------------
+Waiter Table & Capacity
+-----------------------
 
-To minimize lock contention during high-concurrency multi-threaded workloads, the futex registry partitions virtual addresses into 64 distinct bucket queues using a Murmur3-inspired hash function. Each bucket is protected by an independent ticket spinlock, allowing threads operating on distinct mutexes to execute concurrently across multi-core SMP processors.
+The futex subsystem in ``crates/ipc/src/futex/hash.rs`` and ``crates/ipc/src/futex/wait.rs`` maintains a fixed-size ``FUTEX_TABLE`` of 16 ``FutexWaiter`` slots (``MAX_FUTEX_WAITERS``), tracking cumulative wait, wake and requeue counters alongside per-waiter ``uaddr``, ``val``, ``pid`` and ``bitset`` state.

@@ -6,7 +6,7 @@ VirtIO Paravirtualized Network Driver (virtio-net)
 Subsystem Overview
 ------------------
 
-The paravirtualized network driver in ``crates/net/src/driver/virtio.rs`` implements the OASIS VirtIO standard, providing optimized network throughput inside hypervisors (QEMU, KVM, Cloud-Hypervisor).
+The paravirtualized network driver in ``crates/net/src/driver/virtio.rs`` targets the OASIS VirtIO-Net PCI device (``VIRTIO_NET_VENDOR_ID = 0x1AF4``, ``VIRTIO_NET_DEVICE_ID = 0x1000``) via ``VirtioNetDevice`` (``io_base``, ``mac`` and ``active``), supporting optimized network throughput inside hypervisors (QEMU, KVM, Cloud-Hypervisor).
 
 Split Virtqueue Architecture
 ----------------------------

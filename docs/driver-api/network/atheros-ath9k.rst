@@ -24,11 +24,12 @@ Driver Architecture
 -------------------
 
 - **NetDevice Trait** (``crates/net/src/driver/mod.rs``): ``Ath9kDevice``
-  implements the unified ``NetDevice`` abstraction (``name``, ``mac_address``,
+  implements the unified ``NetDevice`` abstraction (``name``, ``mac_addr``,
   ``is_link_up``, ``transmit``, ``poll_rx`` and ``stats``).
 - **MMIO & DMA Setup**: ``ath9k::init()`` enables PCI Bus Master and Memory
-  Space access on BAR0, wakes the MAC via ``AR_RTC_RC``/``AR_RTC_STATUS``,
-  reads the station MAC address from ``AR_STA_ID0``/``AR_STA_ID1`` and
-  registers ``wlan0`` telemetry when hardware is present.
+  Space access on BAR0, soft-resets the MAC via ``AR_RC`` (``0x4000``), clears
+  ``AR_IMR``, reads the silicon revision from ``AR_SREV`` (``0x4020``), reads
+  the station MAC address from ``AR_STA_ID0``/``AR_STA_ID1`` and sets
+  ``WIFI_STATE.hw_present`` for ``wlan0`` when hardware is present.
 - **Kconfig Symbol**: Controlled by ``CONFIG_NET_WIFI`` in
   ``crates/net/Kconfig``.

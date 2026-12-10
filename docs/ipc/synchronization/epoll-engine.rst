@@ -6,16 +6,16 @@ Epoll Event Multiplexer Engine
 Architecture & Overview
 -----------------------
 
-Keira implements the Linux-compatible ``epoll`` I/O event notification facility in ``crates/ipc/src/event/epoll.rs``. It allows a single thread to monitor multiple file descriptors efficiently with :math:`O(1)` event dispatch complexity.
+Keira implements the Linux-compatible ``epoll`` I/O event notification facility in ``crates/ipc/src/event/epoll.rs``. It manages up to 16 concurrent ``EpollInstance`` slots (``MAX_EPOLL_INSTANCES``), each monitoring up to 32 file descriptors (``MAX_EPOLL_ITEMS``).
 
 System Call API Vectors
 -----------------------
 
 The subsystem provides three system calls:
 
-* ``sys_epoll_create1`` (Syscall 77): Creates an epoll instance descriptor, accepting ``EPOLL_CLOEXEC``.
-* ``sys_epoll_ctl`` (Syscall 78): Adds, modifies or removes monitored file descriptors using ``EPOLL_CTL_ADD``, ``EPOLL_CTL_MOD`` and ``EPOLL_CTL_DEL``.
-* ``sys_epoll_wait`` (Syscall 79): Blocks the calling task on a kernel wait queue until registered events fire or the specified timeout expires.
+* ``sys_epoll_create`` (Syscall 55): Creates an ``EpollInstance`` descriptor in ``EPOLL_TABLE`` (assigning ``epfd`` starting at 100) for a positive ``size`` parameter.
+* ``sys_epoll_ctl`` (Syscall 56): Adds, modifies or removes monitored file descriptors using ``EPOLL_CTL_ADD`` (1), ``EPOLL_CTL_DEL`` (2) and ``EPOLL_CTL_MOD`` (3).
+* ``sys_epoll_wait`` (Syscall 57): Polls registered descriptors and blocks the calling task on a kernel wait queue until registered events fire or the specified timeout expires.
 
 Monitored Event Flags
 ---------------------

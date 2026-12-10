@@ -19,4 +19,4 @@ Interface Addressing & Routing
 Instantaneous Packet Reflection
 -------------------------------
 
-When outgoing IPv4 packets target addresses within the ``127.0.0.0/8`` CIDR block, the routing table directs the frame to the loopback device. Rather than queueing for DMA, the loopback driver loops the packet buffer directly into the kernel's network input queue (``net_rx_queue``). This allows local TCP and UDP services (such as HTTP test servers and IPC daemons) to achieve maximum memory-bandwidth transfer speeds with zero network stack latency.
+When outgoing IPv4 packets target addresses within the ``127.0.0.0/8`` CIDR block (checked via ``is_loopback_addr`` and ``is_loopback_str``), the routing path directs the frame to the ``lo`` device. Rather than queueing for hardware DMA, ``transmit_loopback_packet`` and ``send_loopback_ping`` reflect the payload directly in memory and update ``LOOPBACK_TX_PACKETS``, ``LOOPBACK_RX_PACKETS`` and ``LOOPBACK_BYTES`` (retrieved via ``get_loopback_stats``).

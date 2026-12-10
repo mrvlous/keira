@@ -13,9 +13,9 @@ Extent Tree Layout & Hierarchy
 
 EXT4 extents are organized as a hierarchical B+ tree stored directly inside the inode or spilled into allocated physical index blocks:
 
-* **Extent Header (``struct ExtentHeader``)**: Identifies tree depth, entry count and capacity.
-* **Internal Index Nodes (``struct ExtentIndex``)**: Directs search operations to child leaf blocks for multi-level trees (depth :math:`\ge 1`).
-* **Leaf Extent Nodes (``struct Extent``)**: Represents contiguous physical blocks allocated to contiguous file offsets.
+* **Extent Header (``Ext4ExtentHeader``)**: Identifies magic (``0xF30A``), entry count (``eh_entries``), capacity (``eh_max``) and tree depth (``eh_depth``).
+* **Internal Index Nodes (``Ext4ExtentIdx``)**: Directs search operations to child leaf blocks for multi-level trees (depth :math:`\ge 1`).
+* **Leaf Extent Nodes (``Ext4Extent``)**: Represents contiguous physical blocks allocated to contiguous file offsets.
 
 .. list-table::
    :header-rows: 1

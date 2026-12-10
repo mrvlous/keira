@@ -26,24 +26,24 @@ Every archived file is preceded by a standardized 512-byte USTAR header:
    * - ``0x064``
      - 8 bytes
      - POSIX file mode permissions (octal string).
-   * - ``0x074``
+   * - ``0x06C``
      - 8 bytes
      - Numeric User ID of owner (octal string).
-   * - ``0x07C``
+   * - ``0x074``
      - 8 bytes
      - Numeric Group ID of owner (octal string).
-   * - ``0x084``
+   * - ``0x07C``
      - 12 bytes
      - File payload length in bytes (octal string).
-   * - ``0x094``
+   * - ``0x088``
      - 12 bytes
      - Last modification timestamp (octal string).
-   * - ``0x09C``
+   * - ``0x094``
      - 8 bytes
      - Header checksum over all 512 bytes with checksum field blanked.
-   * - ``0x09D``
+   * - ``0x09C``
      - 1 byte
-     - Type flag (``'0'`` for regular file, ``'5'`` for directory).
+     - Type flag (``'0'`` or ``\0`` for regular file, ``'5'`` for directory).
    * - ``0x101``
      - 6 bytes
      - Magic identifier (``"ustar\0"``).
