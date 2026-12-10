@@ -27,23 +27,23 @@ static int test_getpgrp_and_getpgid(void) {
 
     pid_t pgid_zero = getpgid(0);
     if (pgid_zero != my_pgrp) {
-        printf("  [FAILED] getpgid(0) returned %d, expected %d\n", (int)pgid_zero, (int)my_pgrp);
+        printf("  [FAIL] getpgid(0) returned %d, expected %d\n", (int)pgid_zero, (int)my_pgrp);
         return 1;
     }
 
     pid_t pgid_self = getpgid(my_pid);
     if (pgid_self != my_pgrp) {
-        printf("  [FAILED] getpgid(self) returned %d, expected %d\n", (int)pgid_self, (int)my_pgrp);
+        printf("  [FAIL] getpgid(self) returned %d, expected %d\n", (int)pgid_self, (int)my_pgrp);
         return 1;
     }
 
     pid_t invalid_pgid = getpgid(99999);
     if (invalid_pgid != (pid_t)-1) {
-        printf("  [FAILED] getpgid(99999) unexpectedly succeeded: %d\n", (int)invalid_pgid);
+        printf("  [FAIL] getpgid(99999) unexpectedly succeeded: %d\n", (int)invalid_pgid);
         return 1;
     }
     if (errno != EINVAL && errno != ESRCH) {
-        printf("  [FAILED] getpgid(99999) errno %d, expected EINVAL or ESRCH\n", errno);
+        printf("  [FAIL] getpgid(99999) errno %d, expected EINVAL or ESRCH\n", errno);
         return 1;
     }
 
@@ -58,14 +58,14 @@ static int test_setpgid_self(void) {
     if (setpgid(0, 0) != 0) {
         // If already group leader or session leader, EPERM is acceptable per POSIX
         if (errno != EPERM) {
-            printf("  [FAILED] setpgid(0, 0) failed with unexpected errno: %d\n", errno);
+            printf("  [FAIL] setpgid(0, 0) failed with unexpected errno: %d\n", errno);
             return 1;
         }
-        printf("  [NOTE] Process is session leader or group leader (errno=%d)\n", errno);
+        printf("  [INFO] Process is session leader or group leader (errno=%d)\n", errno);
     } else {
         pid_t new_pgid = getpgrp();
         if (new_pgid != my_pid) {
-            printf("  [FAILED] getpgrp() after setpgid returned %d, expected %d\n", (int)new_pgid,
+            printf("  [FAIL] getpgrp() after setpgid returned %d, expected %d\n", (int)new_pgid,
                    (int)my_pid);
             return 1;
         }
@@ -83,7 +83,7 @@ static int test_child_process_group_isolation(void) {
     pid_t child_pid = fork();
 
     if (child_pid < 0) {
-        printf("  [FAILED] fork() failed: errno=%d\n", errno);
+        printf("  [FAIL] fork() failed: errno=%d\n", errno);
         return 1;
     }
 
@@ -91,20 +91,20 @@ static int test_child_process_group_isolation(void) {
         // In child process
         pid_t initial_child_pgid = getpgrp();
         if (initial_child_pgid != parent_pgid) {
-            printf("  [CHILD ERROR] Initial PGID %d does not match parent PGID %d\n",
+            printf("  [FAIL] child: Initial PGID %d does not match parent PGID %d\n",
                    (int)initial_child_pgid, (int)parent_pgid);
             exit(10);
         }
 
         // Set child in its own process group
         if (setpgid(0, 0) != 0) {
-            printf("  [CHILD ERROR] Child setpgid(0, 0) failed: errno=%d\n", errno);
+            printf("  [FAIL] child: Child setpgid(0, 0) failed: errno=%d\n", errno);
             exit(11);
         }
 
         pid_t new_child_pgid = getpgrp();
         if (new_child_pgid != getpid()) {
-            printf("  [CHILD ERROR] Child PGID %d != child PID %d\n", (int)new_child_pgid,
+            printf("  [FAIL] child: Child PGID %d != child PID %d\n", (int)new_child_pgid,
                    (int)getpid());
             exit(12);
         }
@@ -116,18 +116,18 @@ static int test_child_process_group_isolation(void) {
     int status = 0;
     pid_t reaped = waitpid(child_pid, &status, 0);
     if (reaped != child_pid) {
-        printf("  [FAILED] waitpid returned %d, expected %d\n", (int)reaped, (int)child_pid);
+        printf("  [FAIL] waitpid returned %d, expected %d\n", (int)reaped, (int)child_pid);
         return 1;
     }
 
     if (!WIFEXITED(status)) {
-        printf("  [FAILED] Child process did not exit normally\n");
+        printf("  [FAIL] Child process did not exit normally\n");
         return 1;
     }
 
     int exit_code = WEXITSTATUS(status);
     if (exit_code != 42) {
-        printf("  [FAILED] Child process exited with code %d, expected 42\n", exit_code);
+        printf("  [FAIL] Child process exited with code %d, expected 42\n", exit_code);
         return 1;
     }
 
@@ -144,7 +144,7 @@ static int test_setsid_session_creation(void) {
 #if defined(__x86_64__)
     pid_t child_pid = fork();
     if (child_pid < 0) {
-        printf("  [FAILED] fork() failed: errno=%d\n", errno);
+        printf("  [FAIL] fork() failed: errno=%d\n", errno);
         return 1;
     }
 
@@ -152,19 +152,19 @@ static int test_setsid_session_creation(void) {
         // Child is not group leader (it inherits parent's pgid)
         pid_t sid = setsid();
         if (sid < 0) {
-            printf("  [CHILD ERROR] setsid() failed: errno=%d\n", errno);
+            printf("  [FAIL] child: setsid() failed: errno=%d\n", errno);
             exit(20);
         }
 
         if (sid != getpid()) {
-            printf("  [CHILD ERROR] setsid returned %d, expected child PID %d\n", (int)sid,
+            printf("  [FAIL] child: setsid returned %d, expected child PID %d\n", (int)sid,
                    (int)getpid());
             exit(21);
         }
 
         pid_t pgid = getpgrp();
         if (pgid != getpid()) {
-            printf("  [CHILD ERROR] setsid did not set PGID to PID (pgid=%d, pid=%d)\n", (int)pgid,
+            printf("  [FAIL] child: setsid did not set PGID to PID (pgid=%d, pid=%d)\n", (int)pgid,
                    (int)getpid());
             exit(22);
         }
@@ -172,7 +172,7 @@ static int test_setsid_session_creation(void) {
         // Second setsid() must fail with EPERM because process is now session leader
         pid_t second_sid = setsid();
         if (second_sid != (pid_t)-1 || errno != EPERM) {
-            printf("  [CHILD ERROR] Second setsid() did not fail with EPERM (ret=%d, errno=%d)\n",
+            printf("  [FAIL] child: Second setsid() did not fail with EPERM (ret=%d, errno=%d)\n",
                    (int)second_sid, errno);
             exit(23);
         }
@@ -183,7 +183,7 @@ static int test_setsid_session_creation(void) {
     int status = 0;
     pid_t reaped = waitpid(child_pid, &status, 0);
     if (reaped != child_pid || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-        printf("  [FAILED] setsid child failed: status=%d\n", status);
+        printf("  [FAIL] setsid child failed: status=%d\n", status);
         return 1;
     }
 
@@ -199,11 +199,11 @@ static int test_invalid_parameters(void) {
 
     // Negative / excessive PID in setpgid
     if (setpgid(99999, 99999) != -1) {
-        printf("  [FAILED] setpgid(99999, 99999) unexpectedly succeeded\n");
+        printf("  [FAIL] setpgid(99999, 99999) unexpectedly succeeded\n");
         return 1;
     }
     if (errno != EINVAL && errno != ESRCH) {
-        printf("  [FAILED] setpgid unexpected errno: %d\n", errno);
+        printf("  [FAIL] setpgid unexpected errno: %d\n", errno);
         return 1;
     }
 

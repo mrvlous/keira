@@ -95,7 +95,7 @@ int main(int argc, char **argv) {
     size_t read_len = fread(src_buf, 1, MAX_SOURCE_SIZE - 1, in_fp);
     fclose(in_fp);
     if (read_len == 0) {
-        print_str("Error: Source file is empty\n");
+        print_str("kcc: error: source file is empty\n");
         sys_exit(1);
         return 1;
     }
@@ -125,7 +125,7 @@ int main(int argc, char **argv) {
     k_memset(prep_buf, 0, MAX_SOURCE_SIZE);
     int prep_len = preprocess_source(src_buf, prep_buf, MAX_SOURCE_SIZE, cur_dir);
     if (prep_len < 0) {
-        print_str("Error: Preprocessing failed\n");
+        print_str("kcc: error: preprocessing failed\n");
         sys_exit(1);
     }
 
@@ -138,7 +138,7 @@ int main(int argc, char **argv) {
         int patch_address = patch_addresses[i];
         int address = lookup_function(patch_names + i * 32);
         if (address == -1) {
-            print_str("Error: Undefined function reference: '");
+            print_str("kcc: error: undefined function reference '");
             print_str(patch_names + i * 32);
             print_str("'\n");
             sys_exit(1);

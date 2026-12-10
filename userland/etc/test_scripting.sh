@@ -30,28 +30,28 @@ echo "[TEST 2] Positional args: script=$0 arg1=$1 count=$#"
 # 3. Builtin test / [ Evaluator
 echo "[TEST 3] Evaluating file attribute and string test conditions..."
 if [ -f /etc/hostname ]; then
-    echo "  [PASS] /etc/hostname exists and is regular file"
+    echo "  [OK]   /etc/hostname exists and is regular file"
 else
     echo "  [FAIL] /etc/hostname missing"
     exit 1
 fi
 
 if [ -d /bin ]; then
-    echo "  [PASS] /bin directory verified"
+    echo "  [OK]   /bin directory verified"
 else
     echo "  [FAIL] /bin directory missing"
     exit 1
 fi
 
 if [ "$NAME" = "keira" ]; then
-    echo "  [PASS] String equality test matched"
+    echo "  [OK]   String equality test matched"
 else
     echo "  [FAIL] String equality failed"
     exit 1
 fi
 
 if [ 42 -gt 10 ]; then
-    echo "  [PASS] Integer comparison test matched"
+    echo "  [OK]   Integer comparison test matched"
 else
     echo "  [FAIL] Integer comparison failed"
     exit 1
@@ -63,7 +63,7 @@ if [ $STATUS_CODE -eq 404 ]; then
     echo "  [FAIL] Unexpected 404 status"
     exit 1
 elif [ $STATUS_CODE -eq 200 ]; then
-    echo "  [PASS] Status code 200 matched in elif branch"
+    echo "  [OK]   Status code 200 matched in elif branch"
 else
     echo "  [FAIL] Else branch erroneously hit"
     exit 1
@@ -72,14 +72,14 @@ fi
 # 5. Iterative For Loop (for-in-do-done)
 echo "[TEST 4] Executing for loop over word list..."
 for item in alpha beta gamma delta; do
-    echo "  [ITEM] $item"
+    echo "  [INFO] $item"
 done
 
 # 6. Iterative While Loop (while-do-done)
 echo "[TEST 5] Executing while loop countdown..."
 COUNT=3
 while [ $COUNT -gt 0 ]; do
-    echo "  [TICK] countdown=$COUNT"
+    echo "  [INFO] countdown=$COUNT"
     if [ $COUNT -eq 3 ]; then
         COUNT=2
     elif [ $COUNT -eq 2 ]; then

@@ -47,7 +47,7 @@ static int test_variables(void) {
         printf("  [FAIL] Variable test returned status %d\n", ret);
         return 1;
     }
-    printf("  [PASS] Variable assignment and expansion verified\n");
+    printf("  [OK]   Variable assignment and expansion verified\n");
     return 0;
 }
 
@@ -59,7 +59,7 @@ static int test_conditionals(void) {
         printf("  [FAIL] Conditional test returned status %d\n", ret);
         return 1;
     }
-    printf("  [PASS] Multi-branch conditional logic verified\n");
+    printf("  [OK]   Multi-branch conditional logic verified\n");
     return 0;
 }
 
@@ -70,7 +70,7 @@ static int test_for_loop(void) {
         printf("  [FAIL] For loop test returned status %d\n", ret);
         return 1;
     }
-    printf("  [PASS] For loop word iteration verified\n");
+    printf("  [OK]   For loop word iteration verified\n");
     return 0;
 }
 
@@ -81,7 +81,7 @@ static int test_while_loop(void) {
         printf("  [FAIL] While loop test returned status %d\n", ret);
         return 1;
     }
-    printf("  [PASS] While loop execution verified\n");
+    printf("  [OK]   While loop execution verified\n");
     return 0;
 }
 
@@ -97,7 +97,7 @@ static int test_script_file(void) {
     int status = 0;
     waitpid(pid, &status, 0);
     if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
-        printf("  [PASS] Script file execution completed with status 0\n");
+        printf("  [OK]   Script file execution completed with status 0\n");
         return 0;
     }
     printf("  [FAIL] Script file execution failed, status=%d\n", WEXITSTATUS(status));
@@ -123,9 +123,9 @@ int main(void) {
 
     printf("======================================================================\n");
     if (failures == 0) {
-        printf("[SUCCESS] All 5 shell scripting engine tests passed cleanly!\n");
+        printf("[DONE] All 5 shell scripting engine tests PASSED.\n");
         return 0;
     }
-    printf("[FAILURE] %d tests failed!\n", failures);
+    printf("[FAIL] %d shell scripting tests failed.\n", failures);
     return 1;
 }

@@ -60,7 +60,7 @@ int main(int argc, char **argv) {
     for (long i = 0; i < NUM_WORKERS; i++) {
         int ret = pthread_create(&threads[i], NULL, worker_func, (void *)i);
         if (ret != 0) {
-            printf("[FAILED] pthread_create failed for thread %ld (errno=%d)\n", i, ret);
+            printf("  [FAIL] pthread_create failed for thread %ld (errno=%d)\n", i, ret);
             return 1;
         }
         printf("  [OK] Thread %ld spawned successfully\n", i);
@@ -71,12 +71,12 @@ int main(int argc, char **argv) {
         void *retval = NULL;
         int ret = pthread_join(threads[i], &retval);
         if (ret != 0) {
-            printf("[FAILED] pthread_join failed for thread %ld (errno=%d)\n", i, ret);
+            printf("  [FAIL] pthread_join failed for thread %ld (errno=%d)\n", i, ret);
             return 1;
         }
         long code = (long)retval;
         if (code != (i + 1)) {
-            printf("[FAILED] Thread %ld returned unexpected code: %ld (expected: %ld)\n", i, code,
+            printf("  [FAIL] Thread %ld returned unexpected code: %ld (expected: %ld)\n", i, code,
                    i + 1);
             return 1;
         }
@@ -86,7 +86,7 @@ int main(int argc, char **argv) {
     printf("[TEST] Validating CLONE_VM shared address space mutations...\n");
     for (int i = 0; i < NUM_WORKERS; i++) {
         if (shared_array[i] != (i + 100)) {
-            printf("[FAILED] Shared array mismatch at index %d: %d (expected: %d)\n", i,
+            printf("  [FAIL] Shared array mismatch at index %d: %d (expected: %d)\n", i,
                    shared_array[i], i + 100);
             return 1;
         }
@@ -96,7 +96,7 @@ int main(int argc, char **argv) {
     printf("[TEST] Validating mutex critical section protection...\n");
     int expected_total = NUM_WORKERS * ITERATIONS_PER_WORKER;
     if (shared_counter != expected_total) {
-        printf("[FAILED] Mutex counter mismatch: %d (expected: %d)\n", shared_counter,
+        printf("  [FAIL] Mutex counter mismatch: %d (expected: %d)\n", shared_counter,
                expected_total);
         return 1;
     }
@@ -108,7 +108,7 @@ int main(int argc, char **argv) {
         void *retval = NULL;
         if (pthread_create(&thread, NULL, worker_func, (void *)0) != 0 ||
             pthread_join(thread, &retval) != 0 || (long)retval != 1) {
-            printf("[FAILED] Repeated thread join failed at iteration %ld\n", i);
+            printf("  [FAIL] Repeated thread join failed at iteration %ld\n", i);
             return 1;
         }
     }
@@ -117,7 +117,7 @@ int main(int argc, char **argv) {
     pthread_t probe;
     int clone_ret = pthread_create(&probe, NULL, worker_func, (void *)0);
     if (clone_ret != ENOMEM) {
-        printf("[FAILED] Expected ENOMEM (%d) from i686 pthread_create, got %d\n", ENOMEM,
+        printf("  [FAIL] Expected ENOMEM (%d) from i686 pthread_create, got %d\n", ENOMEM,
                clone_ret);
         pthread_mutex_destroy(&counter_mutex);
         return 1;
@@ -127,7 +127,7 @@ int main(int argc, char **argv) {
     printf("[TEST] Verifying mutex critical sections and worker state...\n");
     void *retval = worker_func((void *)0);
     if ((long)retval != 1 || shared_array[0] != 100 || shared_counter != ITERATIONS_PER_WORKER) {
-        printf("[FAILED] Single-thread mutex check failed (ret=%ld, arr=%d, cnt=%d)\n",
+        printf("  [FAIL] Single-thread mutex check failed (ret=%ld, arr=%d, cnt=%d)\n",
                (long)retval, shared_array[0], shared_counter);
         pthread_mutex_destroy(&counter_mutex);
         return 1;

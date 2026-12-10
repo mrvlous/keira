@@ -24,7 +24,7 @@ static int test_select_pipe_lifecycle(void) {
     printf("[TEST 1] Select readiness transitions on anonymous pipe...\n");
     int pfd[2] = {-1, -1};
     if (pipe(pfd) < 0) {
-        printf("  [FAILED] pipe() returned error: %d\n", errno);
+        printf("  [FAIL] pipe() returned error: %d\n", errno);
         return 1;
     }
 
@@ -42,21 +42,21 @@ static int test_select_pipe_lifecycle(void) {
 
     int ret = select(max_fd + 1, &rfds, &wfds, NULL, &tv);
     if (ret != 1) {
-        printf("  [FAILED] Initial select returned %d, expected 1\n", ret);
+        printf("  [FAIL] Initial select returned %d, expected 1\n", ret);
         close(pfd[0]);
         close(pfd[1]);
         return 1;
     }
 
     if (FD_ISSET(pfd[0], &rfds)) {
-        printf("  [FAILED] Empty pipe reader reported readable\n");
+        printf("  [FAIL] Empty pipe reader reported readable\n");
         close(pfd[0]);
         close(pfd[1]);
         return 1;
     }
 
     if (!FD_ISSET(pfd[1], &wfds)) {
-        printf("  [FAILED] Empty pipe writer did not report writable\n");
+        printf("  [FAIL] Empty pipe writer did not report writable\n");
         close(pfd[0]);
         close(pfd[1]);
         return 1;
@@ -65,7 +65,7 @@ static int test_select_pipe_lifecycle(void) {
     const char *payload = "SELECT_TEST_DATA";
     size_t len = strlen(payload);
     if (write(pfd[1], payload, len) != (ssize_t)len) {
-        printf("  [FAILED] Pipe write failed\n");
+        printf("  [FAIL] Pipe write failed\n");
         close(pfd[0]);
         close(pfd[1]);
         return 1;
@@ -80,14 +80,14 @@ static int test_select_pipe_lifecycle(void) {
 
     ret = select(max_fd + 1, &rfds, &wfds, NULL, &tv);
     if (ret != 2) {
-        printf("  [FAILED] Post-write select returned %d, expected 2\n", ret);
+        printf("  [FAIL] Post-write select returned %d, expected 2\n", ret);
         close(pfd[0]);
         close(pfd[1]);
         return 1;
     }
 
     if (!FD_ISSET(pfd[0], &rfds)) {
-        printf("  [FAILED] Populated pipe reader did not report readable\n");
+        printf("  [FAIL] Populated pipe reader did not report readable\n");
         close(pfd[0]);
         close(pfd[1]);
         return 1;
@@ -96,7 +96,7 @@ static int test_select_pipe_lifecycle(void) {
     char buf[32];
     memset(buf, 0, sizeof(buf));
     if (read(pfd[0], buf, sizeof(buf) - 1) != (ssize_t)len) {
-        printf("  [FAILED] Pipe read failed\n");
+        printf("  [FAIL] Pipe read failed\n");
         close(pfd[0]);
         close(pfd[1]);
         return 1;
@@ -120,12 +120,12 @@ static int test_select_bad_fd_handling(void) {
 
     int ret = select(31, &rfds, NULL, NULL, &tv);
     if (ret != -1) {
-        printf("  [FAILED] Expected select failure -1, got %d\n", ret);
+        printf("  [FAIL] Expected select failure -1, got %d\n", ret);
         return 1;
     }
 
     if (errno != EBADF) {
-        printf("  [FAILED] Expected EBADF (%d), got errno=%d\n", EBADF, errno);
+        printf("  [FAIL] Expected EBADF (%d), got errno=%d\n", EBADF, errno);
         return 1;
     }
 
@@ -137,7 +137,7 @@ static int test_select_timeout_expiration(void) {
     printf("[TEST 3] Microsecond timeout expiration on idle descriptor...\n");
     int pfd[2] = {-1, -1};
     if (pipe(pfd) < 0) {
-        printf("  [FAILED] pipe() failed: %d\n", errno);
+        printf("  [FAIL] pipe() failed: %d\n", errno);
         return 1;
     }
 
@@ -151,14 +151,14 @@ static int test_select_timeout_expiration(void) {
 
     int ret = select(pfd[0] + 1, &rfds, NULL, NULL, &tv);
     if (ret != 0) {
-        printf("  [FAILED] Expected timeout 0, got %d\n", ret);
+        printf("  [FAIL] Expected timeout 0, got %d\n", ret);
         close(pfd[0]);
         close(pfd[1]);
         return 1;
     }
 
     if (FD_ISSET(pfd[0], &rfds)) {
-        printf("  [FAILED] Timeout expired but descriptor remained set\n");
+        printf("  [FAIL] Timeout expired but descriptor remained set\n");
         close(pfd[0]);
         close(pfd[1]);
         return 1;
@@ -178,7 +178,7 @@ static int test_select_null_bitmask_sleep(void) {
 
     int ret = select(0, NULL, NULL, NULL, &tv);
     if (ret != 0) {
-        printf("  [FAILED] Sleep select returned %d, expected 0\n", ret);
+        printf("  [FAIL] Sleep select returned %d, expected 0\n", ret);
         return 1;
     }
 
@@ -190,7 +190,7 @@ static int test_select_eof_hangup_detection(void) {
     printf("[TEST 5] Pipe EOF hangup detection on writer close...\n");
     int pfd[2] = {-1, -1};
     if (pipe(pfd) < 0) {
-        printf("  [FAILED] pipe() failed: %d\n", errno);
+        printf("  [FAIL] pipe() failed: %d\n", errno);
         return 1;
     }
 
@@ -207,13 +207,13 @@ static int test_select_eof_hangup_detection(void) {
 
     int ret = select(pfd[0] + 1, &rfds, NULL, NULL, &tv);
     if (ret != 1) {
-        printf("  [FAILED] Expected 1 descriptor on EOF, got %d\n", ret);
+        printf("  [FAIL] Expected 1 descriptor on EOF, got %d\n", ret);
         close(pfd[0]);
         return 1;
     }
 
     if (!FD_ISSET(pfd[0], &rfds)) {
-        printf("  [FAILED] Closed pipe reader not reported readable\n");
+        printf("  [FAIL] Closed pipe reader not reported readable\n");
         close(pfd[0]);
         return 1;
     }

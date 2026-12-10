@@ -24,7 +24,7 @@ static int test_poll_pipe_lifecycle(void) {
     printf("[TEST 1] Poll readiness transitions on anonymous pipe...\n");
     int pfd[2] = {-1, -1};
     if (pipe(pfd) < 0) {
-        printf("  [FAILED] pipe() returned error: %d\n", errno);
+        printf("  [FAIL] pipe() returned error: %d\n", errno);
         return 1;
     }
 
@@ -37,21 +37,21 @@ static int test_poll_pipe_lifecycle(void) {
 
     int ret = poll(fds, 2, 0);
     if (ret != 1) {
-        printf("  [FAILED] Initial poll returned %d, expected 1\n", ret);
+        printf("  [FAIL] Initial poll returned %d, expected 1\n", ret);
         close(pfd[0]);
         close(pfd[1]);
         return 1;
     }
 
     if ((fds[0].revents & POLLIN) != 0) {
-        printf("  [FAILED] Empty pipe reader reported POLLIN\n");
+        printf("  [FAIL] Empty pipe reader reported POLLIN\n");
         close(pfd[0]);
         close(pfd[1]);
         return 1;
     }
 
     if ((fds[1].revents & POLLOUT) == 0) {
-        printf("  [FAILED] Empty pipe writer did not report POLLOUT\n");
+        printf("  [FAIL] Empty pipe writer did not report POLLOUT\n");
         close(pfd[0]);
         close(pfd[1]);
         return 1;
@@ -60,7 +60,7 @@ static int test_poll_pipe_lifecycle(void) {
     const char *payload = "POLL_TEST_DATA";
     size_t len = strlen(payload);
     if (write(pfd[1], payload, len) != (ssize_t)len) {
-        printf("  [FAILED] Pipe write failed\n");
+        printf("  [FAIL] Pipe write failed\n");
         close(pfd[0]);
         close(pfd[1]);
         return 1;
@@ -68,14 +68,14 @@ static int test_poll_pipe_lifecycle(void) {
 
     ret = poll(fds, 2, 0);
     if (ret != 2) {
-        printf("  [FAILED] Post-write poll returned %d, expected 2\n", ret);
+        printf("  [FAIL] Post-write poll returned %d, expected 2\n", ret);
         close(pfd[0]);
         close(pfd[1]);
         return 1;
     }
 
     if ((fds[0].revents & POLLIN) == 0) {
-        printf("  [FAILED] Populated pipe reader did not report POLLIN\n");
+        printf("  [FAIL] Populated pipe reader did not report POLLIN\n");
         close(pfd[0]);
         close(pfd[1]);
         return 1;
@@ -84,7 +84,7 @@ static int test_poll_pipe_lifecycle(void) {
     char buf[32];
     memset(buf, 0, sizeof(buf));
     if (read(pfd[0], buf, sizeof(buf) - 1) != (ssize_t)len) {
-        printf("  [FAILED] Pipe read failed\n");
+        printf("  [FAIL] Pipe read failed\n");
         close(pfd[0]);
         close(pfd[1]);
         return 1;
@@ -111,17 +111,17 @@ static int test_poll_negative_and_invalid_fd(void) {
 
     int ret = poll(fds, 2, 0);
     if (ret != 1) {
-        printf("  [FAILED] Expected 1 ready descriptor, got %d\n", ret);
+        printf("  [FAIL] Expected 1 ready descriptor, got %d\n", ret);
         return 1;
     }
 
     if (fds[0].revents != 0) {
-        printf("  [FAILED] Negative descriptor revents is %d, expected 0\n", fds[0].revents);
+        printf("  [FAIL] Negative descriptor revents is %d, expected 0\n", fds[0].revents);
         return 1;
     }
 
     if ((fds[1].revents & POLLNVAL) == 0) {
-        printf("  [FAILED] Unopened descriptor did not return POLLNVAL (revents=%d)\n",
+        printf("  [FAIL] Unopened descriptor did not return POLLNVAL (revents=%d)\n",
                fds[1].revents);
         return 1;
     }
@@ -134,7 +134,7 @@ static int test_poll_timeout_expiration(void) {
     printf("[TEST 3] Millisecond timeout expiration on idle descriptor...\n");
     int pfd[2] = {-1, -1};
     if (pipe(pfd) < 0) {
-        printf("  [FAILED] pipe() failed: %d\n", errno);
+        printf("  [FAIL] pipe() failed: %d\n", errno);
         return 1;
     }
 
@@ -146,14 +146,14 @@ static int test_poll_timeout_expiration(void) {
     // 5 millisecond timeout on empty pipe reader
     int ret = poll(fds, 1, 5);
     if (ret != 0) {
-        printf("  [FAILED] Idle poll expected timeout 0, got %d\n", ret);
+        printf("  [FAIL] Idle poll expected timeout 0, got %d\n", ret);
         close(pfd[0]);
         close(pfd[1]);
         return 1;
     }
 
     if (fds[0].revents != 0) {
-        printf("  [FAILED] Timeout poll revents non-zero: %d\n", fds[0].revents);
+        printf("  [FAIL] Timeout poll revents non-zero: %d\n", fds[0].revents);
         close(pfd[0]);
         close(pfd[1]);
         return 1;
@@ -169,7 +169,7 @@ static int test_poll_hangup_detection(void) {
     printf("[TEST 4] Peer disconnect and POLLHUP propagation...\n");
     int pfd[2] = {-1, -1};
     if (pipe(pfd) < 0) {
-        printf("  [FAILED] pipe() failed: %d\n", errno);
+        printf("  [FAIL] pipe() failed: %d\n", errno);
         return 1;
     }
 
@@ -183,13 +183,13 @@ static int test_poll_hangup_detection(void) {
 
     int ret = poll(fds, 1, 0);
     if (ret != 1) {
-        printf("  [FAILED] Expected 1 descriptor on hangup, got %d\n", ret);
+        printf("  [FAIL] Expected 1 descriptor on hangup, got %d\n", ret);
         close(pfd[0]);
         return 1;
     }
 
     if ((fds[0].revents & POLLHUP) == 0) {
-        printf("  [FAILED] Peer closure did not report POLLHUP (revents=%d)\n", fds[0].revents);
+        printf("  [FAIL] Peer closure did not report POLLHUP (revents=%d)\n", fds[0].revents);
         close(pfd[0]);
         return 1;
     }

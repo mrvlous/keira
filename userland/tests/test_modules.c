@@ -19,7 +19,7 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
-#define TEST_PASS(desc) printf("  [PASS] %s\n", desc)
+#define TEST_PASS(desc) printf("  [OK]   %s\n", desc)
 #define TEST_FAIL(desc)                \
     do {                               \
         printf("  [FAIL] %s\n", desc); \
@@ -167,7 +167,7 @@ int main(void) {
     }
 
     printf("============================================================\n");
-    printf("All In-Kernel Modules Conformance Tests PASSED\n");
+    printf("[DONE] All In-Kernel Modules Conformance Tests PASSED.\n");
     printf("============================================================\n");
     return 0;
 }

@@ -25,7 +25,7 @@ static int test_basic_pipe(void) {
     printf("[TEST 1] Basic pipe creation and byte streaming...\n");
     int pfd[2] = {-1, -1};
     if (pipe(pfd) < 0) {
-        printf("  [FAILED] pipe() returned error: %d\n", errno);
+        printf("  [FAIL] pipe() returned error: %d\n", errno);
         return 1;
     }
     printf("  [OK] Pipe allocated with descriptors (rd=%d, wr=%d)\n", pfd[0], pfd[1]);
@@ -33,7 +33,7 @@ static int test_basic_pipe(void) {
     const char *msg = "Keira Anonymous Pipe Stream 2026";
     ssize_t written = write(pfd[1], msg, strlen(msg));
     if (written != (ssize_t)strlen(msg)) {
-        printf("  [FAILED] write() failed, written=%ld (errno=%d)\n", (long)written, errno);
+        printf("  [FAIL] write() failed, written=%ld (errno=%d)\n", (long)written, errno);
         close(pfd[0]);
         close(pfd[1]);
         return 1;
@@ -43,7 +43,7 @@ static int test_basic_pipe(void) {
     memset(buf, 0, sizeof(buf));
     ssize_t n = read(pfd[0], buf, sizeof(buf) - 1);
     if (n != (ssize_t)strlen(msg) || strcmp(buf, msg) != 0) {
-        printf("  [FAILED] read() mismatch, got '%s' (len=%ld)\n", buf, (long)n);
+        printf("  [FAIL] read() mismatch, got '%s' (len=%ld)\n", buf, (long)n);
         close(pfd[0]);
         close(pfd[1]);
         return 1;
@@ -59,7 +59,7 @@ static int test_multi_pipe_isolation(void) {
     printf("[TEST 2] Multi-channel concurrent isolation...\n");
     int p1[2], p2[2], p3[2];
     if (pipe(p1) < 0 || pipe(p2) < 0 || pipe(p3) < 0) {
-        printf("  [FAILED] Multiple pipe() creation failed\n");
+        printf("  [FAIL] Multiple pipe() creation failed\n");
         return 1;
     }
 
@@ -78,7 +78,7 @@ static int test_multi_pipe_isolation(void) {
 
     if (r1 <= 0 || r2 <= 0 || r3 <= 0 || strcmp(b1, m1) != 0 || strcmp(b2, m2) != 0 ||
         strcmp(b3, m3) != 0) {
-        printf("  [FAILED] Channel crosstalk detected!\n");
+        printf("  [FAIL] Channel crosstalk detected!\n");
         close(p1[0]);
         close(p1[1]);
         close(p2[0]);
@@ -113,7 +113,7 @@ static int test_eof_semantics(void) {
     char buf[32];
     ssize_t n1 = read(pfd[0], buf, sizeof(buf));
     if (n1 <= 0) {
-        printf("  [FAILED] First read failed\n");
+        printf("  [FAIL] First read failed\n");
         close(pfd[0]);
         return 1;
     }
@@ -121,7 +121,7 @@ static int test_eof_semantics(void) {
     /* Second read on empty buffer with closed writer must return 0 (EOF) */
     ssize_t n2 = read(pfd[0], buf, sizeof(buf));
     if (n2 != 0) {
-        printf("  [FAILED] Expected EOF (0), got %ld\n", (long)n2);
+        printf("  [FAIL] Expected EOF (0), got %ld\n", (long)n2);
         close(pfd[0]);
         return 1;
     }
@@ -135,14 +135,14 @@ static int test_pipe2_nonblock(void) {
     printf("[TEST 4] pipe2 with O_NONBLOCK flag...\n");
     int pfd[2];
     if (pipe2(pfd, O_NONBLOCK) < 0) {
-        printf("  [FAILED] pipe2() syscall failed (errno=%d)\n", errno);
+        printf("  [FAIL] pipe2() syscall failed (errno=%d)\n", errno);
         return 1;
     }
 
     char buf[32];
     ssize_t n = read(pfd[0], buf, sizeof(buf));
     if (n != -1 || errno != EAGAIN) {
-        printf("  [FAILED] Expected -1 with EAGAIN (%d), got n=%ld, errno=%d\n", EAGAIN, (long)n,
+        printf("  [FAIL] Expected -1 with EAGAIN (%d), got n=%ld, errno=%d\n", EAGAIN, (long)n,
                errno);
         close(pfd[0]);
         close(pfd[1]);
@@ -154,7 +154,7 @@ static int test_pipe2_nonblock(void) {
     memset(buf, 0, sizeof(buf));
     ssize_t nr = read(pfd[0], buf, sizeof(buf) - 1);
     if (nr <= 0 || strcmp(buf, msg) != 0) {
-        printf("  [FAILED] Data mismatch on non-blocking pipe\n");
+        printf("  [FAIL] Data mismatch on non-blocking pipe\n");
         close(pfd[0]);
         close(pfd[1]);
         return 1;
@@ -179,7 +179,7 @@ static int test_broken_pipe(void) {
     /* Writing to pipe with no readers must return -1 with EPIPE */
     ssize_t ret = write(pfd[1], "Will Fail", 9);
     if (ret != -1 || errno != EPIPE) {
-        printf("  [FAILED] Expected EPIPE (%d), got ret=%ld, errno=%d\n", EPIPE, (long)ret, errno);
+        printf("  [FAIL] Expected EPIPE (%d), got ret=%ld, errno=%d\n", EPIPE, (long)ret, errno);
         close(pfd[1]);
         return 1;
     }
@@ -206,10 +206,10 @@ int main(int argc, char **argv) {
 
     printf("\n----------------------------------------\n");
     if (failures == 0) {
-        printf("Test Suite Result: [PASSED] (5/5 tests successful)\n");
+        printf("[DONE] All 5 anonymous pipe tests PASSED.\n");
         return 0;
     } else {
-        printf("Test Suite Result: [FAILED] (%d tests failed)\n", failures);
+        printf("[FAIL] %d anonymous pipe tests failed.\n", failures);
         return 1;
     }
 }
