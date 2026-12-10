@@ -121,6 +121,7 @@ impl NetDevice for Ath9kDevice {
         }
         let (bssid, seq, connected) = {
             let _g = WIFI_LOCK.lock();
+            // SAFETY: `WIFI_LOCK` serializes all reads and writes to `WIFI_STATE`.
             unsafe {
                 WIFI_STATE.tx_seq = WIFI_STATE.tx_seq.wrapping_add(1);
                 (
@@ -148,6 +149,7 @@ impl NetDevice for Ath9kDevice {
             return false;
         }
         let _g = WIFI_LOCK.lock();
+        // SAFETY: `WIFI_LOCK` serializes access to `WIFI_STATE`.
         unsafe { WIFI_STATE.state == WifiState::Connected }
     }
 
@@ -165,6 +167,7 @@ pub static mut ATH9K_DEVICE: Ath9kDevice = Ath9kDevice::new();
 
 /// Probes the PCIe bus for a supported Atheros `ath9k` wireless adapter and initializes MMIO.
 pub fn init() -> bool {
+    // SAFETY: Called once during boot init in Ring 0 with `slot < 32` and valid BAR0 MMIO.
     unsafe {
         for bus in 0u8..8 {
             for slot in 0u8..32 {

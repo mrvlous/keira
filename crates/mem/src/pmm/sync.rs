@@ -41,8 +41,9 @@ pub mod guard {
     #[inline(always)]
     pub fn get_current_cpu_id() -> isize {
         #[cfg(target_os = "none")]
-        unsafe {
-            keira_arch::interrupts::get_current_lapic_id() as isize
+        {
+            // SAFETY: Bare-metal kernel runs with Local APIC MMIO mapped and enabled.
+            unsafe { keira_arch::interrupts::get_current_lapic_id() as isize }
         }
         #[cfg(all(not(target_os = "none"), test))]
         {
@@ -65,13 +66,16 @@ pub mod guard {
         /// to detect accidental recursive acquisitions.
         pub fn lock() -> Self {
             #[cfg(target_os = "none")]
-            let irq_state = unsafe {
-                let rflags = keira_arch::cpu::read_rflags();
-                let enabled = (rflags & 0x200) != 0;
-                if enabled {
-                    keira_arch::cpu::cli();
+            let irq_state = {
+                // SAFETY: Kernel runs in Ring 0 with a valid stack; `cli()` clears IF if set.
+                unsafe {
+                    let rflags = keira_arch::cpu::read_rflags();
+                    let enabled = (rflags & 0x200) != 0;
+                    if enabled {
+                        keira_arch::cpu::cli();
+                    }
+                    enabled
                 }
-                enabled
             };
             #[cfg(not(target_os = "none"))]
             let irq_state = false;

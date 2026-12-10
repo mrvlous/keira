@@ -55,6 +55,7 @@ pub mod entry {
     pub static mut KASLR_SLIDE_OFFSET: u64 = 0x200000;
 
     pub fn get_kaslr_offset() -> u64 {
+        // SAFETY: `KASLR_SLIDE_OFFSET` is read-only after early boot initialization.
         unsafe { KASLR_SLIDE_OFFSET }
     }
 }
@@ -71,6 +72,7 @@ pub mod walk {
         core::sync::atomic::AtomicUsize::new(0);
 
     pub fn init_boot_pml4() {
+        // SAFETY: Executed in Ring 0 during early VMM initialization to capture boot CR3.
         unsafe {
             let pml4 = active_pml4();
             if pml4 != 0 {
@@ -84,6 +86,7 @@ pub mod walk {
         if p != 0 {
             p as u64
         } else {
+            // SAFETY: Executed in Ring 0 when `BOOT_PML4_PHYS` has not yet been initialized.
             unsafe { active_pml4() }
         }
     }

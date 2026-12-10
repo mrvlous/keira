@@ -726,6 +726,7 @@ pub fn format_proc_tcp(buf: &mut [u8]) -> usize {
         "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode"
     );
 
+    // SAFETY: Reads `SOCKET_TABLE` entries while socket table mutators are quiescent.
     unsafe {
         let mut sl = 0;
         for entry in SOCKET_TABLE.iter() {
@@ -775,6 +776,7 @@ pub fn format_proc_udp(buf: &mut [u8]) -> usize {
         "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode ref pointer drops"
     );
 
+    // SAFETY: Reads `SOCKET_TABLE` entries while socket table mutators are quiescent.
     unsafe {
         let mut sl = 0;
         for entry in SOCKET_TABLE.iter() {
@@ -818,6 +820,7 @@ pub fn format_proc_raw(buf: &mut [u8]) -> usize {
         "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode ref pointer drops"
     );
 
+    // SAFETY: Reads `SOCKET_TABLE` entries while socket table mutators are quiescent.
     unsafe {
         let mut sl = 0;
         for entry in SOCKET_TABLE.iter() {
@@ -861,6 +864,7 @@ pub fn format_proc_sockstat(buf: &mut [u8]) -> usize {
     let mut udp_inuse = 0;
     let mut raw_inuse = 0;
 
+    // SAFETY: Counts active `SOCKET_TABLE` slots while socket table mutators are quiescent.
     unsafe {
         for entry in SOCKET_TABLE.iter() {
             if entry.in_use {
@@ -912,6 +916,7 @@ pub fn format_proc_unix(buf: &mut [u8]) -> usize {
         "Num       RefCount Protocol Flags    Type St Inode Path"
     );
 
+    // SAFETY: Reads active UNIX sockets in `SOCKET_TABLE` while mutators are quiescent.
     unsafe {
         for slot in SOCKET_TABLE.iter() {
             if slot.in_use && slot.domain == crate::socket::family::domains::AF_UNIX {

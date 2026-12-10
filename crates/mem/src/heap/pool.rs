@@ -113,6 +113,7 @@ pub mod stats {
                 return Err("Unaligned heap allocation detected");
             }
 
+            // SAFETY: `ptr` is non-null and backed by `size` writable bytes from `kmalloc`.
             unsafe {
                 let pattern = (i as u8) ^ 0x5A;
                 core::ptr::write_bytes(ptr, pattern, size);
@@ -125,6 +126,7 @@ pub mod stats {
             let size = SIZES[i % SIZES.len()];
             let ptr = ptrs[i];
             let expected = (i as u8) ^ 0x5A;
+            // SAFETY: `ptr` holds `size` initialized bytes from `kmalloc` and `ptrs` are valid.
             unsafe {
                 let slice = core::slice::from_raw_parts(ptr, size);
                 for &byte in slice {
@@ -255,6 +257,7 @@ pub mod allocator {
         let start_addr = (start as usize + HEAP_ALIGN_MASK) & !HEAP_ALIGN_MASK;
         let aligned_start = start_addr as *mut u8;
         let usable_size = (start as usize + size).saturating_sub(start_addr);
+        // SAFETY: `aligned_start` and `usable_size` stay within `[start, start + size)` arena.
         let end = unsafe { aligned_start.add(usable_size) };
 
         HEAP_START.store(aligned_start, Ordering::SeqCst);
@@ -290,6 +293,7 @@ pub mod allocator {
             let class_size = SIZE_CLASSES[class_idx];
             let free_head = FREE_LISTS[class_idx].load(Ordering::SeqCst);
             if !free_head.is_null() {
+                // SAFETY: `HEAP_LOCK` is held and `free_head` is a valid non-null `BlockHeader`.
                 unsafe {
                     let next = (*free_head).next_free;
                     FREE_LISTS[class_idx].store(next, Ordering::SeqCst);
@@ -335,6 +339,7 @@ pub mod allocator {
             let new_next = next_addr as *mut u8;
             HEAP_NEXT.store(new_next, Ordering::SeqCst);
 
+            // SAFETY: `HEAP_LOCK` is held; `header..next_addr` is aligned within heap bounds.
             unsafe {
                 (*header).magic = BLOCK_MAGIC;
                 (*header).size_class = class_idx as u16;
@@ -361,6 +366,7 @@ pub mod allocator {
                 }
             }
 
+            // SAFETY: `header + HEADER_SIZE` stays within the reserved heap block.
             return unsafe { (header as *mut u8).add(HEADER_SIZE) };
         }
 
@@ -380,6 +386,7 @@ pub mod allocator {
         let new_next = next_addr as *mut u8;
         HEAP_NEXT.store(new_next, Ordering::SeqCst);
 
+        // SAFETY: `HEAP_LOCK` is held; `header..next_addr` is aligned within heap bounds.
         unsafe {
             (*header).magic = BLOCK_MAGIC;
             (*header).size_class = LARGE_CLASS;
@@ -401,6 +408,7 @@ pub mod allocator {
             }
         }
 
+        // SAFETY: `header + HEADER_SIZE` stays within the reserved large heap block.
         unsafe { (header as *mut u8).add(HEADER_SIZE) }
     }
 
@@ -426,6 +434,7 @@ pub mod allocator {
             return;
         }
 
+        // SAFETY: Bounds check ensures `ptr.sub(HEADER_SIZE)` stays within `[start, next)`.
         let header = unsafe { ptr.sub(HEADER_SIZE) as *mut BlockHeader };
         let header_addr = header as usize;
 
@@ -433,6 +442,7 @@ pub mod allocator {
             return;
         }
 
+        // SAFETY: `HEAP_LOCK` is held and `header` lies within `[start, next)` with `HEADER_SIZE`.
         unsafe {
             if (*header).magic != BLOCK_MAGIC {
                 return;

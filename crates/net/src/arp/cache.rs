@@ -139,6 +139,7 @@ pub mod table {
             "IP address       HW type     Flags       HW address            Mask     Device"
         );
 
+        // SAFETY: `i < 16` stays inside `ARP_CACHE` while ARP cache writers are quiescent.
         unsafe {
             let cache_ptr = &raw const ARP_CACHE;
             let mut count = 0;

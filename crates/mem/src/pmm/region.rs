@@ -46,6 +46,7 @@ pub mod descriptor {
         if start < KERNEL_BASE_1MB || end > MAX_PHYS_ADDR_LIMIT {
             return false;
         }
+        // SAFETY: `REGIONS` and `MAX_PHYS_ADDR` are set at boot or modified under `PmmGuard`.
         unsafe {
             if REGION_COUNT > 0 {
                 for region in REGIONS.iter().take(REGION_COUNT) {

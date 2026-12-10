@@ -67,6 +67,7 @@ pub mod bitmap {
     pub fn alloc_frame() -> Option<u64> {
         let _guard = PmmGuard::lock();
 
+        // SAFETY: `PmmGuard` locks PMM state and all returned frames are identity-mapped RAM.
         unsafe {
             #[cfg(not(test))]
             if FREE_LIST_HEAD != 0 {
@@ -118,6 +119,7 @@ pub mod bitmap {
 
         let _guard = PmmGuard::lock();
 
+        // SAFETY: `PmmGuard` locks PMM state; allocated region and zone frames are writable RAM.
         unsafe {
             let needed_bytes = (count as u64).checked_mul(PAGE_SIZE)?;
 
@@ -213,6 +215,7 @@ pub mod bitmap {
         }
         {
             let _guard = PmmGuard::lock();
+            // SAFETY: `PmmGuard` locks PMM/zone state; `order <= 10` and zone frames are valid RAM.
             unsafe {
                 if let Some(addr) = super::super::zone::zone_alloc_order(
                     super::super::zone::ZoneType::Normal,
@@ -242,6 +245,7 @@ pub mod bitmap {
         }
         let word_idx = frame_idx / 64;
         let bit_idx = frame_idx % 64;
+        // SAFETY: `frame_idx < MAX_TRACKED_FRAMES` bounds `word_idx`; PMM mutators hold `PmmGuard`.
         unsafe { (ALLOCATION_BITMAP[word_idx] & (1u64 << bit_idx)) != 0 }
     }
 
@@ -253,6 +257,7 @@ pub mod bitmap {
         if frame_idx < MAX_TRACKED_FRAMES {
             let word_idx = frame_idx / 64;
             let bit_idx = frame_idx % 64;
+            // SAFETY: `word_idx < BITMAP_WORDS` by bounds check and callers hold `PmmGuard`.
             unsafe {
                 ALLOCATION_BITMAP[word_idx] |= 1u64 << bit_idx;
             }
@@ -267,6 +272,7 @@ pub mod bitmap {
         if frame_idx < MAX_TRACKED_FRAMES {
             let word_idx = frame_idx / 64;
             let bit_idx = frame_idx % 64;
+            // SAFETY: `word_idx < BITMAP_WORDS` by bounds check and callers hold `PmmGuard`.
             unsafe {
                 ALLOCATION_BITMAP[word_idx] &= !(1u64 << bit_idx);
             }
@@ -275,11 +281,13 @@ pub mod bitmap {
 
     pub fn get_freed_frame_count() -> u64 {
         let _guard = PmmGuard::lock();
+        // SAFETY: `PmmGuard` serializes access to `FREED_FRAME_COUNT`.
         unsafe { FREED_FRAME_COUNT }
     }
 
     pub fn reset_pmm_stats() {
         let _guard = PmmGuard::lock();
+        // SAFETY: `PmmGuard` grants exclusive access to PMM globals and zone structures.
         unsafe {
             FREE_LIST_HEAD = 0;
             USED_FRAMES_COUNT = 0;
@@ -297,6 +305,7 @@ pub mod bitmap {
 
     pub fn set_test_ram_region(start: u64, end: u64) {
         let _guard = PmmGuard::lock();
+        // SAFETY: `PmmGuard` grants exclusive access to `REGIONS` and PMM counters.
         unsafe {
             let capped_start = start.min(MAX_PHYS_ADDR_LIMIT);
             let capped_end = end.min(MAX_PHYS_ADDR_LIMIT);
@@ -326,6 +335,7 @@ pub mod bitmap {
 
     pub fn set_test_ram_region_empty(start: u64, end: u64) {
         let _guard = PmmGuard::lock();
+        // SAFETY: `PmmGuard` grants exclusive access to `REGIONS`, bitmap and PMM counters.
         unsafe {
             let capped_start = start.min(MAX_PHYS_ADDR_LIMIT);
             let capped_end = end.min(MAX_PHYS_ADDR_LIMIT);
@@ -367,6 +377,7 @@ pub mod bitmap {
             return false;
         }
 
+        // SAFETY: `PmmGuard` locks PMM state and `frame` was validated as allocated usable RAM.
         unsafe {
             mark_frame_free(frame);
             FREED_FRAME_COUNT += 1;
@@ -425,6 +436,7 @@ pub mod bitmap {
             mark_frame_free(f);
         }
 
+        // SAFETY: `PmmGuard` locks PMM state and all `count` frames were verified as usable RAM.
         unsafe {
             FREED_FRAME_COUNT += count as u64;
             if USED_FRAMES_COUNT >= count as u64 {
@@ -507,6 +519,7 @@ pub mod refcount {
         }
 
         let _guard = COW_TABLE_LOCK.lock();
+        // SAFETY: `COW_TABLE_LOCK` serializes access to `COW_FRAME_TABLE` and `idx` is masked.
         unsafe {
             let start_idx = hash_frame(frame);
             let mut idx = start_idx;
@@ -554,6 +567,7 @@ pub mod refcount {
 
         {
             let _guard = COW_TABLE_LOCK.lock();
+            // SAFETY: `COW_TABLE_LOCK` serializes `COW_FRAME_TABLE` and indices are masked.
             unsafe {
                 let start_idx = hash_frame(frame);
                 let mut idx = start_idx;
@@ -609,6 +623,7 @@ pub mod refcount {
         }
 
         let _guard = COW_TABLE_LOCK.lock();
+        // SAFETY: `COW_TABLE_LOCK` serializes access to `COW_FRAME_TABLE` and `idx` is masked.
         unsafe {
             let start_idx = hash_frame(frame);
             let mut idx = start_idx;
@@ -648,6 +663,7 @@ pub mod refcount {
 
     pub fn reset_refcounts() {
         let _guard = COW_TABLE_LOCK.lock();
+        // SAFETY: `COW_TABLE_LOCK` grants exclusive access to `COW_FRAME_TABLE`.
         unsafe {
             for entry in COW_FRAME_TABLE.iter_mut() {
                 *entry = CowFrameEntry::empty();

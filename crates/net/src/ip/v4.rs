@@ -297,6 +297,7 @@ pub mod route {
             "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT"
         );
 
+        // SAFETY: `i < MAX_ROUTES` bounds `ROUTING_TABLE` reads while writers are quiescent.
         unsafe {
             let table_ptr = &raw const ROUTING_TABLE;
             for i in 0..MAX_ROUTES {

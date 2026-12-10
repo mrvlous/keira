@@ -102,6 +102,7 @@ pub static mut WIFI_STATE: WifiMlmeState = WifiMlmeState::new();
 /// Clears all discovered BSS entries and transitions to scanning mode.
 pub fn wifi_start_scan() {
     let _guard = WIFI_LOCK.lock();
+    // SAFETY: `WIFI_LOCK` grants exclusive access to `BSS_TABLE` and `WIFI_STATE`.
     unsafe {
         for slot in BSS_TABLE.iter_mut() {
             *slot = BssEntry::empty();
@@ -114,6 +115,7 @@ pub fn wifi_start_scan() {
 pub fn wifi_record_bss(bssid: [u8; 6], ssid: &[u8], channel: u8, rssi_dbm: i8, wpa2_rsn: bool) {
     let _guard = WIFI_LOCK.lock();
     let slen = ssid.len().min(32);
+    // SAFETY: `WIFI_LOCK` serializes `BSS_TABLE` writes and `slen <= 32` bounds SSID slices.
     unsafe {
         for slot in BSS_TABLE.iter_mut() {
             if slot.valid && slot.bssid == bssid {
@@ -146,6 +148,7 @@ pub fn wifi_connect(ssid: &str, passphrase: Option<&str>) -> Result<(), &'static
         return Err("Invalid SSID length");
     }
     let _guard = WIFI_LOCK.lock();
+    // SAFETY: `WIFI_LOCK` serializes `BSS_TABLE` and `WIFI_STATE` with bounded SSID slices.
     unsafe {
         let mut target: Option<BssEntry> = None;
         for slot in BSS_TABLE.iter() {
@@ -184,6 +187,7 @@ pub fn wifi_connect(ssid: &str, passphrase: Option<&str>) -> Result<(), &'static
 /// Disconnects from the active BSS and resets MLME state.
 pub fn wifi_disconnect() {
     let _guard = WIFI_LOCK.lock();
+    // SAFETY: `WIFI_LOCK` grants exclusive access to `WIFI_STATE`.
     unsafe {
         WIFI_STATE.state = WifiState::Disconnected;
         WIFI_STATE.active_bssid = [0u8; 6];
@@ -196,6 +200,7 @@ pub fn wifi_disconnect() {
 /// Returns `(hw_present, state, channel, rssi_dbm, bss_count)` telemetry snapshot.
 pub fn wifi_get_status() -> (bool, WifiState, u8, i8, usize) {
     let _guard = WIFI_LOCK.lock();
+    // SAFETY: `WIFI_LOCK` serializes reads of `BSS_TABLE` and `WIFI_STATE`.
     unsafe {
         let count = BSS_TABLE.iter().filter(|b| b.valid).count();
         (

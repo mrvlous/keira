@@ -125,16 +125,19 @@ pub const fn pfn_to_zone(pfn: usize) -> ZoneType {
 
 /// Retrieves an immutable reference to the specified memory zone.
 pub fn get_zone(zone_type: ZoneType) -> &'static MemoryZone {
+    // SAFETY: `zone_type as usize < ZONE_COUNT` and callers read `ZONES` while PMM is quiescent.
     unsafe { &ZONES[zone_type as usize] }
 }
 
 /// Retrieves a mutable reference to the specified memory zone.
 pub fn get_zone_mut(zone_type: ZoneType) -> &'static mut MemoryZone {
+    // SAFETY: `zone_type as usize < ZONE_COUNT` and callers hold exclusive access to `ZONES`.
     unsafe { &mut ZONES[zone_type as usize] }
 }
 
 /// Retrieves an immutable slice of all registered memory zones.
 pub fn get_all_zones() -> &'static [MemoryZone; ZONE_COUNT] {
+    // SAFETY: `ZONES` is statically initialized and read while PMM writers are quiescent.
     unsafe { &ZONES }
 }
 
@@ -369,6 +372,7 @@ pub unsafe fn zone_free_order(addr: u64, order: u8) -> bool {
 
 /// Evaluates whether any active memory zone free pages have dropped below low watermarks.
 pub fn is_any_zone_under_pressure() -> bool {
+    // SAFETY: Reads `ZONES` metadata fields while PMM zone mutators are quiescent.
     unsafe {
         for zone in ZONES.iter() {
             if zone.managed_pages > 0 && zone.free_pages < zone.wmark_low {
@@ -381,6 +385,7 @@ pub fn is_any_zone_under_pressure() -> bool {
 
 /// Evaluates whether any active memory zone free pages have dropped below critical min watermarks.
 pub fn is_any_zone_critical() -> bool {
+    // SAFETY: Reads `ZONES` metadata fields while PMM zone mutators are quiescent.
     unsafe {
         for zone in ZONES.iter() {
             if zone.managed_pages > 0 && zone.free_pages < zone.wmark_min {

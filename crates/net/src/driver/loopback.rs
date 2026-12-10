@@ -86,6 +86,7 @@ pub unsafe fn send_loopback_ping() -> Result<u64, &'static str> {
 
 /// Retrieves cumulative loopback interface statistics: `(tx_packets, rx_packets, bytes)`.
 pub fn get_loopback_stats() -> (u64, u64, u64) {
+    // SAFETY: Reads loopback packet and byte counters while writers are quiescent.
     unsafe { (LOOPBACK_TX_PACKETS, LOOPBACK_RX_PACKETS, LOOPBACK_BYTES) }
 }
 

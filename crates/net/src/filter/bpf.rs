@@ -159,12 +159,14 @@ pub mod map {
     /// Get all registered BPF maps.
     pub fn get_maps() -> [BpfMap; MAX_BPF_MAPS] {
         crate::filter::bpf::vm::ensure_initialized();
+        // SAFETY: `BPF_MAPS` is initialized and read while map writers are quiescent.
         unsafe { BPF_MAPS }
     }
 
     /// Look up value in map.
     pub fn map_lookup(map_id: u32, key: u32) -> Option<u64> {
         crate::filter::bpf::vm::ensure_initialized();
+        // SAFETY: `BPF_MAPS` is initialized and `entries_count` stays within `MAX_MAP_ENTRIES`.
         unsafe {
             for map in BPF_MAPS.iter() {
                 if map.in_use && map.id == map_id {
@@ -182,6 +184,7 @@ pub mod map {
     /// Update key-value in map.
     pub fn map_update(map_id: u32, key: u32, val: u64) -> Result<(), &'static str> {
         crate::filter::bpf::vm::ensure_initialized();
+        // SAFETY: `BPF_MAPS` is initialized; callers serialize updates and index checks hold.
         unsafe {
             for map in BPF_MAPS.iter_mut() {
                 if map.in_use && map.id == map_id {
@@ -208,6 +211,7 @@ pub mod map {
     /// Delete key from map.
     pub fn map_delete(map_id: u32, key: u32) -> Result<(), &'static str> {
         crate::filter::bpf::vm::ensure_initialized();
+        // SAFETY: `BPF_MAPS` is initialized; callers serialize updates and shifts stay in bounds.
         unsafe {
             for map in BPF_MAPS.iter_mut() {
                 if map.in_use && map.id == map_id {
@@ -331,6 +335,7 @@ pub mod prog {
     /// Get all registered BPF programs.
     pub fn get_programs() -> [BpfProgram; MAX_BPF_PROGS] {
         crate::filter::bpf::vm::ensure_initialized();
+        // SAFETY: `BPF_PROGRAMS` is initialized and read while program writers are quiescent.
         unsafe { BPF_PROGRAMS }
     }
 }
@@ -411,6 +416,7 @@ pub mod vm {
 
     /// Ensure the BPF engine subsystem is initialized.
     pub fn ensure_initialized() {
+        // SAFETY: Checks and initializes `BPF_INITIALIZED` under serialized subsystem access.
         unsafe {
             if !BPF_INITIALIZED {
                 init();
@@ -420,6 +426,7 @@ pub mod vm {
 
     /// Initialize the in-kernel eBPF VM engine, default telemetry maps and built-in programs.
     pub fn init() {
+        // SAFETY: Initialized serially; map slots `0..=1` and program slot `0` are within bounds.
         unsafe {
             if BPF_INITIALIZED {
                 return;
@@ -486,6 +493,7 @@ pub mod vm {
             return 0xFFFF; // Default pass
         }
 
+        // SAFETY: Increments `TOTAL_BPF_EXECUTIONS` under serialized packet filter execution.
         unsafe {
             TOTAL_BPF_EXECUTIONS += 1;
         }
@@ -617,6 +625,7 @@ pub mod vm {
     /// Retrieve general eBPF engine status.
     pub fn get_status() -> BpfStatus {
         ensure_initialized();
+        // SAFETY: Reads initialized BPF tables and counter while mutators are quiescent.
         unsafe {
             let progs_count = BPF_PROGRAMS.iter().filter(|p| p.in_use).count();
             let maps_count = BPF_MAPS.iter().filter(|m| m.in_use).count();

@@ -137,6 +137,7 @@ pub mod depot {
             let _ebr = keira_core::sync::ebr::pin();
             let ptr = self as *const Self as *mut Self;
 
+            // SAFETY: `self.lock` guarantees exclusive mutable access to `GlobalDepot` fields.
             unsafe {
                 empty_mag.clear();
 
@@ -169,6 +170,7 @@ pub mod depot {
             let _ebr = keira_core::sync::ebr::pin();
             let ptr = self as *const Self as *mut Self;
 
+            // SAFETY: `self.lock` guarantees exclusive mutable access to `GlobalDepot` fields.
             unsafe {
                 if (*ptr).full_count < DEPOT_CAPACITY {
                     (*ptr).full_stack[(*ptr).full_count] = Some(full_mag);
@@ -200,6 +202,7 @@ pub mod depot {
         pub fn drain_full(&self) -> ([Option<Magazine>; DEPOT_CAPACITY], usize) {
             let _guard = self.lock.lock();
             let ptr = self as *const Self as *mut Self;
+            // SAFETY: `self.lock` guarantees exclusive mutable access to `GlobalDepot` fields.
             unsafe {
                 let count = (*ptr).full_count;
                 let mut result = [const { None }; DEPOT_CAPACITY];

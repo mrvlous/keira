@@ -75,6 +75,7 @@ pub mod manager {
             // 1. Lock only the local core's depot (zero contention across different cores)
             {
                 let _guard = self.cpu_locks[core_id].lock();
+                // SAFETY: `cpu_locks[core_id]` guards exclusive access to `cpu_depots[core_id]`.
                 let depot = unsafe { &mut (*cache_ptr).cpu_depots[core_id] };
 
                 if let Some(obj) = depot.alloc(&self.global_depot, |mag| self.refill_magazine(mag))
@@ -107,6 +108,7 @@ pub mod manager {
 
             {
                 let _guard = self.cpu_locks[core_id].lock();
+                // SAFETY: `cpu_locks[core_id]` guards exclusive access to `cpu_depots[core_id]`.
                 let depot = unsafe { &mut (*cache_ptr).cpu_depots[core_id] };
                 depot.free(ptr, &self.global_depot);
             }
@@ -122,6 +124,7 @@ pub mod manager {
             // 1. Check pre-carved objects in slab_free_list
             let mut head = self.slab_free_list.load(Ordering::Relaxed);
             while !head.is_null() && !mag.is_full() {
+                // SAFETY: `slab_lock` is held and `head` is a non-null aligned free slab node.
                 unsafe {
                     let next = *(head as *mut *mut u8);
                     let _ = mag.push(head);
@@ -155,6 +158,7 @@ pub mod manager {
             // 1. Drain all CPU depots
             for core_id in 0..MAX_CPU_CORES {
                 let _guard = self.cpu_locks[core_id].lock();
+                // SAFETY: `cpu_locks[core_id]` guards exclusive access to `cpu_depots[core_id]`.
                 let (mut act, mut bkp) = unsafe { (*cache_ptr).cpu_depots[core_id].drain() };
                 while let Some(ptr) = act.pop() {
                     // SAFETY: `ptr` was allocated by `kmalloc` via `refill_magazine`.
@@ -188,6 +192,7 @@ pub mod manager {
             };
 
             while !head.is_null() {
+                // SAFETY: `head` is a non-null detached slab node storing its next pointer.
                 let next = unsafe { *(head as *mut *mut u8) };
                 // SAFETY: `head` points to a free slab object previously allocated via `kmalloc`.
                 unsafe { kfree(head) };

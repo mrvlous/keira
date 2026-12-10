@@ -96,6 +96,7 @@ pub mod telemetry {
         let _ = writeln!(writer, ":FORWARD ACCEPT [0:0]");
         let _ = writeln!(writer, ":OUTPUT ACCEPT [0:0]");
 
+        // SAFETY: Reads static `RULE_TABLE` while firewall rule mutators are quiescent.
         unsafe {
             for rule in RULE_TABLE.iter() {
                 if !rule.in_use {
@@ -146,6 +147,7 @@ pub mod telemetry {
         "entries  searched     found       new   invalid    ignore    delete delete_list    insert insert_failed      drop early_drop     error search_restart"
     );
 
+        // SAFETY: Reads `CONNTRACK_TABLE` and netfilter counters while writers are quiescent.
         unsafe {
             let in_use_count = CONNTRACK_TABLE.iter().filter(|c| c.in_use).count();
             let _ = writeln!(
@@ -369,6 +371,7 @@ pub mod engine {
         src_ip: &str,
         dst_ip: &str,
     ) -> Result<usize, &'static str> {
+        // SAFETY: Field copies are clamped to buffer bounds and callers serialize `RULE_TABLE`.
         unsafe {
             for (i, rule) in RULE_TABLE.iter_mut().enumerate() {
                 if !rule.in_use {
@@ -410,6 +413,7 @@ pub mod engine {
 
     /// Delete a firewall rule by 1-indexed number.
     pub fn delete_rule(index: usize) -> Result<(), &'static str> {
+        // SAFETY: `index` is checked in `1..=MAX_FIREWALL_RULES` and callers serialize mutations.
         unsafe {
             if index == 0 || index > MAX_FIREWALL_RULES {
                 return Err("Rule index out of range (1..16)");
@@ -424,6 +428,7 @@ pub mod engine {
 
     /// Flush all firewall rules and connection tracking entries.
     pub fn flush_rules() {
+        // SAFETY: Callers serialize exclusive access to `RULE_TABLE` and `CONNTRACK_TABLE`.
         unsafe {
             for rule in RULE_TABLE.iter_mut() {
                 rule.in_use = false;

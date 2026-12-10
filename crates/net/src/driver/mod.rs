@@ -99,6 +99,7 @@ pub fn format_proc_dev(buf: &mut [u8]) -> usize {
     }
 
     let (lo_tx_pkts, lo_rx_pkts, lo_bytes) = loopback::get_loopback_stats();
+    // SAFETY: Reads e1000 driver telemetry counters while e1000 writers are quiescent.
     let (eth_rx_b, eth_rx_p, eth_tx_b, eth_tx_p) = unsafe {
         if e1000::E1000_FOUND {
             (

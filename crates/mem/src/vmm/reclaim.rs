@@ -223,6 +223,7 @@ pub mod kswapd {
 
     /// Retrieves real-time operational telemetry for the [kswapd0] reclamation daemon.
     pub fn get_kswapd_telemetry() -> KswapdTelemetry {
+        // SAFETY: Callers serialize telemetry reads with `kswapd_step` updates to `KSWAPD_*`.
         unsafe {
             KswapdTelemetry {
                 scan_runs: KSWAPD_SCANS,

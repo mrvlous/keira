@@ -25,6 +25,7 @@ pub mod invariants {
     use super::super::sync::PmmGuard;
 
     pub fn verify_pmm_invariants_locked() -> Result<(), &'static str> {
+        // SAFETY: Callers hold `PmmGuard` and each free-list node is checked as valid RAM.
         unsafe {
             let mut bitmap_allocated_count: u64 = 0;
             for word in ALLOCATION_BITMAP.iter() {
@@ -87,6 +88,7 @@ pub mod metrics {
 
     pub fn total_memory() -> u64 {
         let _guard = PmmGuard::lock();
+        // SAFETY: `PmmGuard` serializes access to `TOTAL_USABLE_RAM`.
         unsafe { TOTAL_USABLE_RAM }
     }
 
@@ -96,17 +98,21 @@ pub mod metrics {
 
     pub fn max_physical_address() -> u64 {
         let _guard = PmmGuard::lock();
+        // SAFETY: `PmmGuard` serializes access to `MAX_PHYS_ADDR`.
         unsafe { MAX_PHYS_ADDR }
     }
 
     pub fn used_memory() -> u64 {
         let _guard = PmmGuard::lock();
+        // SAFETY: `PmmGuard` serializes access to `USED_FRAMES_COUNT`.
         unsafe { USED_FRAMES_COUNT * PAGE_SIZE }
     }
 
     pub fn free_memory() -> u64 {
         let _guard = PmmGuard::lock();
+        // SAFETY: `PmmGuard` serializes access to `TOTAL_USABLE_RAM`.
         let total = unsafe { TOTAL_USABLE_RAM };
+        // SAFETY: `PmmGuard` serializes access to `USED_FRAMES_COUNT`.
         let used = unsafe { USED_FRAMES_COUNT * PAGE_SIZE };
         total.saturating_sub(used)
     }

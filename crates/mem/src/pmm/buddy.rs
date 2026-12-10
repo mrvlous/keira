@@ -134,6 +134,7 @@ pub fn get_pfn_order(pfn: usize) -> Option<u8> {
     }
     let word_idx = pfn / 16;
     let shift = (pfn % 16) * 4;
+    // SAFETY: `pfn < MAX_TRACKED_FRAMES` bounds `word_idx` and callers synchronize `ORDER_MAP`.
     unsafe {
         let nibble = ((ORDER_MAP[word_idx] >> shift) & 0x0F) as u8;
         if nibble <= MAX_ORDER as u8 {
@@ -156,6 +157,7 @@ pub fn set_pfn_order(pfn: usize, order: Option<u8>) {
         None => UNALLOCATED_NIBBLE,
     };
     let mask = 0x0Fu64 << shift;
+    // SAFETY: `word_idx` is in bounds via `pfn` check and callers synchronize `ORDER_MAP`.
     unsafe {
         ORDER_MAP[word_idx] = (ORDER_MAP[word_idx] & !mask) | (val << shift);
     }

@@ -100,6 +100,7 @@ pub mod client {
         /// Reset active session state with fresh CSPRNG random bytes and ephemeral X25519 keypair.
         pub fn reset_keys(&mut self) {
             let mut s = Self::empty();
+            // SAFETY: `get_uptime_ms` reads monotonic kernel ticks without pointer arguments.
             let t = unsafe { get_uptime_ms() };
 
             for chunk_idx in 0..4 {
@@ -1177,6 +1178,7 @@ pub mod client {
             return Err("Failed to build Client Hello");
         }
 
+        // SAFETY: `hello_buf[..hello_len]` is valid and `e1000` TX access is serialized.
         unsafe {
             let _ = e1000::transmit_raw_frame(&hello_buf[..hello_len]);
         }

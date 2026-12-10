@@ -40,6 +40,7 @@ pub mod manager {
     }
 
     pub fn swapon(path: &str, _swapflags: i32) -> Result<(), &'static str> {
+        // SAFETY: `copy_len <= 63` bounds `SWAP_DEVICE` and callers serialize swap state access.
         unsafe {
             if SWAP_ACTIVE {
                 return Err("Swap space is already active");
@@ -83,6 +84,7 @@ pub mod manager {
     }
 
     pub fn swapoff(_path: Option<&str>) -> Result<(), &'static str> {
+        // SAFETY: Callers serialize access to `SWAP_ACTIVE` and global swap state.
         unsafe {
             if !SWAP_ACTIVE {
                 return Err("Swap space is not active");
@@ -118,10 +120,12 @@ pub mod manager {
     }
 
     pub fn is_active() -> bool {
+        // SAFETY: Reads `SWAP_ACTIVE` while swap configuration updates are serialized.
         unsafe { SWAP_ACTIVE }
     }
 
     pub fn alloc_swap_slot() -> Option<usize> {
+        // SAFETY: `word != u64::MAX` keeps `bit_idx < 64` and callers serialize swap state.
         unsafe {
             if !SWAP_ACTIVE || SWAP_USED_PAGES >= SWAP_TOTAL_PAGES {
                 return None;
@@ -142,6 +146,7 @@ pub mod manager {
     }
 
     pub fn free_swap_slot(slot: usize) -> Result<(), &'static str> {
+        // SAFETY: `slot < MAX_SWAP_SLOTS` bounds `SWAP_BITMAP` and callers serialize swap state.
         unsafe {
             if !SWAP_ACTIVE {
                 return Err("Swap is not active");
@@ -166,6 +171,7 @@ pub mod manager {
     }
 
     pub fn swap_stats() -> SwapStats {
+        // SAFETY: Reads global swap counters while swap mutations are serialized.
         unsafe {
             let free = SWAP_TOTAL_PAGES.saturating_sub(SWAP_USED_PAGES);
             SwapStats {

@@ -123,6 +123,7 @@ pub mod hooks {
     pub(crate) static mut FILE_SYNC_HOOK: Option<FileSyncHook> = None;
 
     pub fn register_file_backing_hooks(read_hook: FileReadHook, sync_hook: FileSyncHook) {
+        // SAFETY: Called once during single-core storage initialization before concurrent VMA use.
         unsafe {
             FILE_READ_HOOK = Some(read_hook);
             FILE_SYNC_HOOK = Some(sync_hook);
@@ -130,10 +131,12 @@ pub mod hooks {
     }
 
     pub fn get_file_read_hook() -> Option<FileReadHook> {
+        // SAFETY: `FILE_READ_HOOK` is registered once at boot before concurrent VMA readers run.
         unsafe { FILE_READ_HOOK }
     }
 
     pub fn get_file_sync_hook() -> Option<FileSyncHook> {
+        // SAFETY: `FILE_SYNC_HOOK` is registered once at boot before concurrent VMA readers run.
         unsafe { FILE_SYNC_HOOK }
     }
 }
@@ -346,6 +349,7 @@ pub mod table {
     static mut MMAP_ASLR_OFFSET_HOOK: Option<fn() -> u64> = None;
 
     pub fn register_mmap_aslr_hook(hook: fn() -> u64) {
+        // SAFETY: Registered once during scheduler initialization before user mmap calls.
         unsafe {
             MMAP_ASLR_OFFSET_HOOK = Some(hook);
         }
