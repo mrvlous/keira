@@ -1,7 +1,7 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
 Credits & Upstream Acknowledgements
-=================================
+===================================
 
 This page summarizes individuals, communities and upstream specifications credited in the repository root ``CREDITS`` file that inspired or formed the technical foundations of Keira Kernel.
 

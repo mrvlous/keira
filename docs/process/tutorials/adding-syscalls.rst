@@ -32,7 +32,7 @@ In ``crates/syscall/src/table/numbers/system.rs``, add a new unique constant:
 
 .. code-block:: rust
 
-   pub const SYS_GETUPTIME: u64 = 86;
+   pub const SYS_GETUPTIME: u64 = 115;
 
 3. Step 2: Implement Kernel Handler
 ===================================
@@ -51,11 +51,11 @@ Create or update the handler in ``crates/syscall/src/dispatcher/handlers/system.
    // the Free Software Foundation; version 2 of the License.
 
    use crate::user_copy::validate::checker::validate_user_ptr;
-   use crate::user_copy::copy::buffer::copy_to_user;
+   use crate::user_copy::buffer::copy_to_user;
    use crate::user_copy::errno::defs::*;
    use keira_arch::timers::get_uptime_ms;
 
-   /// Handler for SYS_GETUPTIME (syscall 86).
+   /// Handler for SYS_GETUPTIME (syscall 115).
    /// Writes monotonic system uptime in milliseconds to user buffer.
    pub fn sys_getuptime(user_buf_ptr: usize, len: usize) -> isize {
        // 1. Defensive parameter verification
@@ -95,11 +95,11 @@ Add the match arm to ``crates/syscall/src/dispatcher/router.rs``:
 
 .. code-block:: c
 
-      #define SYS_getuptime 86
+      #define SYS_getuptime 115
 
       int getuptime(uint64_t *uptime_ms);
 
-2. **Add Libc Wrapper (``userland/libc/src/syscall/time/time.c``)**:
+2. **Add Libc Wrapper (``userland/libc/src/syscall/time.c``)**:
 
 .. code-block:: c
 

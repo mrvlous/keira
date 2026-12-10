@@ -15,12 +15,13 @@ Suite Architecture
 - ``scripts/selftests/e2e/monitor.py``: QEMU HMP UNIX socket client,
   deterministic 8x16 VGA font OCR and PNG screendump capture into
   ``build/e2e_screenshots/``.
-- ``scripts/selftests/e2e/supervisor.py``: Verifies all 41 Ring 0 supervisor
-  diagnostic commands and aliases.
+- ``scripts/selftests/e2e/supervisor.py``: Verifies 38 Ring 0 supervisor base
+  diagnostic commands and 17 aliases (while ``suites.py`` also invokes ``run``
+  and ``poweroff``).
 - ``scripts/selftests/e2e/suites.py``: Executes pure Ring 0 bare ISO checks,
   coreutils, procfs, local HTTP and public TLS 1.3 HTTPS API fetches,
   EXT4 read-write checks with host ``e2fsck -fn``, native ``kcc``
-  compilation, selected userland test suites and ``sh`` scripting.
+  compilation, all 9 userland test binaries and ``sh`` scripting.
 
 The suite uses existing ISO and disk images under ``build/x86/``; it does not
 build them. Build the full and bare profiles for each architecture before
@@ -42,3 +43,6 @@ Usage
 
    # Target a single architecture
    python3 scripts/selftests/e2e_suite.py --arch x86_64
+
+   # Override screenshot output directory or local HTTP test server port
+   python3 scripts/selftests/e2e_suite.py --screenshots-dir build/e2e_screenshots --port 8091

@@ -16,23 +16,21 @@ Commands in Keira execute directly in kernel context within the shell subsystem 
        Input["Terminal Input: 'sysinfo --all'"] --> Parser["crates/shell/src/terminal/input.rs"]
        Parser --> Dispatch["crates/shell/src/executor/dispatch.rs"]
        Dispatch --> CliArgs["crates/shell/src/args/parser.rs"]
-       CliArgs --> Handler["crates/shell/src/cmds/<category>/sysinfo.rs"]
+       CliArgs --> Handler["crates/shell/src/cmds/sys.rs"]
        Handler --> VGA["keira_io::vga (Standard 3 Monochrome Palette)"]
 
 2. Choosing Category & Creating Source File
 ===========================================
 
-Native commands are organized into 7 functional categories inside ``crates/shell/src/cmds/``:
+Native commands are organized into 5 functional category modules inside ``crates/shell/src/cmds/``:
 
-* ``sys/``: System diagnostics, hardware telemetry, APIC, time, reboot.
-* ``fs/``: Filesystem navigation, directory listing, file inspection, disk operations.
-* ``proc/``: Task scheduling, cgroups, process trees, execution.
-* ``net/``: Network interface management, ARP, ping, DNS, HTTP/HTTPS client.
-* ``dev/``: Hardware device queries, PCI scanning, ATA/AHCI, virtio.
-* ``sec/``: Seccomp sandbox policies, TPM measurements, permissions.
-* ``util/``: String manipulation, checksums, editor, calculators.
+* ``sys.rs``: System diagnostics, hardware telemetry, APIC, time, reboot.
+* ``fs.rs``: Filesystem navigation, directory listing, file inspection, disk operations.
+* ``proc.rs``: Task scheduling, cgroups, process trees, execution.
+* ``dev.rs``: Hardware device queries, PCI scanning, ATA/AHCI, virtio.
+* ``util.rs``: String manipulation, checksums, editor, calculators.
 
-Create ``crates/shell/src/cmds/<category>/<cmd_name>.rs``:
+Add your command handler function to ``crates/shell/src/cmds/<category>.rs`` (for example, ``crates/shell/src/cmds/util.rs``):
 
 .. code-block:: rust
 
@@ -99,19 +97,15 @@ Create ``crates/shell/src/cmds/<category>/<cmd_name>.rs``:
 3. Registering the Command
 ==========================
 
-1. **Expose in Category Module**:
-   Add to ``crates/shell/src/cmds/<category>/mod.rs``:
-
-.. code-block:: rust
-
-      pub mod banner;
+1. **Expose in ``crates/shell/src/cmds/mod.rs``**:
+   Ensure the category module is declared and re-exported in ``crates/shell/src/cmds/mod.rs``.
 
 2. **Add to Dispatch Router**:
    In ``crates/shell/src/executor/dispatch.rs``, add the match arm:
 
    .. code-block:: rust
 
-      "banner" => crate::cmds::util::banner::run(&mut parts),
+      "banner" => crate::cmds::util::cmd_banner(&mut parts),
 
 3. **Register in Autocomplete Table & Help**:
    In ``crates/shell/src/autocomplete/table.rs``, append ``"banner"`` to ``COMMANDS_LIST``:
@@ -138,5 +132,5 @@ At the shell prompt:
 
 .. code-block:: bash
 
-   keira:/# banner --help
-   keira:/# banner -u "welcome to keira"
+   ring0@keira:/# banner --help
+   ring0@keira:/# banner -u "welcome to keira"

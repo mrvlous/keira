@@ -143,9 +143,11 @@ Example from ``userland/tests/Kbuild``:
 
    # ABI Verification & Diagnostic Test Suites Kbuild Manifest
    bin-$(CONFIG_USERLAND_TESTS)        += test_job_control \
+                                          test_modules \
                                           test_pipe \
                                           test_poll \
                                           test_select \
+                                          test_sh_scripting \
                                           test_threads
 
    multi-bin-$(CONFIG_USERLAND_TESTS)  += test_abi \
@@ -178,4 +180,4 @@ To ensure reliable grammar parsing, condition evaluation and toolchain option pr
 .. code-block:: bash
 
    make test-kbuild   # Runs Python unit tests for Kconfig and Kbuild macros
-   make test-unit     # Runs both test-kbuild and cargo workspace unit tests
+   make test-unit     # Runs test-kbuild, test-smoke and cargo workspace unit tests

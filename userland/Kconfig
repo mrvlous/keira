@@ -40,7 +40,8 @@ config USERLAND_TESTS
 	depends on USERLAND
 	help
 	  Build and install the 9 automated POSIX ABI and subsystem test
-	  binaries (covering all 41 security suites) into /bin.
+	  binaries (including test_abi's 53 security tests across 6 suites)
+	  into /bin.
 
 endmenu
 

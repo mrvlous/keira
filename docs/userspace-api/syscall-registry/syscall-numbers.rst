@@ -3,7 +3,7 @@
 System Call Numeric Constants & Categorization
 ==============================================
 
-Keira establishes numerical system call constants across eight functional subsystems, exposed to userland via ``<sys/syscall.h>`` and dispatched through Ring 0 routers (``crates/syscall/src/table/numbers/``).
+Keira establishes numerical system call constants across seven functional subsystems, exposed to userland via ``<sys/syscall.h>`` and dispatched through Ring 0 routers (``crates/syscall/src/table/numbers/``).
 
 1. Subsystem Category Breakdown
 ===============================

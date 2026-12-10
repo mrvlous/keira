@@ -8,71 +8,88 @@ Linker scripts dictate the virtual memory placement of userland binaries, ensuri
 i686 Virtual Memory Layout (userland/libc/arch/x86/i686/linker.ld)
 ==================================================================
 
-Userland binaries for 32-bit x86 are linked to load at virtual base ``0x08048000``:
+Userland binaries for 32-bit x86 are linked to load at virtual base ``0x01000000`` (16 MiB), with W^X ``PHDRS`` separating read-execute code/rodata from read-write data:
 
 .. code-block:: text
 
+   OUTPUT_FORMAT("elf32-i386")
    ENTRY(_start)
 
-   SECTIONS
-   {
-       . = 0x08048000;
+   PHDRS {
+       text PT_LOAD FLAGS(5); /* Read + Execute */
+       data PT_LOAD FLAGS(6); /* Read + Write */
+   }
 
-       .text : ALIGN(4K) {
-           *(.text*)
-       }
+   SECTIONS {
+       . = 0x01000000;
 
-       .rodata : ALIGN(4K) {
-           *(.rodata*)
-       }
+       .text : {
+           *(.text)
+           *(.text.*)
+           *(.rodata)
+           *(.rodata.*)
+       } :text
 
-       .data : ALIGN(4K) {
-           *(.data*)
-       }
+       . = ALIGN(0x1000);
 
-       .bss : ALIGN(4K) {
+       .data : {
+           *(.data)
+           *(.data.*)
+           *(.got)
+           *(.got.plt)
+       } :data
+
+       .bss : {
+           *(.bss)
+           *(.bss.*)
            *(COMMON)
-           *(.bss*)
-       }
+       } :data
 
        /DISCARD/ : {
            *(.comment)
-           *(.note*)
+           *(.note.gnu.build-id)
        }
    }
 
 x86_64 Virtual Memory Layout (userland/libc/arch/x86/x86_64/linker.ld)
 ======================================================================
 
-Userland binaries for 64-bit x86_64 are linked to load at virtual base ``0x00400000``:
+Userland binaries for 64-bit x86_64 are linked to load at virtual base ``0x40000000`` (1 GiB), with W^X ``PHDRS`` separating read-execute code/rodata from read-write data:
 
 .. code-block:: text
 
    ENTRY(_start)
 
-   SECTIONS
-   {
-       . = 0x00400000;
+   PHDRS {
+       text PT_LOAD FLAGS(5); /* PF_R | PF_X (Read + Execute) */
+       data PT_LOAD FLAGS(6); /* PF_R | PF_W (Read + Write) */
+   }
 
-       .text : ALIGN(4K) {
-           *(.text*)
-       }
+   SECTIONS {
+       . = 0x40000000;
 
-       .rodata : ALIGN(4K) {
-           *(.rodata*)
-       }
+       .text : {
+           *(.text)
+           *(.text.*)
+           *(.rodata)
+           *(.rodata.*)
+       } :text
 
-       .data : ALIGN(4K) {
-           *(.data*)
-       }
+       . = ALIGN(0x1000);
 
-       .bss : ALIGN(4K) {
+       .data : {
+           *(.data)
+           *(.data.*)
+       } :data
+
+       .bss : {
+           *(.bss)
+           *(.bss.*)
            *(COMMON)
-           *(.bss*)
-       }
+       } :data
 
        /DISCARD/ : {
            *(.comment)
-           *(.note*)
+           *(.note.gnu.build-id)
        }
    }

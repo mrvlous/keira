@@ -76,11 +76,11 @@ Device registers are mapped into kernel virtual address space:
 4. Step 3: Registering with Subsystem
 =====================================
 
-If writing a block storage driver (e.g. NVMe, AHCI, Ramdisk), implement ``BlockDevice``:
+If writing a block storage driver (e.g. NVMe, AHCI, Ramdisk), implement ``BlockDevice`` from ``crates/io/src/storage/block.rs``:
 
 .. code-block:: rust
 
-   use keira_io::storage::block::{BlockDevice, register_block_device};
+   use keira_io::storage::block::BlockDevice;
 
    impl BlockDevice for MyDriver {
        fn read_sector(&mut self, lba: u64, buf: &mut [u8; 512]) -> Result<(), &'static str> {
@@ -93,8 +93,4 @@ If writing a block storage driver (e.g. NVMe, AHCI, Ramdisk), implement ``BlockD
        }
    }
 
-Register the driver instance:
-
-.. code-block:: rust
-
-   register_block_device("hd0", Box::new(driver));
+Expose the initialized driver instance through ``keira_io::storage`` and wire it into the VFS block device router in ``crates/fs/src/``.

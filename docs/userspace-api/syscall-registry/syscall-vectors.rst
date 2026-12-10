@@ -607,3 +607,31 @@ Keira implements a robust, secure and standardized system call vector table prov
      - Process
      - ``pid_t setsid(void)``
      - Establishes a new session and process group for the calling task
+
+3. Linux-Compatible Aliases & Reserved Vectors
+==============================================
+
+Vectors ``17`` through ``19`` are currently unassigned. In addition to the 111 canonical vectors (``1..114``), ``crates/syscall/src/dispatcher/router.rs`` accepts five Linux-compatible ABI vector aliases:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 25 60
+
+   * - Linux Alias
+     - Canonical Syscall
+     - Dispatcher Handler
+   * - ``160``
+     - ``SYS_SETRLIMIT`` (``103``)
+     - ``handle_setrlimit``
+   * - ``169``
+     - ``SYS_REBOOT`` (``109``)
+     - ``handle_reboot``
+   * - ``302``
+     - ``SYS_PRLIMIT64`` (``104``)
+     - ``handle_prlimit64``
+   * - ``318``
+     - ``SYS_GETRANDOM`` (``101``)
+     - ``handle_getrandom``
+   * - ``360``
+     - ``SYS_SOCKETPAIR`` (``105``)
+     - ``handle_socketpair``

@@ -17,7 +17,7 @@ Verify that all required toolchain dependencies and linters are installed:
 
 .. code-block:: bash
 
-   # Audits 15 system toolchain dependencies with installation commands on missing tools
+   # Audits 16 system toolchain dependencies with installation commands on missing tools
    make check
 
 2. Code Formatting & EditorConfig Compliance
@@ -37,8 +37,11 @@ Perform static analysis on userland C code, Sphinx documentation and kernel scri
 
 .. code-block:: bash
 
-   # Executes clang-tidy static analysis on userland C
+   # Executes clang-tidy static analysis on userland C and style checks on docs/
    make lint
+
+   # Executes strict Rust Clippy diagnostics across the kernel workspace
+   cargo clippy --workspace --all-targets -- -D warnings
 
    # Validates patch style, trailing whitespace, SPDX identifiers and coding rules
    python3 scripts/checkpatch.py <changed files>
@@ -63,7 +66,7 @@ Execute all host unit tests across the 12 kernel crates:
 
 .. code-block:: bash
 
-   # Runs 246 cargo tests and doc-tests
+   # Runs 15 Kconfig/Kbuild tests, 27 smoke runner tests, 477 Rust unit tests and 2 doc-tests
    make test-unit
 
 6. Userland Diagnostic Testing
