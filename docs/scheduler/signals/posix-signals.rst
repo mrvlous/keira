@@ -6,7 +6,7 @@ POSIX Signal Delivery & Interruption Architecture
 Signal Subsystem Overview
 -------------------------
 
-Keira provides standard POSIX signal management in ``crates/task/src/scheduler/``, delivering asynchronous hardware fault traps, software interrupts and terminal control signals to tasks.
+Keira provides standard POSIX signal management in ``crates/task/src/signal/`` (``posix.rs``, ``dispatch.rs``, ``action.rs`` and ``job.rs``) and scheduler delivery in ``crates/task/src/scheduler/signal.rs``, delivering asynchronous hardware fault traps, software interrupts and terminal control signals to tasks.
 
 Standard Signals & Default Dispositions
 ---------------------------------------

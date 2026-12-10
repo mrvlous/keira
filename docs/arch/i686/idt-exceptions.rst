@@ -8,26 +8,14 @@ The Interrupt Descriptor Table (IDT) maps hardware interrupts, CPU faults and so
 1. IDT Gate Descriptor Layout
 =============================
 
-On ``x86_64``, each IDT entry is 16 bytes:
+On ``i686`` (``#[cfg(target_arch = "x86")]`` in ``crates/arch/src/interrupts/idt.rs``), each ``IdtEntry`` gate descriptor is 8 bytes:
 
 .. code-block:: text
 
-    127                                                          96
-   +---------------------------------------------------------------+
-   |                           Reserved                            |
-   +---------------------------------------------------------------+
-    95                                                           64
-   +---------------------------------------------------------------+
-   |                       Offset 63..32                           |
-   +---------------------------------------------------------------+
-    63       48 47       40 39 38 37 36 35 32 31                 16
-   +-----------+-----------+--+-----+--+-----+---------------------+
-   |Offset31:16|Access Byte| 0| Rsv | 0| IST |     Selector        |
-   +-----------+-----------+--+-----+--+-----+---------------------+
-    15                                                            0
-   +---------------------------------------------------------------+
-   |                       Offset 15..0                            |
-   +---------------------------------------------------------------+
+    63             48 47        40 39       32 31               16 15                0
+   +-----------------+------------+-----------+-------------------+-------------------+
+   |  Offset 31..16  |  Type/Attr |   Zero    |     Selector      |   Offset 15..0    |
+   +-----------------+------------+-----------+-------------------+-------------------+
 
 2. Standard CPU Exception Vectors (0--31)
 =========================================
@@ -85,7 +73,7 @@ On ``x86_64``, each IDT entry is 16 bytes:
      - ``#DF``
      - Double Fault
      - Yes (0)
-     - Dedicated IST Stack / Panic
+     - Kernel Panic / Fault Dump
    * - ``0x0D``
      - ``#GP``
      - General Protection Fault
@@ -109,7 +97,6 @@ When Vector ``14`` (``#PF``) triggers:
    * **Bit 1 (W/R)**: ``0`` = Read operation; ``1`` = Write operation.
    * **Bit 2 (U/S)**: ``0`` = Kernel mode; ``1`` = User mode (Ring 3).
    * **Bit 3 (RSVD)**: ``1`` = Reserved bit set in page table entry.
-   * **Bit 4 (I/D)**: ``1`` = Instruction fetch fault (NX bit violation).
 
 4. Interrupt & Exception Telemetry Accounting
 =============================================

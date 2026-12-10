@@ -6,18 +6,22 @@ Terminal Color Palette & UI Styling
 Visual Hierarchy & Palette
 --------------------------
 
-The supervisor console styling in ``crates/shell/src/ui/`` defines high-contrast visual styling suitable for both VGA text displays and serial console terminals.
+The supervisor console styling in ``crates/shell/src/terminal/prompt.rs`` and ``crates/shell/src/cmds/`` uses ``keira_io::vga::set_color()`` to enforce the **Standard 3 Monochrome Linux Console Palette** across VGA text mode and serial output.
 
 Console Color Encoding
 ----------------------
 
-* **Standard Prompt (``ring0@keira:/# ``)**: Rendered in high-intensity green on dark backgrounds to distinguish supervisor shell input from Ring 3 userland shells.
-* **Informational Logs (``[INFO]``)**: Cyan prefix formatting.
-* **Success Confirmations (``[DONE]``)**: Green prefix formatting.
-* **Warnings & Alerts (``[WARN]``)**: Yellow bold formatting.
-* **Errors & Traps (``[ERR]``)**: Bright red bold formatting.
+* **Headers, Prompts & Stdout (``vga::Color::White``, ``#FFFFFF``)**: Default stdout, titles and the supervisor prompt (``ring0@keira:/# ``) on a black background (``vga::Color::Black``).
+* **Muted & Secondary Text (``vga::Color::LightGrey``, ``#AAAAAA``)**: Boot banner (``print_logo()``), inactive devices and secondary diagnostics.
+* **Success Badges (``vga::Color::LightGreen``, ``#55FF55``)**: Status tokens such as ``[OK]``, ``[Mounted]`` and ``RUNNING``.
+* **Warning Badges (``vga::Color::Yellow``, ``#FFFF55``)**: Alerts, fallback notices and warnings (``[ WARN ]``, ``Warning``).
+* **Error Messages (``vga::Color::LightRed``, ``#FF5555``)**: Critical failures and permission errors (``[FAILED]``, ``Error``, ``error``).
 
-ANSI Escape Compatibility
--------------------------
+.. caution::
 
-When output is directed to serial COM1 (``115200 8N1``), formatting strings emit standard ANSI escape sequences (``\x1b[32m``, ``\x1b[0m``), ensuring uniform rendering across modern terminal emulators.
+   Non-standard or recreational colors (``Cyan``, ``LightCyan``, ``Magenta``, ``LightBlue`` and ``Brown``) are strictly prohibited across all supervisor shell commands and kernel logs.
+
+Serial & Plain-Text Output
+--------------------------
+
+Output directed to serial COM1 (``115200 8N1``) and build logs remains clean plain text without recreational color clutter, preserving readability across terminal emulators and CI log pipelines.

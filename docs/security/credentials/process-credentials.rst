@@ -61,7 +61,7 @@ Architectural Interaction
 
        subgraph Ring0Task["Ring 0 Task Subsystem"]
            TaskScheduler["Scheduler & Task Table<br/><i>Task.uid, Task.gid, Task.euid, Task.egid</i>"]
-           CredEngine["Credentials Engine (creds.rs)<br/><i>Privilege Checks: only UID 0 can setuid()</i>"]
+           CredEngine["Identity Engine (identity.rs)<br/><i>Privilege Checks: only UID 0 can setuid()</i>"]
        end
 
        ShRoot -->|Executes| SuUtil

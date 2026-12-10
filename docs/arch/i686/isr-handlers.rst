@@ -1,122 +1,44 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-Interrupt Descriptor Table (IDT) & Hardware Exceptions
-======================================================
+Interrupt Service Routines (ISRs) & Exception Dispatch (i686)
+=============================================================
 
-The Interrupt Descriptor Table (IDT) maps hardware interrupts, CPU faults and software system call traps to kernel handlers.
+The 32-bit Interrupt Service Routine (ISR) stubs in ``arch/x86/i686/kernel/isr.asm`` bridge hardware interrupts and CPU exceptions into Rust handlers in ``crates/arch/src/interrupts/idt.rs`` and ``crates/task/src/scheduler/dispatch.rs``.
 
-1. IDT Gate Descriptor Layout
-=============================
+1. Exception Stub Macros & Unified Stack Frame
+==============================================
 
-On ``x86_64``, each IDT entry is 16 bytes:
+CPU exceptions (vectors ``0`` through ``31``) are generated using two NASM macros so every handler sees a uniform stack layout:
+
+* ``exception_no_err``: Pushes a dummy ``0`` error code followed by the vector number before jumping to ``exception_common``.
+* ``exception_err``: Used for exceptions where the CPU already pushes a hardware error code (``#DF``, ``#TS``, ``#NP``, ``#SS``, ``#GP``, ``#PF``, ``#AC`` and ``#CP``), pushing only the vector number.
+
+After ``exception_common`` executes ``pushad``, the stack frame passed to ``exception_dispatcher`` is laid out as:
 
 .. code-block:: text
 
-    127                                                          96
-   +---------------------------------------------------------------+
-   |                           Reserved                            |
-   +---------------------------------------------------------------+
-    95                                                           64
-   +---------------------------------------------------------------+
-   |                       Offset 63..32                           |
-   +---------------------------------------------------------------+
-    63       48 47       40 39 38 37 36 35 32 31                 16
-   +-----------+-----------+--+-----+--+-----+---------------------+
-   |Offset31:16|Access Byte| 0| Rsv | 0| IST |     Selector        |
-   +-----------+-----------+--+-----+--+-----+---------------------+
-    15                                                            0
-   +---------------------------------------------------------------+
-   |                       Offset 15..0                            |
-   +---------------------------------------------------------------+
+   [esp + 44] = EFLAGS
+   [esp + 40] = CS
+   [esp + 36] = EIP
+   [esp + 32] = Error Code (hardware or dummy 0)
+   [esp + 28] = Exception / Interrupt Vector Number
+   [esp + 0..27] = EDI, ESI, EBP, ESP, EBX, EDX, ECX, EAX (pushad)
 
-2. Standard CPU Exception Vectors (0--31)
-=========================================
+2. Hardware IRQ & Preemption Stubs
+==================================
 
-.. list-table::
-   :header-rows: 1
-   :widths: 10 10 26 10 32
+External hardware interrupts and inter-processor interrupts (IPIs) are dispatched through dedicated assembly entry points:
 
-   * - Vector
-     - Mnemonic
-     - Exception Name
-     - Error Code
-     - Action in Keira
-   * - ``0x00``
-     - ``#DE``
-     - Divide Error
-     - No
-     - Deliver ``SIGFPE`` or Kernel Panic
-   * - ``0x01``
-     - ``#DB``
-     - Debug Exception
-     - No
-     - GDB Stub Breakpoint
-   * - ``0x02``
-     - ``NMI``
-     - Non-Maskable Interrupt
-     - No
-     - Hardware Error / Panic
-   * - ``0x03``
-     - ``#BP``
-     - Breakpoint (``INT 3``)
-     - No
-     - GDB Debugger Trap
-   * - ``0x04``
-     - ``#OF``
-     - Overflow (``INTO``)
-     - No
-     - Trap
-   * - ``0x05``
-     - ``#BR``
-     - BOUND Range Exceeded
-     - No
-     - Deliver ``SIGSEGV``
-   * - ``0x06``
-     - ``#UD``
-     - Invalid Opcode
-     - No
-     - Deliver ``SIGILL``
-   * - ``0x07``
-     - ``#NM``
-     - Device Not Available (FPU)
-     - No
-     - Lazy FPU State Restore
-   * - ``0x08``
-     - ``#DF``
-     - Double Fault
-     - Yes (0)
-     - Dedicated IST Stack / Panic
-   * - ``0x0D``
-     - ``#GP``
-     - General Protection Fault
-     - Yes
-     - Deliver ``SIGSEGV`` or Panic
-   * - ``0x0E``
-     - ``#PF``
-     - Page Fault
-     - Yes
-     - Demand Paging / VMM Handler
+* ``isr32`` (PIT / Timer IRQ 0): Invokes ``isr_handler(32)``, ``pit_handler()`` and ``schedule_tick(esp)`` to perform preemptive task switching.
+* ``isr33`` (PS/2 Keyboard IRQ 1): Invokes ``isr_handler(33)`` and ``keyboard_handler()``.
+* ``isr44`` (PS/2 Mouse IRQ 12): Invokes ``isr_handler(44)`` and ``mouse_handler()``.
+* ``isr_tlb_shootdown`` (``VECTOR_TLB_SHOOTDOWN = 0xFD``): Invokes ``tlb_shootdown_handler()`` for SMP TLB invalidation.
+* ``isr_reschedule`` (``VECTOR_RESCHEDULE = 0xFE``): Invokes ``reschedule_ipi_handler()`` for SMP scheduler wakeup.
 
-3. Page Fault (#PF) Analysis
-============================
+3. Interrupt Telemetry Accounting
+=================================
 
-When Vector ``14`` (``#PF``) triggers:
+Every vector increments per-vector atomic hit counters in ``crates/arch/src/interrupts/idt.rs``:
 
-1. The CPU stores the faulting linear memory address in register ``CR2``.
-2. An error code is pushed onto the stack:
-
-   * **Bit 0 (P)**: ``0`` = Page not present; ``1`` = Protection violation.
-   * **Bit 1 (W/R)**: ``0`` = Read operation; ``1`` = Write operation.
-   * **Bit 2 (U/S)**: ``0`` = Kernel mode; ``1`` = User mode (Ring 3).
-   * **Bit 3 (RSVD)**: ``1`` = Reserved bit set in page table entry.
-   * **Bit 4 (I/D)**: ``1`` = Instruction fetch fault (NX bit violation).
-
-4. Interrupt & Exception Telemetry Accounting
-=============================================
-
-The architecture layer actively tracks hardware interrupts and CPU exception dispatch events:
-
-* **Per-Vector IRQ Hit Counters (``IRQ_HIT_COUNTERS[0..256]``)**: Atomic counters updated within ``isr_handler()`` across all hardware IRQs and software vectors.
-* ``irq_get_counter(vector: usize) -> u64``: Queries total hits for a given interrupt vector.
-* ``irq_get_total() -> u64``: Computes cumulative interrupt counts across all vectors.
-* ``get_cpu_exception_count() -> u64``: Returns total trapped CPU exceptions handled by ``exception_dispatcher()``.
+* ``IRQ_HIT_COUNTERS: [AtomicUsize; 256]``: Incremented inside ``isr_handler(vector: usize)``.
+* ``irq_get_counter(vector: usize) -> u64`` and ``irq_get_total() -> u64``: Expose per-vector and aggregate interrupt counts to the supervisor shell and ProcFS.

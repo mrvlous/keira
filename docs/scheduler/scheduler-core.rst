@@ -11,13 +11,13 @@ Keira features a preemptive multitasking engine with round-robin time slicing an
 .. code-block:: text
 
    stateDiagram-v2
-       [*] --> Ready: task_create()
-       Ready --> Running: scheduler_pick_next()
-       Running --> Ready: APIC Timer Preemption (Quantum Expired)
-       Running --> Blocked: sys_waitpid() / pipe_read() / futex_wait()
+       [*] --> Ready: spawn_user() / fork_current()
+       Ready --> Running: pick_next_task()
+       Running --> Ready: APIC Timer Preemption (schedule_tick())
+       Running --> Blocked: sys_waitpid() / sys_futex() / sleep
        Blocked --> Ready: Event Signaled / Data Available
-       Running --> Zombie: sys_exit()
-       Zombie --> [*]: Parent Reaps (sys_wait4)
+       Running --> Zombie: exit_current() (SYS_EXIT)
+       Zombie --> [*]: Parent Reaps (sys_waitpid())
 
 2. Task Control Block (TCB / Task)
 ==================================
@@ -29,6 +29,10 @@ Every thread or process is tracked by ``Task`` in ``crates/task/src/types/task.r
    pub struct Task {
        pub id: usize,
        pub name: &'static str,
+       pub comm: [u8; 32],
+       pub comm_len: usize,
+       pub cmdline: [u8; 128],
+       pub cmdline_len: usize,
        pub rsp: u64,
        pub stack_addr: u64,
        pub state: TaskState,
@@ -55,16 +59,23 @@ Every thread or process is tracked by ``Task`` in ``crates/task/src/types/task.r
        pub tls: u64,
        pub cpu_ticks: u64,
        pub switches: u64,
+       pub stack_aslr_offset: u64,
+       pub mmap_aslr_offset: u64,
+       pub brk_aslr_offset: u64,
+       pub rlimits: [crate::rlimit::RLimit; crate::rlimit::RLIM_NLIMITS],
+       pub pgid: usize,
+       pub sid: usize,
+       pub on_cpu: bool,
    }
 
-3. Preemption & Context Switch (switch_to)
-==========================================
+3. Preemption & Context Switch (schedule_tick)
+==============================================
 
 When the Local APIC timer fires an interrupt:
 
 1. The CPU pushes ``%cs``, ``%rip``, ``%rflags``, ``%ss`` and ``%rsp`` onto the current task's kernel stack.
-2. The ISR saves general-purpose registers (``%rax``, ``%rbx``, ``%rcx``, ``%rdx``, ``%rsi``, ``%rdi``, ``%rbp``, ``%r8``-``%r15``).
-3. The scheduler selects the next ``Ready`` task from the run queue.
-4. If switching address spaces, ``CR3`` is reloaded with the target task's page directory.
-5. The TSS ``RSP0`` pointer is updated to the target task's kernel stack top.
-6. Callee registers are restored and ``iretq`` returns execution to the new task.
+2. The ISR saves general-purpose registers and invokes ``schedule_tick(current_rsp)`` in ``crates/task/src/scheduler/dispatch.rs``.
+3. ``pick_next_task()`` in ``crates/task/src/scheduler/work_stealing.rs`` selects the next ``Ready`` task from the local runqueue or steals from another core.
+4. If switching address spaces, ``CR3`` is reloaded with the target task's ``pml4_phys`` page table root.
+5. The TSS ``RSP0`` pointer is updated via ``set_kernel_stack()`` to the target task's kernel stack top.
+6. The ISR restores registers from the returned stack pointer and executes ``iretq`` to resume the new task.

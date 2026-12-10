@@ -100,7 +100,7 @@ Prior to Milestone 45, userland stack protection relied on a compile-time static
 A. True Silicon Hardware Entropy Seeding for User Execution Stacks
 ------------------------------------------------------------------
 
-In ``crates/task/src/stack/user.rs`` and ``crates/task/src/stack/user.rs``, the execution stack allocation routine creates a dedicated 16-byte random seed buffer:
+In ``crates/task/src/stack/user.rs`` and ``crates/task/src/stack/auxv.rs``, the execution stack allocation routine creates a dedicated 16-byte random seed buffer:
 
 - On ``x86_64``: Two 64-bit entropy words are harvested via ``keira_arch::cpu::get_entropy_u64()``.
 - On ``i686``: Four 32-bit entropy words are harvested via ``keira_arch::cpu::get_entropy_u32()``.
@@ -141,7 +141,7 @@ D. Userland C Library Support (<sys/random.h>)
 Added standard headers and libc wrappers:
 
 - ``userland/libc/include/sys/random.h``: Defines ``GRND_NONBLOCK``, ``GRND_RANDOM``, ``GRND_INSECURE`` and prototype ``ssize_t getrandom(void *buf, size_t buflen, unsigned int flags);``.
-- ``userland/libc/src/syscall/sys/random.c``: Freestanding C wrapper invoking ``syscall3(SYS_GETRANDOM, ...)``, managing ``errno`` translation.
+- ``userland/libc/src/syscall/random.c``: Freestanding C wrapper invoking ``syscall3(SYS_GETRANDOM, ...)``, managing ``errno`` translation.
 
 E. Ring 0 Supervisor rnginfo Command
 ------------------------------------

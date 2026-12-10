@@ -18,15 +18,15 @@ Core PCB Fields
    * - Field
      - Type
      - Description & Role
-   * - ``id`` / ``pid``
+   * - ``id``
      - ``usize``
-     - Unique process identifier allocated from atomic PID counter.
-   * - ``ppid``
+     - Unique task/process identifier allocated from atomic PID counter.
+   * - ``parent_id``
      - ``usize``
      - Parent process identifier for hierarchical process trees.
    * - ``state``
      - ``TaskState``
-     - Current state (``Ready``, ``Running``, ``Blocked``, ``Zombie``).
+     - Current state (``Created``, ``Ready``, ``Running``, ``Blocked``, ``Exited(i32)`` or ``Zombie(i32)``).
    * - ``on_cpu``
      - ``bool``
      - Tracks whether task is actively executing on a CPU core, preventing exit UAF.
@@ -35,19 +35,22 @@ Core PCB Fields
      - Saved kernel stack pointer during context switches.
    * - ``pml4_phys``
      - ``u64``
-     - Physical address of root page table (PML4 on ``x86_64``; CR3 on ``i686``).
+     - Physical address of root page table (PML4 on ``x86_64``; CR3 page directory on ``i686``).
    * - ``tls``
      - ``u64``
-     - Thread Local Storage base address restored to ``IA32_FS_BASE_MSR``.
+     - Thread Local Storage base address restored to ``IA32_FS_BASE`` MSR (``0xC000_0100``).
    * - ``fds``
-     - ``[FileDescriptor; 64]``
-     - Per-process file descriptor table (sockets, pipes, files, devices).
+     - ``[FileDescriptor; MAX_FDS]``
+     - Per-process file descriptor table (``MAX_FDS = 32``; sockets, pipes, files and devices).
    * - ``uid`` / ``euid``
      - ``u32``
      - Real and effective User IDs for POSIX DAC permission enforcement.
    * - ``gid`` / ``egid``
      - ``u32``
      - Real and effective Group IDs for access control.
+   * - ``pgid`` / ``sid``
+     - ``usize``
+     - Process group ID and session ID for POSIX job control.
    * - ``cwd``
      - ``[u8; 128]``
      - Absolute canonical current working directory path.

@@ -6,15 +6,15 @@ Control Groups (cgroups) Hierarchy & Namespace Isolation
 Hierarchical Namespace Structure
 --------------------------------
 
-The cgroups subsystem in ``crates/task/src/scheduler/`` organizes processes into a tree-structured control hierarchy. Constraints configured on ancestor nodes propagate down to child groups and member tasks:
+The cgroups subsystem in ``crates/task/src/cgroups/`` (``model.rs`` and ``namespace.rs``) organizes resource accounting into a static table ``CGROUP_TABLE`` of up to ``MAX_CGROUPS = 8`` ``Cgroup`` entries:
 
-* **Root Group (``/``)**: Encompasses all tasks managed by the kernel, establishing global memory caps and CPU bandwidth ceilings.
-* **System Services (``/sys``)**: Houses foundational background kernel daemons (``kthreadd``, ``kswapd0`` and ``kflushd``), ensuring guaranteed scheduling slices for paging and page cache writeback.
-* **Userland Workloads (``/user``)**: Encompasses interactive shells and Ring 3 child processes, applying strict resource limits to prevent denial-of-service conditions.
+* **Root Group (``root``, ID 0)**: Default global group with 64 MiB memory ceiling and 1024 CPU shares.
+* **System Slice (``system.slice``, ID 1)**: Houses background kernel tasks with 16 MiB memory limit and 512 CPU shares.
+* **User Slice (``user.slice``, ID 2)**: Encompasses Ring 3 userland workloads with 32 MiB memory limit and 512 CPU shares.
 
 Subsystem Controllers
 ---------------------
 
-1. **CPU Controller (``cpu``)**: Regulates time quantum distribution using completely fair bandwidth accounting.
-2. **Memory Controller (``memory``)**: Tracks physical frame allocations, enforcing resident set size limits and triggering swap reclamation when thresholds are reached.
-3. **PID Controller (``pids``)**: Caps the maximum number of concurrent task threads within a subtree, mitigating fork-bomb exploits.
+1. **CPU Shares (``max_cpu_shares``)**: Tracks relative CPU weight allocations per control group.
+2. **Memory Accounting (``max_memory_bytes`` / ``used_memory_bytes``)**: Tracks physical memory usage against per-group ceilings via ``check_memory_limit()``.
+3. **PID Namespace Translation**: ``translate_pid_to_namespace()`` in ``crates/task/src/cgroups/namespace.rs`` maps host PIDs into isolated namespace IDs (``host_pid + ns_id * 1000``).

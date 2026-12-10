@@ -33,11 +33,11 @@ Keira uses a flat memory model where code and data segments cover the entire add
    * - ``0x1B``
      - 3
      - Ring 3
-     - User Data Segment (``SS``, ``DS``, RPL = 3)
+     - User Code Segment (``CS``, RPL = 3)
    * - ``0x23``
      - 4
      - Ring 3
-     - User Code Segment (``CS``, RPL = 3)
+     - User Data Segment (``SS``, ``DS``, RPL = 3)
    * - ``0x28``
      - 5
      - Ring 0
@@ -74,5 +74,5 @@ Access Byte Fields:
 
 The TSS provides hardware-mandated stack switching during privilege level transitions:
 
-* When an interrupt or system call occurs while the CPU is in Ring 3, the CPU automatically reads ``RSP0`` (or ``ESP0``) from the TSS and switches to the trusted kernel stack before pushing registers.
-* **Interrupt Stack Table (IST)**: On ``x86_64``, the TSS provides 7 independent IST pointers, guaranteeing that critical faults (such as Double Fault ``#DF`` or NMI) execute on a dedicated, clean stack.
+* When an interrupt or system call occurs while the CPU is in Ring 3, the CPU automatically reads ``ESP0`` (and ``SS0 = 0x10``) from the 32-bit TSS in ``arch/x86/i686/kernel/gdt.asm`` and switches to the trusted kernel stack before pushing registers.
+* On ``x86_64`` builds, the 64-bit TSS instead uses ``RSP0`` and 7 independent Interrupt Stack Table (IST) pointers for critical faults such as Double Fault (``#DF``) and NMI.

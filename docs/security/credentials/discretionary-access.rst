@@ -40,9 +40,9 @@ Key accomplishments of Milestone 38 include:
 3. **Freestanding C Library Integration (``userland/libc/src/`` and ``userland/libc/include/``)**:
 
    - Defined ``SYS_CHMOD``, ``SYS_CHOWN`` and ``SYS_STAT`` in ``<sys/syscall.h>``.
-   - Implemented raw system call wrappers ``sys_chmod``, ``sys_chown`` and ``sys_stat`` in ``userland/libc/src/syscall/fs/file.c``.
-   - Replaced dummy stubs in ``userland/libc/src/stat/mode/chmod.c`` and ``userland/libc/src/stat/query/stat.c`` with live system call invocations and standard errno translation.
-   - Created ``userland/libc/src/unistd/fs/chown.c`` providing the POSIX ``chown()`` function.
+   - Implemented raw system call wrappers ``sys_chmod``, ``sys_chown`` and ``sys_stat`` in ``userland/libc/src/syscall/file.c``.
+   - Replaced dummy stubs in ``userland/libc/src/stat/chmod.c`` and ``userland/libc/src/stat/stat.c`` with live system call invocations and standard errno translation.
+   - Created ``userland/libc/src/unistd/chown.c`` providing the POSIX ``chown()`` function.
    - Added ``S_ISLNK``, ``S_ISFIFO`` and ``S_ISSOCK`` macros to ``<sys/stat.h>``.
 
 4. **New Ring 3 Core Utilities (``/bin/chmod`` and ``/bin/chown``)**:
@@ -76,8 +76,8 @@ Technical Specifications
 ========================
 
 - **Kernel Crates Modified**: ``crates/fs``, ``crates/syscall``
-- **Userland Components Added**: ``userland/coreutils/chmod.c``, ``userland/coreutils/chown.c``, ``userland/libc/src/unistd/fs/chown.c``
-- **Userland Components Updated**: ``userland/coreutils/ls.c``, ``userland/sysutils/sh.c``, ``userland/libc/src/stat/mode/chmod.c``, ``userland/libc/src/stat/query/stat.c``, ``userland/libc/src/syscall/fs/file.c``, ``userland/libc/include/sys/stat.h``, ``userland/libc/include/sys/syscall.h``, ``userland/libc/include/unistd.h``, ``userland/Makefile``
+- **Userland Components Added**: ``userland/coreutils/chmod.c``, ``userland/coreutils/chown.c``, ``userland/libc/src/unistd/chown.c``
+- **Userland Components Updated**: ``userland/coreutils/ls.c``, ``userland/sysutils/sh.c``, ``userland/libc/src/stat/chmod.c``, ``userland/libc/src/stat/stat.c``, ``userland/libc/src/syscall/file.c``, ``userland/libc/include/sys/stat.h``, ``userland/libc/include/sys/syscall.h``, ``userland/libc/include/unistd.h``, ``userland/Makefile``
 - **Total Registered System Calls**: 99 system call vectors
 - **Total Userland Core Utilities**: 41 native ELF executables
 - **Hardware Architecture Parity**: 100% verified on both ``x86_64`` and ``i686``

@@ -6,16 +6,17 @@ Trusted Platform Module 2.0 (TPM 2.0)
 Hardware Security Architecture
 ------------------------------
 
-The TPM 2.0 interface driver in ``crates/arch/src/virt/tpm2.rs`` provides hardware cryptographic root-of-trust and secure boot measurements adhering to the TCG (Trusted Computing Group) TPM 2.0 specifications.
+The TPM 2.0 interface driver in ``crates/crypto/src/tpm/`` (``hardware.rs``, ``pcr.rs`` and ``sealed.rs``) provides hardware cryptographic root-of-trust and secure boot measurements adhering to the TCG (Trusted Computing Group) TPM 2.0 specifications.
 
-Command Response Buffer (CRB) Interface
----------------------------------------
+TCG TIS MMIO Interface
+----------------------
 
-The driver interacts with hardware and virtual TPM 2.0 devices via the Command Response Buffer (CRB) memory-mapped interface:
+The driver interacts with hardware and virtual TPM 2.0 devices via the TCG TPM Interface Specification (TIS) memory-mapped I/O window rooted at ``TPM_MMIO_BASE`` (``0xFED4_0000``):
 
-* **Control Register (``TPM_CRB_CTRL_REQ``)**: Asserts command execution requests.
-* **Status Register (``TPM_CRB_CTRL_STS``)**: Polls for command completion and error conditions.
-* **Buffer Memory (``TPM_CRB_DATA_BUFFER``)**: Staging window for binary TPM command and response structures.
+* **Access Register (``TPM_REG_ACCESS``, ``0x0000``)**: Requests and verifies active locality ownership (``TPM_REG_ACCESS_REQUEST_USE``, ``TPM_REG_ACCESS_ACTIVE_LOCALITY``).
+* **Status Register (``TPM_REG_STS``, ``0x0018``)**: Polls for command readiness, completion and error conditions.
+* **Data FIFO (``TPM_REG_DATA_FIFO``, ``0x0024``)**: Staging window for binary TPM command and response byte streams.
+* **Identity Registers (``TPM_REG_DID_VID``, ``0x0F00`` / ``TPM_REG_RID``, ``0x0F04``)**: Exposes hardware vendor, device and revision identifiers.
 
 Platform Configuration Registers (PCR)
 --------------------------------------

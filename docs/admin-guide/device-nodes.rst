@@ -6,40 +6,39 @@ Device Nodes & Peripheral Character Special Files
 Virtual Device Filesystem Layout
 --------------------------------
 
-The device filesystem (DevFS mounted at ``/dev``) exposes hardware devices and standard character pseudo-devices through unified VFS path nodes:
+The device filesystem (DevFS mounted at ``/dev`` in ``crates/fs/src/dev/char.rs``) exposes hardware devices and standard character pseudo-devices through unified VFS path nodes:
 
 Standard Character & Pseudo Devices
 -----------------------------------
 
 .. list-table::
    :header-rows: 1
-   :widths: 20 20 60
+   :widths: 20 15 65
 
    * - Path
-     - Major/Minor
+     - Inode
      - Semantics & Device Role
    * - ``/dev/null``
-     - (1, 3)
+     - 2
      - Discards all written data; returns 0 (EOF) on reads.
    * - ``/dev/zero``
-     - (1, 5)
+     - 3
      - Provides an infinite stream of zero bytes (``\0``).
    * - ``/dev/random``
-     - (1, 8)
-     - Cryptographic true hardware entropy harvested from CPU timing jitter.
+     - 4
+     - Cryptographic hardware entropy harvested from CPU ``RDRAND`` / cycle jitter.
    * - ``/dev/urandom``
-     - (1, 9)
-     - Non-blocking cryptographic pseudorandom bytes.
+     - 5
+     - Non-blocking cryptographic entropy stream.
    * - ``/dev/tty``
-     - (5, 0)
+     - 6
      - Controlling terminal stream for current process group.
-   * - ``/dev/fb0``
-     - (29, 0)
-     - Linear graphical framebuffer memory window.
+   * - ``/dev/ptmx``
+     - 7
+     - Pseudoterminal multiplexer master node.
 
 Storage Block Devices
 ---------------------
 
-* ``/dev/sda``: Primary master IDE/ATA storage block device.
-* ``/dev/sdb``: Secondary IDE storage device hosting EXT4 persistent filesystem.
-* ``/dev/ahci0``: Primary AHCI SATA solid-state or hard drive controller.
+* ``/dev/sda`` (Inode 8): Primary master IDE/ATA storage block device.
+* ``/dev/sdb`` (Inode 9): Secondary IDE storage device hosting EXT4 persistent filesystem.

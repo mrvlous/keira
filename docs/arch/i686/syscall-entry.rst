@@ -17,7 +17,7 @@ Conforming to traditional 32-bit Linux syscall ABI:
    * - Register
      - Content / Meaning
    * - ``EAX``
-     - Syscall Vector Number (0 - 88)
+     - Syscall Vector Number (1 - 114 and Linux-compat aliases)
    * - ``EBX``
      - First argument
    * - ``ECX``

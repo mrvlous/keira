@@ -6,7 +6,7 @@ Curve25519 Scalar Multiplication (X25519)
 Cryptographic Architecture
 --------------------------
 
-The cryptographic library in ``crates/crypto/src/curve25519.rs`` provides constant-time Montgomery elliptic curve operations over the prime field :math:`\mathbb{F}_{2^{255}-19}`, implementing the X25519 Diffie-Hellman function specified in RFC 7748.
+The cryptographic library in ``crates/crypto/src/curve/x25519.rs`` provides constant-time Montgomery elliptic curve operations over the prime field :math:`\mathbb{F}_{2^{255}-19}`, implementing the X25519 Diffie-Hellman function specified in RFC 7748.
 
 Field Representation & Arithmetic
 ---------------------------------

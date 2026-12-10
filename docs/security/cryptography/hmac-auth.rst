@@ -6,7 +6,7 @@ HMAC-SHA256 Message Authentication Codes
 Specification & Construction
 ----------------------------
 
-The HMAC module in ``crates/crypto/src/hmac.rs`` implements Keyed-Hashing for Message Authentication (HMAC) following RFC 2104, utilizing the cryptographic SHA-256 hash function.
+The HMAC module in ``crates/crypto/src/hash/hmac.rs`` implements Keyed-Hashing for Message Authentication (HMAC) following RFC 2104, utilizing the cryptographic SHA-256 hash function.
 
 Mathematical Definition
 -----------------------
