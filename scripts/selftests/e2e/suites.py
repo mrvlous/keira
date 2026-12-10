@@ -25,7 +25,8 @@ from .supervisor import verify_all_supervisor_cmds
 
 def _test_failed(output):
     """Detect failure markers used by userland test binaries."""
-    return "[FAIL]" in output or "[FAILED]" in output
+    markers = ("[FAIL]", "[FAILED]", "[FAILURE]", "[CHILD ERROR]", "[ASSERTION FAILED]")
+    return any(marker in output for marker in markers)
 
 def _launch_qemu(qbin, iso_path, sock_path, disk=None, ext4_disk=None):
     """Launches a headless QEMU instance with optional AHCI FAT16/EXT4 drives."""

@@ -133,6 +133,9 @@ class TestFailureMarkers(unittest.TestCase):
     def test_failure_markers(self):
         self.assertTrue(_test_failed("[FAIL] test"))
         self.assertTrue(_test_failed("[FAILED] test"))
+        self.assertTrue(_test_failed("[FAILURE] test"))
+        self.assertTrue(_test_failed("[CHILD ERROR] test"))
+        self.assertTrue(_test_failed("[ASSERTION FAILED] test"))
         self.assertFalse(_test_failed("[OK] test"))
 
 class TestCommandWait(unittest.TestCase):
