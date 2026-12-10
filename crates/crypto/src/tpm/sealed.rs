@@ -70,6 +70,7 @@ pub fn seal_secret(secret: &[u8], pcr_mask: u32) -> Result<TpmSealedBlob, &'stat
     {
         let lo: u32;
         let hi: u32;
+        // SAFETY: `rdtsc` executes on x86/x86_64 without memory or stack side effects.
         unsafe {
             core::arch::asm!("rdtsc", out("eax") lo, out("edx") hi);
         }
@@ -88,6 +89,7 @@ pub fn seal_secret(secret: &[u8], pcr_mask: u32) -> Result<TpmSealedBlob, &'stat
     let aad = b"KEIRA_TPM2_SEALED_ENCLAVE";
     let tag = aes128_gcm_encrypt(&key, &nonce, secret, aad, &mut ciphertext[..secret.len()]);
 
+    // SAFETY: Callers serialize TPM event logging when sealing secrets.
     unsafe {
         log_event_internal(
             (pcr_mask.trailing_zeros() as u8).min(23),
@@ -145,6 +147,7 @@ pub fn unseal_secret(blob: &TpmSealedBlob, out: &mut [u8]) -> Result<usize, &'st
         return Err("Sealed secret authentication failed: tamper detected");
     }
 
+    // SAFETY: Callers serialize TPM event logging when unsealing secrets.
     unsafe {
         log_event_internal(
             (blob.pcr_mask.trailing_zeros() as u8).min(23),

@@ -50,6 +50,7 @@ pub const EV_COMPACT_HASH: u32 = 0x0000_000B;
 
 /// Initialize the TPM 2.0 hardware security controller and baseline PCR measurements.
 pub fn init() {
+    // SAFETY: Runs once during single-core boot with low BDA (`0x400`) identity-mapped.
     unsafe {
         if TPM_INITIALIZED {
             return;
@@ -106,6 +107,7 @@ pub fn read_pcr(pcr_index: usize) -> Result<[u8; 32], &'static str> {
     if pcr_index >= TPM_PCR_COUNT {
         return Err("PCR index out of bounds (0..23)");
     }
+    // SAFETY: `pcr_index < TPM_PCR_COUNT` is checked and TPM bank writes are serialized.
     unsafe { Ok(TPM_PCR_BANK[pcr_index]) }
 }
 
@@ -124,12 +126,14 @@ pub fn extend_pcr(
 
     let data_hash = sha256(data);
     let mut extend_buf = [0u8; 64];
+    // SAFETY: `pcr_index < TPM_PCR_COUNT` is checked and PCR extensions are serialized.
     unsafe {
         extend_buf[..32].copy_from_slice(&TPM_PCR_BANK[pcr_index]);
     }
     extend_buf[32..].copy_from_slice(&data_hash);
     let new_digest = sha256(&extend_buf);
 
+    // SAFETY: `pcr_index < TPM_PCR_COUNT` is checked and callers serialize PCR updates.
     unsafe {
         TPM_PCR_BANK[pcr_index].copy_from_slice(&new_digest);
         TOTAL_MEASUREMENTS += 1;
@@ -195,6 +199,7 @@ pub fn quote_pcrs(pcr_mask: u32) -> [u8; 32] {
     }
 
     let mut hasher = Sha256::new();
+    // SAFETY: TPM bank is initialized above and read without concurrent PCR mutations.
     for (i, bank_entry) in unsafe { TPM_PCR_BANK.iter().enumerate() } {
         if (pcr_mask & (1 << i)) != 0 {
             hasher.update(bank_entry);

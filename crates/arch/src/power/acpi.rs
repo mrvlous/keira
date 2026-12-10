@@ -144,6 +144,7 @@ pub mod tables {
     pub static mut ACPI_TOPOLOGY: AcpiTopology = AcpiTopology::empty();
 
     pub fn get_acpi_topology() -> &'static AcpiTopology {
+        // SAFETY: `ACPI_TOPOLOGY` is populated once during boot init before shared reads.
         unsafe { &ACPI_TOPOLOGY }
     }
 
@@ -311,6 +312,7 @@ pub mod tables {
 
     pub fn find_rsdp() -> Option<u64> {
         #[cfg(not(test))]
+        // SAFETY: Identity-mapped low BIOS memory (`0x40E`, EBDA and `0xE0000`) is readable.
         unsafe {
             let ebda_seg = core::ptr::read_volatile(0x40E as *const u16);
             let ebda_addr = (ebda_seg as u64) << 4;
@@ -333,6 +335,7 @@ pub mod tables {
 
     pub fn init_from_rsdp(rsdp_phys: u64) -> bool {
         #[cfg(not(test))]
+        // SAFETY: Caller supplies a valid mapped RSDP pointer during single-core boot init.
         unsafe {
             let rsdp_ptr = rsdp_phys as *const u8;
             let rsdp_header = core::slice::from_raw_parts(rsdp_ptr, 36);
@@ -485,6 +488,7 @@ pub mod shutdown {
     static LAST_PET_TICK: AtomicUsize = AtomicUsize::new(0);
 
     pub fn poweroff() -> ! {
+        // SAFETY: Ring 0 shutdown path halts interrupts and writes QEMU/ACPI poweroff ports.
         unsafe {
             cli();
             outw(0x604, 0x2000);
@@ -498,6 +502,7 @@ pub mod shutdown {
     }
 
     pub fn reboot() -> ! {
+        // SAFETY: Ring 0 reset path disables interrupts and pulses 8042 and PCI `0xCF9` ports.
         unsafe {
             cli();
             let mut timeout = 100000;
@@ -531,6 +536,7 @@ pub mod shutdown {
     pub fn pet_watchdog() {
         let current_ticks = get_cpu_heartbeat();
         LAST_PET_TICK.store(current_ticks, Ordering::Relaxed);
+        // SAFETY: `NMI_WATCHDOG_ACTIVE` is a static configuration flag with no concurrent writes.
         unsafe {
             if NMI_WATCHDOG_ACTIVE {
                 // Reset hardware NMI watchdog counter

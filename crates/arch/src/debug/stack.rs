@@ -39,16 +39,20 @@ pub fn capture_backtrace(frames: &mut [StackFrame]) -> usize {
     #[cfg(all(target_os = "none", target_arch = "x86_64"))]
     {
         let rbp: u64;
+        // SAFETY: Reading `rbp` in Ring 0 captures the current stack frame base pointer.
         unsafe { asm!("mov {}, rbp", out(reg) rbp) };
         let rip: u64;
+        // SAFETY: `lea` with `rip` reads the current instruction pointer without memory access.
         unsafe { asm!("lea {}, [rip]", out(reg) rip) };
         capture_from_frame(rbp, rip, frames)
     }
     #[cfg(all(target_os = "none", target_arch = "x86"))]
     {
         let ebp: u32;
+        // SAFETY: Reading `ebp` in Ring 0 captures the current stack frame base pointer.
         unsafe { asm!("mov {}, ebp", out(reg) ebp) };
         let eip: u32;
+        // SAFETY: Local `call`/`pop` captures current `eip` while leaving stack depth unchanged.
         unsafe { asm!("call 2f; 2: pop {}", out(reg) eip) };
         capture_from_frame(ebp as u64, eip as u64, frames)
     }
@@ -79,7 +83,9 @@ pub fn capture_from_frame(
         let rip_ptr = (rbp + ptr_size) as *const usize;
 
         if validate_ptr(rip_ptr as u64) && validate_ptr(next_rbp_ptr as u64) {
+            // SAFETY: `validate_ptr` verified `rip_ptr` is aligned and in canonical RAM range.
             let rip = unsafe { *rip_ptr } as u64;
+            // SAFETY: `validate_ptr` verified `next_rbp_ptr` is aligned and in RAM range.
             let next_rbp = unsafe { *next_rbp_ptr } as u64;
 
             frames[depth] = StackFrame { rip, rbp: next_rbp };

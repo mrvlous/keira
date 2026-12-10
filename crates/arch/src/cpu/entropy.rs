@@ -66,6 +66,7 @@ unsafe fn raw_cpuid(leaf: u32, subleaf: u32) -> (u32, u32, u32, u32) {
 /// Detects CPU entropy features and caches detection status.
 pub fn detect_entropy_features() -> CpuEntropyFeatures {
     #[cfg(target_os = "none")]
+    // SAFETY: Executing on an x86/x86_64 target supporting CPUID leaves 0, 1 and 7.
     let (rdrand, rdseed) = unsafe {
         let mut r = false;
         let mut s = false;
@@ -107,6 +108,7 @@ pub fn get_entropy_u64() -> u64 {
         for _ in 0..10 {
             let val: u64;
             let ok: u8;
+            // SAFETY: `HAS_RDRAND` verified CPUID RDRAND support before executing `rdrand`.
             unsafe {
                 core::arch::asm!(
                     "rdrand {0}",
@@ -139,6 +141,7 @@ pub fn get_entropy_u32() -> u32 {
         for _ in 0..10 {
             let val: u32;
             let ok: u8;
+            // SAFETY: `HAS_RDRAND` verified CPUID RDRAND support before executing `rdrand`.
             unsafe {
                 core::arch::asm!(
                     "rdrand {0:e}",
@@ -183,6 +186,7 @@ fn read_tsc_u64() -> u64 {
     let hi: u32;
 
     #[cfg(all(target_os = "none", any(target_arch = "x86", target_arch = "x86_64")))]
+    // SAFETY: `rdtsc` is valid on bare-metal x86/x86_64 without memory or stack side effects.
     unsafe {
         core::arch::asm!("rdtsc", out("eax") lo, out("edx") hi, options(nomem, nostack));
     }

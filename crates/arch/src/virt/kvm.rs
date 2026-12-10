@@ -327,6 +327,7 @@ pub fn create_vm() -> Result<u64, &'static str> {
             let id = *next_id;
             *next_id = next_id.wrapping_add(1);
             *slot = Some(VirtualMachine::new(id, 64));
+            // SAFETY: `VM_TABLE` lock serializes updating `HYPERVISOR_ACTIVE` to true.
             unsafe {
                 HYPERVISOR_ACTIVE = true;
             }

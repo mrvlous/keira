@@ -266,6 +266,7 @@ pub fn set_watchpoint(
         return Err("Invalid watchpoint slot (must be 0..3)");
     }
 
+    // SAFETY: Ring 0 execution permits DR0-DR7 access and `slot <= 3` is bounds-checked.
     unsafe {
         match slot {
             0 => write_dr0(addr),
@@ -308,6 +309,7 @@ pub fn clear_watchpoint(slot: usize) -> Result<(), &'static str> {
         return Err("Invalid watchpoint slot (must be 0..3)");
     }
 
+    // SAFETY: Ring 0 execution permits DR0-DR7 access and `slot <= 3` is bounds-checked.
     unsafe {
         match slot {
             0 => write_dr0(0),
@@ -329,6 +331,7 @@ pub fn clear_watchpoint(slot: usize) -> Result<(), &'static str> {
 
 /// Inspects DR6 status register and clears fired status flags.
 pub fn check_and_clear_status() -> Option<usize> {
+    // SAFETY: Executing in Ring 0 permits reading and clearing the DR6 debug status register.
     unsafe {
         let dr6 = read_dr6();
         for slot in 0..4 {

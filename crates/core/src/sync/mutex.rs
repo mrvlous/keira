@@ -64,14 +64,14 @@ pub mod spin {
         type Target = T;
 
         fn deref(&self) -> &T {
-            // Safety: Guard ownership guarantees exclusive access to the inner data
+            // SAFETY: Guard ownership guarantees exclusive access to the inner data.
             unsafe { &*self.mutex.data.get() }
         }
     }
 
     impl<'a, T> DerefMut for SpinMutexGuard<'a, T> {
         fn deref_mut(&mut self) -> &mut T {
-            // Safety: Guard ownership guarantees exclusive access to the inner data
+            // SAFETY: Guard ownership guarantees exclusive access to the inner data.
             unsafe { &mut *self.mutex.data.get() }
         }
     }
@@ -146,14 +146,14 @@ pub mod irq_safe {
         type Target = T;
 
         fn deref(&self) -> &T {
-            // Safety: Guard holds exclusive access guaranteed by IrqSpinLock
+            // SAFETY: Guard holds exclusive access guaranteed by `IrqSpinLock`.
             unsafe { &*self.mutex.data.get() }
         }
     }
 
     impl<'a, T> DerefMut for IrqMutexGuard<'a, T> {
         fn deref_mut(&mut self) -> &mut T {
-            // Safety: Guard holds exclusive access guaranteed by IrqSpinLock
+            // SAFETY: Guard holds exclusive access guaranteed by `IrqSpinLock`.
             unsafe { &mut *self.mutex.data.get() }
         }
     }

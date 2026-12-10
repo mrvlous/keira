@@ -128,6 +128,7 @@ pub mod descriptor {
 
     pub fn set_gate(num: usize, base: usize, selector: u16, flags: u8, ist: u8) {
         if num < 256 {
+            // SAFETY: `num < 256` is in bounds and IDT mutation runs with interrupts masked.
             unsafe {
                 #[cfg(target_arch = "x86_64")]
                 {
@@ -153,6 +154,7 @@ pub mod descriptor {
     }
 
     pub fn init() {
+        // SAFETY: Runs once during single-core early boot before enabling interrupts or APs.
         unsafe {
             IDTR.limit = (core::mem::size_of::<[IdtEntry; 256]>() - 1) as u16;
             #[cfg(target_arch = "x86_64")]

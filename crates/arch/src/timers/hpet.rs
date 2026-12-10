@@ -180,6 +180,7 @@ pub fn init() {
 /// Queries general capabilities, validates clock tick period, starts the main up-counter,
 /// and stores baseline timing calibration.
 pub fn init_at(base_addr: u64) -> Result<HpetInfo, &'static str> {
+    // SAFETY: Caller ensures `base_addr` maps valid HPET MMIO during single-core timer init.
     unsafe {
         HPET_BASE_ADDR = base_addr;
 
@@ -240,11 +241,13 @@ pub fn init_at(base_addr: u64) -> Result<HpetInfo, &'static str> {
 
 /// Check if the HPET driver has been successfully brought up and initialized.
 pub fn is_initialized() -> bool {
+    // SAFETY: `HPET_INITIALIZED` is written once during boot init before timer queries run.
     unsafe { HPET_INITIALIZED }
 }
 
 /// Retrieve static hardware capabilities discovered during driver initialization.
 pub fn get_info() -> Option<HpetInfo> {
+    // SAFETY: `HPET_INFO` is written once during boot `init_at` before concurrent reads.
     unsafe { HPET_INFO }
 }
 
@@ -253,11 +256,13 @@ pub fn read_counter() -> u64 {
     if !is_initialized() {
         return 0;
     }
+    // SAFETY: `is_initialized()` confirmed `HPET_BASE_ADDR` maps valid HPET MMIO registers.
     unsafe { read_reg64(HPET_REG_MAIN_CNT) }
 }
 
 /// Convert raw HPET counter tick count to nanoseconds using 128-bit fixed-point arithmetic.
 pub fn ticks_to_nanos(ticks: u64) -> u64 {
+    // SAFETY: `HPET_PERIOD_FS` is written once during HPET initialization before conversions.
     let period_fs = unsafe { HPET_PERIOD_FS };
     if period_fs == 0 {
         return 0;
@@ -271,6 +276,7 @@ pub fn get_elapsed_nanos() -> u64 {
         return 0;
     }
     let current_ticks = read_counter();
+    // SAFETY: `HPET_START_TICKS` is written once during boot `init_at` before elapsed reads.
     let delta_ticks = current_ticks.wrapping_sub(unsafe { HPET_START_TICKS });
     ticks_to_nanos(delta_ticks)
 }
@@ -287,6 +293,7 @@ pub fn delay_nanos(nanos: u64) {
         return;
     }
 
+    // SAFETY: `is_initialized()` confirmed `HPET_PERIOD_FS` was set during boot calibration.
     let period_fs = unsafe { HPET_PERIOD_FS };
     if period_fs == 0 {
         return;

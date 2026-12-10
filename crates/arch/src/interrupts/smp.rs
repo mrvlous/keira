@@ -116,6 +116,7 @@ pub fn smp_barrier_reset(initial: usize) {
 
 /// Retrieve the total number of currently online CPU cores.
 pub fn get_online_cores_count() -> usize {
+    // SAFETY: `SMP_CORES_COUNT` is written once during BSP `init_smp` before concurrent reads.
     unsafe { SMP_CORES_COUNT }
 }
 
@@ -124,6 +125,7 @@ pub fn get_core_info(index: usize) -> Option<CpuCore> {
     if index >= MAX_CORES {
         None
     } else {
+        // SAFETY: `index < MAX_CORES` is checked and `SMP_CORES` is populated during BSP boot.
         unsafe { SMP_CORES[index] }
     }
 }
@@ -131,6 +133,7 @@ pub fn get_core_info(index: usize) -> Option<CpuCore> {
 /// Send Inter-Processor Interrupt (IPI) to a specific target Local APIC.
 pub fn send_ipi(target_apic_id: u8, vector: u8) {
     #[cfg(target_os = "none")]
+    // SAFETY: Local APIC MMIO is identity-mapped in Ring 0 and ICR registers are 32-bit aligned.
     unsafe {
         apic::wait_icr_idle();
         let icr_high = (target_apic_id as u32) << 24;
@@ -147,6 +150,7 @@ pub fn send_ipi(target_apic_id: u8, vector: u8) {
 /// Send INIT Inter-Processor Interrupt (IPI) to reset an Application Processor (AP).
 pub fn send_init_ipi(target_apic_id: u8) {
     #[cfg(target_os = "none")]
+    // SAFETY: Local APIC MMIO is identity-mapped in Ring 0 and ICR registers are 32-bit aligned.
     unsafe {
         apic::wait_icr_idle();
         let icr_high = (target_apic_id as u32) << 24;
@@ -163,6 +167,7 @@ pub fn send_init_ipi(target_apic_id: u8) {
 /// Send Startup Inter-Processor Interrupt (SIPI) to begin AP execution at `vector * 0x1000`.
 pub fn send_startup_ipi(target_apic_id: u8, vector: u8) {
     #[cfg(target_os = "none")]
+    // SAFETY: Local APIC MMIO is identity-mapped in Ring 0 and ICR registers are 32-bit aligned.
     unsafe {
         apic::wait_icr_idle();
         let icr_high = (target_apic_id as u32) << 24;
@@ -179,6 +184,7 @@ pub fn send_startup_ipi(target_apic_id: u8, vector: u8) {
 /// Broadcast an Inter-Processor Interrupt (IPI) to all other CPU cores excluding the current core.
 pub fn send_ipi_all_excluding_self(vector: u8) {
     #[cfg(target_os = "none")]
+    // SAFETY: Local APIC MMIO is identity-mapped in Ring 0 and `LAPIC_ICR_LOW_REG` is writable.
     unsafe {
         apic::wait_icr_idle();
         // Destination Shorthand: 11b (bits 18..19 = 3 << 18)
@@ -198,12 +204,14 @@ pub fn send_ipi_all_excluding_self(vector: u8) {
 #[inline(always)]
 pub fn reload_cr3() {
     #[cfg(all(target_os = "none", target_arch = "x86_64"))]
+    // SAFETY: Executing in Ring 0 allows reloading `CR3` with the active page-table root.
     unsafe {
         let cr3: u64;
         core::arch::asm!("mov {}, cr3", out(reg) cr3, options(nomem, nostack, preserves_flags));
         core::arch::asm!("mov cr3, {}", in(reg) cr3, options(nomem, nostack, preserves_flags));
     }
     #[cfg(all(target_os = "none", target_arch = "x86"))]
+    // SAFETY: Executing in Ring 0 allows reloading `CR3` with the active page-table root.
     unsafe {
         let cr3: u32;
         core::arch::asm!("mov {:e}, cr3", out(reg) cr3, options(nomem, nostack, preserves_flags));
@@ -216,6 +224,7 @@ pub fn reload_cr3() {
 /// If `vaddr == 0`, flushes the entire TLB via CR3 reload on all cores.
 pub fn tlb_shootdown(vaddr: u64) {
     TLB_SHOOTDOWN_COUNT.fetch_add(1, Ordering::Relaxed);
+    // SAFETY: `SMP_CORES_COUNT <= MAX_CORES` and entries are populated during BSP `init_smp`.
     let online_cores = unsafe {
         SMP_CORES[..SMP_CORES_COUNT]
             .iter()
@@ -274,6 +283,7 @@ pub extern "C" fn tlb_shootdown_handler() {
         reload_cr3();
     }
 
+    // SAFETY: Invoked from the Vector 0xFD Local APIC IPI handler before returning via `iret`.
     unsafe {
         apic::eoi();
     }
@@ -291,6 +301,7 @@ pub fn get_tlb_shootdown_stats() -> (u64, u64) {
 
 /// Send Reschedule IPI (Vector 0xFE) to a specific target CPU core.
 pub fn smp_send_reschedule(target_cpu_id: usize) {
+    // SAFETY: `SMP_CORES_COUNT` is initialized once during BSP `init_smp` before scheduling.
     let online_cores = unsafe { SMP_CORES_COUNT };
     if online_cores <= 1 || target_cpu_id >= MAX_CORES {
         return;
@@ -306,6 +317,7 @@ pub fn smp_send_reschedule(target_cpu_id: usize) {
 
 /// Send Reschedule IPI broadcast (Vector 0xFE) to all remote active CPU cores excluding self.
 pub fn smp_send_reschedule_all_excluding_self() {
+    // SAFETY: `SMP_CORES_COUNT` is initialized once during BSP `init_smp` before scheduling.
     let online_cores = unsafe { SMP_CORES_COUNT };
     if online_cores <= 1 {
         return;
@@ -321,6 +333,7 @@ pub fn smp_send_reschedule_all_excluding_self() {
 #[no_mangle]
 pub extern "C" fn reschedule_ipi_handler() {
     RESCHED_IPI_RCVD_COUNT.fetch_add(1, Ordering::Relaxed);
+    // SAFETY: Invoked from the Vector 0xFE Local APIC IPI handler before returning via `iret`.
     unsafe {
         apic::eoi();
     }
@@ -394,6 +407,7 @@ pub unsafe extern "C" fn ap_main(core_id: usize) -> ! {
 
 /// Initialize SMP subsystem and discover physical/logical CPU cores via ACPI MADT (or CPUID fallback).
 pub fn init_smp() {
+    // SAFETY: Runs once on the BSP in Ring 0 with `0x8000` identity-mapped before AP startup.
     unsafe {
         if SMP_INITIALIZED {
             return;

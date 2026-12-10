@@ -43,6 +43,7 @@ impl<T: Copy> Volatile<T> {
     /// memory region supports volatile read side effects.
     #[inline(always)]
     pub fn read(&self) -> T {
+        // SAFETY: `&self.value` is valid, properly aligned and readable for type `T`.
         unsafe { read_volatile(&self.value) }
     }
 
@@ -54,6 +55,7 @@ impl<T: Copy> Volatile<T> {
     /// must ensure the target register is writable and properly configured.
     #[inline(always)]
     pub fn write(&mut self, val: T) {
+        // SAFETY: `&mut self.value` guarantees exclusive, aligned writable access to `T`.
         unsafe { write_volatile(&mut self.value, val) }
     }
 }

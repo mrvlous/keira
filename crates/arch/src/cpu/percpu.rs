@@ -166,6 +166,7 @@ pub unsafe fn init_percpu(core_id: usize) {
 /// Retrieves the hardware or logical ID of the calling CPU core.
 pub fn get_current_core_id() -> usize {
     #[cfg(target_os = "none")]
+    // SAFETY: LAPIC MMIO is mapped and `SMP_CORES` entries are read after BSP boot setup.
     unsafe {
         let lapic_id = (crate::interrupts::apic::get_current_lapic_id() & 0xFF) as u8;
         for i in 0..MAX_CORES {
@@ -187,12 +188,14 @@ pub fn get_current_core_id() -> usize {
 #[inline(always)]
 pub fn get_current_percpu() -> &'static mut PerCpu {
     let core_id = get_current_core_id();
+    // SAFETY: `core_id` is bounded below `MAX_CORES` and selects only the calling core's slot.
     unsafe { &mut PER_CPU_DATA[core_id] }
 }
 
 /// Retrieves a mutable reference to a specific CPU core's `PerCpu` control block.
 pub fn get_percpu(core_id: usize) -> Option<&'static mut PerCpu> {
     if core_id < MAX_CORES {
+        // SAFETY: `core_id < MAX_CORES` is checked and callers serialize slot access.
         unsafe { Some(&mut PER_CPU_DATA[core_id]) }
     } else {
         None
@@ -214,6 +217,7 @@ pub unsafe fn set_current_kernel_stack(stack: u64) {
 /// Retrieves the active kernel stack top for the current CPU core.
 pub fn get_current_kernel_stack() -> u64 {
     let core_id = get_current_core_id();
+    // SAFETY: `core_id` is bounded below `MAX_CORES` and reads only the calling core's slot.
     unsafe { PER_CPU_DATA[core_id].kernel_stack }
 }
 

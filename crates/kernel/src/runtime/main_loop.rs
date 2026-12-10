@@ -29,6 +29,7 @@ pub fn enter_main_loop() -> ! {
     vga::print_str(" (i686)\n\n");
 
     #[cfg(target_os = "none")]
+    // SAFETY: IDT, PIC, PIT and Ring 3 setup completed before enabling maskable IRQs.
     unsafe {
         core::arch::asm!("sti");
     }
@@ -41,6 +42,7 @@ pub fn enter_main_loop() -> ! {
     // Launch optional early userspace init (respecting init= override) when enabled
     #[cfg(target_arch = "x86_64")]
     if userland_requested {
+        // SAFETY: VMM, scheduler, VFS and Ring 3 GDT/TSS/MSRs are initialized for ELF launch.
         unsafe {
             let mut cmd_init_buf = [0u8; 64];
             let custom_init = keira_core::get_boot_cmdline_value("init", &mut cmd_init_buf)
@@ -103,6 +105,7 @@ pub fn enter_main_loop() -> ! {
     loop {
         shell::process_pending();
         #[cfg(target_os = "none")]
+        // SAFETY: Ring 0 idle loop halts CPU with interrupts enabled to await events.
         unsafe {
             core::arch::asm!("hlt");
         }

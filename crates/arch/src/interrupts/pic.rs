@@ -38,6 +38,7 @@ const PIC_EOI: u8 = 0x20;
 /// * `offset1` - IRQ base vector offset for Master PIC (typically 32).
 /// * `offset2` - IRQ base vector offset for Slave PIC (typically 40).
 pub fn init(offset1: u8, offset2: u8) {
+    // SAFETY: Runs in Ring 0 during single-core boot to program standard 8259 PIC I/O ports.
     unsafe {
         // ICW1: Start initialization in cascade mode
         outb(PIC1_COMMAND, ICW1_INIT | ICW1_ICW4);
@@ -74,6 +75,7 @@ pub fn init(offset1: u8, offset2: u8) {
 
 /// Signals End-of-Interrupt (EOI) command byte to hardware PIC controller.
 pub fn send_eoi(irq: u8) {
+    // SAFETY: Runs in Ring 0 inside an interrupt handler for remapped 8259 PIC ports.
     unsafe {
         if irq >= 8 {
             outb(PIC2_COMMAND, PIC_EOI);
@@ -84,6 +86,7 @@ pub fn send_eoi(irq: u8) {
 
 /// Sets mask bit to disable interrupt signal on target IRQ line.
 pub fn set_mask(mut irq: u8) {
+    // SAFETY: Ring 0 port I/O to 8259 PIC data registers using a masked `0..7` bit shift.
     unsafe {
         let port = if irq < 8 {
             PIC1_DATA
@@ -98,6 +101,7 @@ pub fn set_mask(mut irq: u8) {
 
 /// Clears mask bit to enable interrupt signal on target IRQ line.
 pub fn clear_mask(mut irq: u8) {
+    // SAFETY: Ring 0 port I/O to 8259 PIC data registers using a masked `0..7` bit shift.
     unsafe {
         let port = if irq < 8 {
             PIC1_DATA

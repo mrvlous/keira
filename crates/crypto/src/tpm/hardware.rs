@@ -42,6 +42,7 @@ pub struct TpmHardwareInfo {
 /// Request TIS Locality via MMIO TPM_ACCESS register.
 pub fn tis_request_locality(locality: u8) -> bool {
     #[cfg(target_os = "none")]
+    // SAFETY: Checks `TPM_MMIO_MAPPED` before volatile TIS register MMIO at `TPM_MMIO_BASE`.
     unsafe {
         if !TPM_MMIO_MAPPED {
             return false;
@@ -67,6 +68,7 @@ pub fn tis_request_locality(locality: u8) -> bool {
 /// Release TIS Locality via MMIO TPM_ACCESS register.
 pub fn tis_release_locality(locality: u8) {
     #[cfg(target_os = "none")]
+    // SAFETY: Checks `TPM_MMIO_MAPPED` before volatile TIS register MMIO at `TPM_MMIO_BASE`.
     unsafe {
         if !TPM_MMIO_MAPPED {
             return;
@@ -84,6 +86,7 @@ pub fn tis_release_locality(locality: u8) {
 /// Probe hardware MMIO registers for TCG TPM 2.0 TIS interface at base 0xFED4_0000.
 pub fn probe_hardware_tpm() -> TpmHardwareInfo {
     #[cfg(target_os = "none")]
+    // SAFETY: Checks `TPM_MMIO_MAPPED` before reading TIS DID/VID and RID registers.
     unsafe {
         if !TPM_MMIO_MAPPED {
             return TpmHardwareInfo {
@@ -140,6 +143,7 @@ pub struct TpmStatus {
 
 /// Check if TPM 2.0 controller is initialized.
 pub fn is_initialized() -> bool {
+    // SAFETY: `TPM_INITIALIZED` is set during boot `init` before runtime TPM queries.
     unsafe { TPM_INITIALIZED }
 }
 
@@ -148,6 +152,7 @@ pub fn get_status() -> TpmStatus {
     if !is_initialized() {
         crate::tpm::tpm2::init();
     }
+    // SAFETY: TPM static metadata is initialized above and read under serialized queries.
     unsafe {
         TpmStatus {
             initialized: TPM_INITIALIZED,

@@ -25,6 +25,7 @@ pub fn hlt() {
     #[cfg(not(target_os = "none"))]
     {}
     #[cfg(target_os = "none")]
+    // SAFETY: Bare-metal Ring 0 execution permits `hlt` without altering flags or memory.
     unsafe {
         asm!("hlt", options(nomem, nostack, preserves_flags))
     };
@@ -36,6 +37,7 @@ pub fn cli() {
     #[cfg(not(target_os = "none"))]
     {}
     #[cfg(target_os = "none")]
+    // SAFETY: Bare-metal Ring 0 execution permits clearing `IF` via `cli`.
     unsafe {
         asm!("cli", options(nomem, nostack, preserves_flags))
     };
@@ -47,6 +49,7 @@ pub fn sti() {
     #[cfg(not(target_os = "none"))]
     {}
     #[cfg(target_os = "none")]
+    // SAFETY: Bare-metal Ring 0 execution permits setting `IF` via `sti` once IDT is valid.
     unsafe {
         asm!("sti", options(nomem, nostack, preserves_flags))
     };
@@ -60,6 +63,7 @@ pub fn invlpg(vaddr: usize) {
         let _ = vaddr;
     }
     #[cfg(target_os = "none")]
+    // SAFETY: `invlpg` runs in Ring 0 and safely ignores non-canonical or unmapped addresses.
     unsafe {
         asm!("invlpg [{}]", in(reg) vaddr, options(nostack, preserves_flags))
     };
@@ -71,6 +75,7 @@ pub fn pause() {
     #[cfg(not(target_os = "none"))]
     {}
     #[cfg(target_os = "none")]
+    // SAFETY: `pause` is a benign spin-loop hint with no memory, stack or flag effects.
     unsafe {
         asm!("pause", options(nomem, nostack, preserves_flags))
     };
@@ -84,6 +89,7 @@ pub fn rdtsc() -> u64 {
         0
     }
     #[cfg(target_os = "none")]
+    // SAFETY: `rdtsc` is readable in Ring 0 with no memory, stack or flag side effects.
     unsafe {
         let low: u32;
         let high: u32;

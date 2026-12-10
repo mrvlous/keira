@@ -161,6 +161,7 @@ pub fn detect_security_features() -> CpuSecurityFeatures {
     let mut features = CpuSecurityFeatures::default();
 
     #[cfg(target_os = "none")]
+    // SAFETY: Executing in Ring 0 on x86/x86_64 allows CPUID, CR0/CR4 and EFER MSR reads.
     unsafe {
         // Query max basic CPUID leaf
         let (max_basic, _, _, _) = raw_cpuid(0, 0);

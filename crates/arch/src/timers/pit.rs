@@ -29,6 +29,7 @@ static HPET_ANCHOR_MS: AtomicUsize = AtomicUsize::new(0);
 /// Set PIT Channel 0 operating frequency in Hertz and unmask IRQ0.
 pub fn set_frequency(hz: u32) {
     let divisor = (PIT_BASE_FREQUENCY / hz.max(1)).min(65535) as u16;
+    // SAFETY: Ring 0 port I/O programs 8254 PIT command (`0x43`) and channel 0 (`0x40`).
     unsafe {
         outb(PIT_COMMAND_PORT, 0x36);
         outb(PIT_CHANNEL0_DATA, (divisor & 0xFF) as u8);

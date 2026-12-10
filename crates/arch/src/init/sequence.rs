@@ -28,6 +28,7 @@ pub fn init() {
     pit::init(1000);
 
     // 4. Activate hardware exploit mitigations (CR0.WP, CR4.SMEP, CR4.UMIP, EFER.NXE)
+    // SAFETY: Runs in Ring 0 during single-core early boot to enable CR0/CR4/EFER mitigations.
     unsafe {
         crate::cpu::security::enable_hardware_mitigations();
     }

@@ -23,6 +23,7 @@ fn file_backing_read(path: &str, offset: u64, buf: &mut [u8]) -> Result<usize, &
 
 fn file_backing_sync(path: &str, offset: u64, buf: &[u8]) -> Result<usize, &'static str> {
     let res = keira_fs::vfs::write_file_offset(path, offset, buf)?;
+    // SAFETY: Synchronous VMM backing flush runs after `write_file_offset` completes.
     unsafe {
         let _ = keira_fs::flush_dirty_sectors();
     }

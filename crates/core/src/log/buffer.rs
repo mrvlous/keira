@@ -49,6 +49,7 @@ static mut UPTIME_PROVIDER: Option<UptimeProviderFn> = None;
 
 /// Registers the primary kernel log sink callback for serial and VGA multiplexing.
 pub fn set_log_sink(sink: LogSinkFn) {
+    // SAFETY: `set_log_sink` is called once during single-core early boot before logging.
     unsafe {
         LOG_SINK = Some(sink);
     }
@@ -56,6 +57,7 @@ pub fn set_log_sink(sink: LogSinkFn) {
 
 /// Registers the monotonic uptime provider callback for microsecond timestamps.
 pub fn set_uptime_provider(provider: UptimeProviderFn) {
+    // SAFETY: `set_uptime_provider` is called once during single-core early boot setup.
     unsafe {
         UPTIME_PROVIDER = Some(provider);
     }
@@ -123,6 +125,7 @@ impl<const N: usize> Write for FixedWriter<N> {
 /// * `msg` - Unformatted or pre-formatted message text slice.
 pub fn klog_write(level: u8, tag: &str, msg: &str) {
     let mut line_buf = FixedWriter::<1024>::new();
+    // SAFETY: `UPTIME_PROVIDER` is registered once at boot before multi-core logging.
     let us = if let Some(provider) = unsafe { UPTIME_PROVIDER } {
         provider()
     } else {
@@ -140,6 +143,7 @@ pub fn klog_write(level: u8, tag: &str, msg: &str) {
     }
 
     let bytes = line_buf.as_bytes();
+    // SAFETY: Callers serialize `klog_write` and `KLOG_HEAD` wraps modulo `KLOG_BUFFER_SIZE`.
     unsafe {
         for &b in bytes {
             KLOG_RING_BUFFER[KLOG_HEAD] = b;
@@ -148,6 +152,7 @@ pub fn klog_write(level: u8, tag: &str, msg: &str) {
         KLOG_TOTAL_WRITTEN = KLOG_TOTAL_WRITTEN.saturating_add(bytes.len());
     }
 
+    // SAFETY: `LOG_SINK` is registered once during early boot before concurrent logging.
     if let Some(sink) = unsafe { LOG_SINK } {
         sink(level, tag, line_buf.as_str());
     }
@@ -169,6 +174,7 @@ pub fn klog(level: u8, msg: &str) {
 
 /// Returns the total number of diagnostic bytes written to the ring buffer since boot.
 pub fn klog_total_written() -> usize {
+    // SAFETY: Reading `KLOG_TOTAL_WRITTEN` is serialized with log writes by callers.
     unsafe { KLOG_TOTAL_WRITTEN }
 }
 
@@ -186,6 +192,7 @@ where
         return 0;
     }
 
+    // SAFETY: Slice bounds stay within `KLOG_BUFFER_SIZE` and callers serialize log readers.
     unsafe {
         let total = KLOG_TOTAL_WRITTEN;
         if total == 0 {
@@ -249,6 +256,7 @@ pub fn klog_read_all(dest: &mut [u8]) -> usize {
 
 /// Clears all stored messages and resets the kernel log ring buffer.
 pub fn klog_clear() {
+    // SAFETY: Callers serialize `klog_clear` against concurrent log writes and reads.
     unsafe {
         KLOG_HEAD = 0;
         KLOG_TOTAL_WRITTEN = 0;

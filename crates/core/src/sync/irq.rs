@@ -42,12 +42,14 @@ std::thread_local! {
 #[inline(always)]
 pub fn interrupts_enabled() -> bool {
     #[cfg(all(target_os = "none", target_arch = "x86_64"))]
+    // SAFETY: Reading `RFLAGS` via `pushfq; pop` is safe on bare-metal x86_64 with valid stack.
     unsafe {
         let rflags: usize;
         asm!("pushfq; pop {}", out(reg) rflags, options(nomem, preserves_flags));
         (rflags & 0x200) != 0
     }
     #[cfg(all(target_os = "none", target_arch = "x86"))]
+    // SAFETY: Reading `EFLAGS` via `pushfd; pop` is safe on bare-metal i686 with valid stack.
     unsafe {
         let eflags: usize;
         asm!("pushfd; pop {}", out(reg) eflags, options(nomem, preserves_flags));
@@ -70,6 +72,7 @@ pub fn irq_save() -> IrqState {
     let was_enabled = interrupts_enabled();
     #[cfg(target_os = "none")]
     if was_enabled {
+        // SAFETY: Ring 0 execution permits masking local interrupts with `cli`.
         unsafe {
             asm!("cli", options(nomem, nostack, preserves_flags));
         }
@@ -90,6 +93,7 @@ pub fn irq_save() -> IrqState {
 pub fn irq_restore(state: IrqState) {
     if state.was_enabled {
         #[cfg(target_os = "none")]
+        // SAFETY: Restoring `IF` via `sti` when `state.was_enabled` was previously active.
         unsafe {
             asm!("sti", options(nomem, nostack, preserves_flags));
         }

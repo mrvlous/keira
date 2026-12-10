@@ -73,6 +73,7 @@ fn panic(info: &PanicInfo) -> ! {
     vga::print_str("---[ end Kernel panic - not syncing ]---\n");
 
     loop {
+        // SAFETY: Kernel panic halted execution; `cli` and `hlt` spin down the core safely.
         unsafe {
             core::arch::asm!("cli");
             core::arch::asm!("hlt");
