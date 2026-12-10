@@ -188,7 +188,7 @@ pub fn handle_timer_create(arg1: u64, arg2: u64) -> u64 {
     let clock_id = arg1;
     let timer_id_ptr = arg2;
     if timer_id_ptr != 0 {
-        if !timer_id_ptr.is_multiple_of(8) {
+        if !timer_id_ptr.is_multiple_of(core::mem::align_of::<u64>() as u64) {
             return errno_to_ret(EINVAL);
         }
         if let Err(e) = unsafe { validate_user_ptr(timer_id_ptr, 8, true) } {

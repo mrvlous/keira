@@ -49,7 +49,7 @@ pub fn handle_sigaction(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         }
 
         if old_handler_ptr != 0 {
-            if !old_handler_ptr.is_multiple_of(8) {
+            if !old_handler_ptr.is_multiple_of(core::mem::align_of::<u64>() as u64) {
                 return errno_to_ret(EINVAL);
             }
             if let Err(e) = validate_user_ptr(old_handler_ptr, 8, true) {

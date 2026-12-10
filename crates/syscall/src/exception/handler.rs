@@ -107,23 +107,60 @@ pub mod dump {
         }
     }
 
+    /// Snapshot of CPU registers captured during an exception trap.
+    #[derive(Copy, Clone, Debug)]
+    pub struct ExceptionDumpContext {
+        pub vector: u64,
+        pub error_code: u64,
+        pub rip: u64,
+        pub rsp: u64,
+        pub rbp: u64,
+        pub cs: u64,
+        pub ss: u64,
+        pub rflags: u64,
+        pub cr2: u64,
+        pub rax: u64,
+        pub rbx: u64,
+        pub rcx: u64,
+        pub rdx: u64,
+        pub rsi: u64,
+        pub rdi: u64,
+    }
+
     /// Generates a structured core dump payload and saves it into the root VFS at `/var/log/core_<PID>.dmp`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn write_core_dump(
-        pid: usize,
-        task_name: &str,
-        sig: u32,
-        vector: u64,
-        error_code: u64,
-        rip: u64,
-        rsp: u64,
-        rbp: u64,
-        rflags: u64,
-        cr2: u64,
-    ) {
+    pub fn write_core_dump(pid: usize, task_name: &str, sig: u32, ctx: &ExceptionDumpContext) {
         let mut dump_buf = [0u8; 1024];
         let mut writer = DumpWriter::new(&mut dump_buf);
         use core::fmt::Write;
+        #[cfg(target_arch = "x86")]
+        let _ = core::write!(
+            writer,
+            "=== KEIRA CORE DUMP ===\n\
+         PID: {}\n\
+         Name: {}\n\
+         Signal: {} ({})\n\
+         Vector: {} ({})\n\
+         Error Code: 0x{:X}\n\
+         EIP: 0x{:X}\n\
+         ESP: 0x{:X}\n\
+         EBP: 0x{:X}\n\
+         EFLAGS: 0x{:X}\n\
+         CR2: 0x{:X}\n\
+         Status: TERMINATED BY SIGNAL\n",
+            pid,
+            task_name,
+            sig,
+            signal_name(sig),
+            ctx.vector,
+            exception_name(ctx.vector),
+            ctx.error_code,
+            ctx.rip,
+            ctx.rsp,
+            ctx.rbp,
+            ctx.rflags,
+            ctx.cr2
+        );
+        #[cfg(not(target_arch = "x86"))]
         let _ = core::write!(
             writer,
             "=== KEIRA CORE DUMP ===\n\
@@ -142,14 +179,14 @@ pub mod dump {
             task_name,
             sig,
             signal_name(sig),
-            vector,
-            exception_name(vector),
-            error_code,
-            rip,
-            rsp,
-            rbp,
-            rflags,
-            cr2
+            ctx.vector,
+            exception_name(ctx.vector),
+            ctx.error_code,
+            ctx.rip,
+            ctx.rsp,
+            ctx.rbp,
+            ctx.rflags,
+            ctx.cr2
         );
 
         let mut path_buf = [0u8; 32];
@@ -216,23 +253,9 @@ pub mod panic {
     ///
     /// # Safety
     /// Dereferences the raw `frame_ptr` exception frame pointer and halts CPU execution indefinitely.
-    #[allow(clippy::too_many_arguments)]
     pub unsafe fn panic_exception_dump(
-        vector: u64,
-        error_code: u64,
         frame_ptr: *const ExceptionStackFrame,
-        rip: u64,
-        rsp: u64,
-        rbp: u64,
-        cs: u64,
-        ss: u64,
-        rflags: u64,
-        rax: u64,
-        rbx: u64,
-        rcx: u64,
-        rdx: u64,
-        rsi: u64,
-        rdi: u64,
+        ctx: &crate::exception::handler::dump::ExceptionDumpContext,
     ) -> ! {
         #[cfg(target_arch = "x86_64")]
         let frame = &*frame_ptr;
@@ -242,7 +265,7 @@ pub mod panic {
         vga::set_color(vga::Color::LightRed, vga::Color::Black);
         vga::print_str("\n*** KERNEL PANIC ***\n");
         vga::print_str("Unhandled CPU Exception: ");
-        match vector {
+        match ctx.vector {
             0 => vga::print_str("Divide Error (#DE)"),
             1 => vga::print_str("Debug (#DB)"),
             2 => vga::print_str("Non-Maskable Interrupt (NMI)"),
@@ -280,39 +303,74 @@ pub mod panic {
         vga::print_str("\n");
 
         vga::print_str("Error Code: 0x");
-        print_hex(error_code);
+        print_hex(ctx.error_code);
         vga::print_str("\n");
 
         vga::print_str("\nRegister Dump:\n");
-        vga::print_str("  RIP: 0x");
-        print_hex(rip);
-        vga::print_str("   RSP: 0x");
-        print_hex(rsp);
-        vga::print_str("\n");
-        vga::print_str("  CS:  0x");
-        print_hex(cs);
-        vga::print_str("   SS:  0x");
-        print_hex(ss);
-        vga::print_str("   RFLAGS: 0x");
-        print_hex(rflags);
-        vga::print_str("\n");
-        vga::print_str("  RAX: 0x");
-        print_hex(rax);
-        vga::print_str("   RBX: 0x");
-        print_hex(rbx);
-        vga::print_str("\n");
-        vga::print_str("  RCX: 0x");
-        print_hex(rcx);
-        vga::print_str("   RDX: 0x");
-        print_hex(rdx);
-        vga::print_str("\n");
-        vga::print_str("  RSI: 0x");
-        print_hex(rsi);
-        vga::print_str("   RDI: 0x");
-        print_hex(rdi);
-        vga::print_str("\n");
-        vga::print_str("  RBP: 0x");
-        print_hex(rbp);
+        #[cfg(target_arch = "x86")]
+        {
+            vga::print_str("  EIP: 0x");
+            print_hex(ctx.rip);
+            vga::print_str("   ESP: 0x");
+            print_hex(ctx.rsp);
+            vga::print_str("\n");
+            vga::print_str("  CS:  0x");
+            print_hex(ctx.cs);
+            vga::print_str("   SS:  0x");
+            print_hex(ctx.ss);
+            vga::print_str("   EFLAGS: 0x");
+            print_hex(ctx.rflags);
+            vga::print_str("\n");
+            vga::print_str("  EAX: 0x");
+            print_hex(ctx.rax);
+            vga::print_str("   EBX: 0x");
+            print_hex(ctx.rbx);
+            vga::print_str("\n");
+            vga::print_str("  ECX: 0x");
+            print_hex(ctx.rcx);
+            vga::print_str("   EDX: 0x");
+            print_hex(ctx.rdx);
+            vga::print_str("\n");
+            vga::print_str("  ESI: 0x");
+            print_hex(ctx.rsi);
+            vga::print_str("   EDI: 0x");
+            print_hex(ctx.rdi);
+            vga::print_str("\n");
+            vga::print_str("  EBP: 0x");
+            print_hex(ctx.rbp);
+        }
+        #[cfg(not(target_arch = "x86"))]
+        {
+            vga::print_str("  RIP: 0x");
+            print_hex(ctx.rip);
+            vga::print_str("   RSP: 0x");
+            print_hex(ctx.rsp);
+            vga::print_str("\n");
+            vga::print_str("  CS:  0x");
+            print_hex(ctx.cs);
+            vga::print_str("   SS:  0x");
+            print_hex(ctx.ss);
+            vga::print_str("   RFLAGS: 0x");
+            print_hex(ctx.rflags);
+            vga::print_str("\n");
+            vga::print_str("  RAX: 0x");
+            print_hex(ctx.rax);
+            vga::print_str("   RBX: 0x");
+            print_hex(ctx.rbx);
+            vga::print_str("\n");
+            vga::print_str("  RCX: 0x");
+            print_hex(ctx.rcx);
+            vga::print_str("   RDX: 0x");
+            print_hex(ctx.rdx);
+            vga::print_str("\n");
+            vga::print_str("  RSI: 0x");
+            print_hex(ctx.rsi);
+            vga::print_str("   RDI: 0x");
+            print_hex(ctx.rdi);
+            vga::print_str("\n");
+            vga::print_str("  RBP: 0x");
+            print_hex(ctx.rbp);
+        }
         #[cfg(target_arch = "x86_64")]
         {
             vga::print_str("   R8:  0x");
@@ -340,16 +398,26 @@ pub mod panic {
 
         serial::print_str("\n*** KERNEL PANIC ***\n");
         serial::print_str("Unhandled exception vector: ");
-        print_decimal_serial(vector);
-        serial::print_str("\nRIP: 0x");
-        print_hex_serial(rip);
-        serial::print_str("\nRSP: 0x");
-        print_hex_serial(rsp);
+        print_decimal_serial(ctx.vector);
+        #[cfg(target_arch = "x86")]
+        {
+            serial::print_str("\nEIP: 0x");
+            print_hex_serial(ctx.rip);
+            serial::print_str("\nESP: 0x");
+            print_hex_serial(ctx.rsp);
+        }
+        #[cfg(not(target_arch = "x86"))]
+        {
+            serial::print_str("\nRIP: 0x");
+            print_hex_serial(ctx.rip);
+            serial::print_str("\nRSP: 0x");
+            print_hex_serial(ctx.rsp);
+        }
         serial::print_str("\nError Code: 0x");
-        print_hex_serial(error_code);
+        print_hex_serial(ctx.error_code);
         serial::print_str("\n");
 
-        unwind_from_frame(rbp, rip);
+        unwind_from_frame(ctx.rbp, ctx.rip);
 
         #[cfg(not(test))]
         loop {
@@ -593,6 +661,24 @@ pub mod dispatch {
                 "unknown"
             };
 
+            let dump_ctx = crate::exception::handler::dump::ExceptionDumpContext {
+                vector,
+                error_code,
+                rip,
+                rsp,
+                rbp,
+                cs,
+                ss,
+                rflags,
+                cr2,
+                rax,
+                rbx,
+                rcx,
+                rdx,
+                rsi,
+                rdi,
+            };
+
             serial::print_str("[CRASH] Process PID ");
             print_decimal_serial(CURRENT_TASK_IDX as u64);
             serial::print_str(" (");
@@ -601,22 +687,14 @@ pub mod dispatch {
             print_decimal_serial(sig as u64);
             serial::print_str(" (");
             serial::print_str(signal_name(sig));
+            #[cfg(target_arch = "x86")]
+            serial::print_str(") at EIP: 0x");
+            #[cfg(not(target_arch = "x86"))]
             serial::print_str(") at RIP: 0x");
             print_hex_serial(rip);
             serial::print_str("\n");
 
-            write_core_dump(
-                CURRENT_TASK_IDX,
-                task_name,
-                sig,
-                vector,
-                error_code,
-                rip,
-                rsp,
-                rbp,
-                rflags,
-                cr2,
-            );
+            write_core_dump(CURRENT_TASK_IDX, task_name, sig, &dump_ctx);
 
             vga::set_color(vga::Color::LightRed, vga::Color::Black);
             vga::print_str("\n*** USER PROCESS CRASHED (CORE DUMP) ***\n");
@@ -633,12 +711,24 @@ pub mod dispatch {
             vga::print_str(" (Vector ");
             vga::print_u64(vector);
             vga::print_str(")\n");
-            vga::print_str("Registers: RIP=0x");
-            print_hex(rip);
-            vga::print_str(" RSP=0x");
-            print_hex(rsp);
-            vga::print_str(" RBP=0x");
-            print_hex(rbp);
+            #[cfg(target_arch = "x86")]
+            {
+                vga::print_str("Registers: EIP=0x");
+                print_hex(rip);
+                vga::print_str(" ESP=0x");
+                print_hex(rsp);
+                vga::print_str(" EBP=0x");
+                print_hex(rbp);
+            }
+            #[cfg(not(target_arch = "x86"))]
+            {
+                vga::print_str("Registers: RIP=0x");
+                print_hex(rip);
+                vga::print_str(" RSP=0x");
+                print_hex(rsp);
+                vga::print_str(" RBP=0x");
+                print_hex(rbp);
+            }
             vga::print_str("\n");
             if vector == 14 {
                 vga::print_str("Faulting Virtual Address (CR2): 0x");
@@ -659,14 +749,28 @@ pub mod dispatch {
             }
         }
 
-        panic_exception_dump(
-            vector, error_code, frame_ptr, rip, rsp, rbp, cs, ss, rflags, rax, rbx, rcx, rdx, rsi,
+        let panic_ctx = crate::exception::handler::dump::ExceptionDumpContext {
+            vector,
+            error_code,
+            rip,
+            rsp,
+            rbp,
+            cs,
+            ss,
+            rflags,
+            cr2: 0,
+            rax,
+            rbx,
+            rcx,
+            rdx,
+            rsi,
             rdi,
-        );
+        };
+        panic_exception_dump(frame_ptr, &panic_ctx);
     }
 }
 
 pub use self::dispatch::{exception_dispatcher, get_cpu_exception_count, TOTAL_CPU_EXCEPTIONS};
-pub use self::dump::{write_core_dump, DumpWriter};
+pub use self::dump::{write_core_dump, DumpWriter, ExceptionDumpContext};
 pub use self::panic::{panic_exception_dump, print_decimal_serial, print_hex, print_hex_serial};
 pub use self::signals::{exception_name, exception_vector_to_signal, signal_name};

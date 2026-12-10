@@ -19,9 +19,8 @@ use crate::dispatcher::handlers::*;
 use crate::user_copy::{errno_to_ret, ENOSYS, EPERM};
 
 const MAX_EXIT_CORES: usize = 64;
-#[allow(clippy::declare_interior_mutable_const)]
-const INIT_EXIT_FLAG: AtomicBool = AtomicBool::new(false);
-static USER_EXIT_PENDING: [AtomicBool; MAX_EXIT_CORES] = [INIT_EXIT_FLAG; MAX_EXIT_CORES];
+static USER_EXIT_PENDING: [AtomicBool; MAX_EXIT_CORES] =
+    [const { AtomicBool::new(false) }; MAX_EXIT_CORES];
 
 /// Marks the current CPU core as returning via synchronous Ring 3 unwind.
 #[inline]

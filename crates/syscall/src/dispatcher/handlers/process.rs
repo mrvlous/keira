@@ -13,16 +13,21 @@
 
 //! Process lifecycle, execution and identity system call handlers.
 
+#[cfg(not(target_arch = "x86"))]
 use keira_fs::elf::loader::load_elf;
 use keira_io::vga;
-use keira_mem::pmm;
-use keira_mem::vmm;
+#[cfg(not(target_arch = "x86"))]
+use keira_mem::{pmm, vmm};
+#[cfg(not(target_arch = "x86"))]
+use keira_task::scheduler::spawn_user;
 use keira_task::scheduler::{
     fork_current_task, get_current_egid, get_current_euid, get_current_gid, get_current_pgid,
     get_current_uid, get_task_pgid, set_current_gid, set_current_uid, set_task_pgid,
-    setsid_current, spawn_user, sys_waitpid, wait_for_task, CURRENT_TASK_IDX, TASKS,
+    setsid_current, sys_waitpid, wait_for_task, CURRENT_TASK_IDX, TASKS,
 };
 
+#[cfg(target_arch = "x86")]
+use crate::user_copy::ENOSYS;
 use crate::user_copy::{
     copy_from_user, copy_to_user, errno_to_ret, read_user_string, validate_user_ptr, EACCES,
     ECHILD, EFAULT, EINVAL, ENOENT, ENOMEM, ENOTDIR, EPERM, ESRCH,
@@ -215,6 +220,13 @@ pub fn handle_exec(arg1: u64, arg2: u64) -> u64 {
             &arg_slices[..argc]
         };
 
+        #[cfg(target_arch = "x86")]
+        {
+            let _ = (filename_str, target_binary, exec_args);
+            return errno_to_ret(ENOSYS);
+        }
+
+        #[cfg(not(target_arch = "x86"))]
         unsafe {
             let child_pml4 = match vmm::clone_kernel_pml4() {
                 Ok(p) => p,

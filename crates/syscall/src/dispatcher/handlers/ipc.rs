@@ -269,7 +269,7 @@ pub fn handle_epoll_ctl(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         if event_ptr == 0 {
             return errno_to_ret(EFAULT);
         }
-        if !event_ptr.is_multiple_of(8) {
+        if !event_ptr.is_multiple_of(core::mem::align_of::<keira_ipc::event::EpollEvent>() as u64) {
             return errno_to_ret(EINVAL);
         }
         match unsafe { copy_val_from_user::<keira_ipc::event::EpollEvent>(event_ptr) } {
@@ -277,7 +277,7 @@ pub fn handle_epoll_ctl(arg1: u64, arg2: u64, arg3: u64) -> u64 {
             Err(e) => return errno_to_ret(e),
         }
     } else if event_ptr != 0 {
-        if !event_ptr.is_multiple_of(8) {
+        if !event_ptr.is_multiple_of(core::mem::align_of::<keira_ipc::event::EpollEvent>() as u64) {
             return errno_to_ret(EINVAL);
         }
         match unsafe { copy_val_from_user::<keira_ipc::event::EpollEvent>(event_ptr) } {
@@ -302,7 +302,8 @@ pub fn handle_epoll_wait(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     if events_out_ptr == 0 {
         return errno_to_ret(EFAULT);
     }
-    if !events_out_ptr.is_multiple_of(8) {
+    if !events_out_ptr.is_multiple_of(core::mem::align_of::<keira_ipc::event::EpollEvent>() as u64)
+    {
         return errno_to_ret(EINVAL);
     }
     let size = (maxevents as usize) * core::mem::size_of::<keira_ipc::event::EpollEvent>();
