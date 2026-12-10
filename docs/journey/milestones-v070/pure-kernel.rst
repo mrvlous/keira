@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Journey Milestone 19: Pure Kernel Architecture & Canonical Userspace Init (PID 1)
 =================================================================================
 

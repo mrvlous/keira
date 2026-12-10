@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 28: In-Kernel Netfilter Firewall Subsystem, ProcFS Telemetry & Iptables Utility - Full Linux/BSD Parity
 =================================================================================================================
 

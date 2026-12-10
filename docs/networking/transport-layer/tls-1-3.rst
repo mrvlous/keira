@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Transport Layer Security (TLS 1.3 / RFC 8446)
 =============================================
 

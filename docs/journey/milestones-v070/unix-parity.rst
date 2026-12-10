@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 22: Pure Kernel Slimming & Ring 3 Shell Maturity (UNIX Parity)
 ========================================================================
 

@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 55: POSIX System Identity Subsystem, Century-Plus Syscall 108 (SYS_UNAME) & Native uname Utility Refactoring
 ======================================================================================================================
 

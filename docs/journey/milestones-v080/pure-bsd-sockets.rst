@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 54: Pure Freestanding Monolithic Kernel Demarcation, Layer 7 HTTP Ring 0 Purge, BSD Socket Networking Engine & Canonical FHS Purification
 ===================================================================================================================================================
 

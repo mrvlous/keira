@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Keira Ring 3 Runtime Architecture, Build System & Packaging
 ===========================================================
 

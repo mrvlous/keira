@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 C Runtime Startup (crt0.asm)
 ============================
 

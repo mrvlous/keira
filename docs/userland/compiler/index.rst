@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 KCC Autonomous C Compiler Architecture
 ======================================
 

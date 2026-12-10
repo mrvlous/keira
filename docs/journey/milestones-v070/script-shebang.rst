@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 21: Canonical Shell Script Execution & Kernel Shebang (#!) Support
 ============================================================================
 

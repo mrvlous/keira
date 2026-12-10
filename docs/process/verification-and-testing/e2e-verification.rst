@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 End-to-End QEMU Verification Suite
 ==================================
 

@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 39: Pure Kernel VFS Dentry Cache (dcache) & Century Milestone Syscall 100 (SYS_FSTAT)
 ===============================================================================================
 

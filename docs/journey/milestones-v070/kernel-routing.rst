@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 26: In-Kernel Routing Engine FIB & ProcFS Network Telemetry - Full Linux/BSD Parity
 =============================================================================================
 

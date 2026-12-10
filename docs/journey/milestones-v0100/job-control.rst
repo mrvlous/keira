@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 57: Process Groups and Canonical Job Control
 ======================================================
 

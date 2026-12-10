@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 34: Torvalds-Grade Pure Kernel Demarcation & Autonomous Userland Architecture
 =======================================================================================
 

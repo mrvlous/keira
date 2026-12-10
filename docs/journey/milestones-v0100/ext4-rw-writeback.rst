@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 70: Full Read-Write EXT4 Filesystem & Asynchronous [kflushd] Writeback
 ================================================================================
 

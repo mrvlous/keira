@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 69: End-to-End RFC 8446 TLS 1.3 & HTTPS Transport Architecture
 ========================================================================
 

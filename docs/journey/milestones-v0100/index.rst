@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestones v0.10.0: Job Control, Demarcation & Kconfig/Kbuild Architecture
 ==========================================================================
 

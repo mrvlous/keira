@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 67: Linux-Grade Kernel Wait Queues & Sleep Synchronization Engine (wait_queue_head_t)
 ===============================================================================================
 

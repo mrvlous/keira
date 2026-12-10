@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 38: POSIX Discretionary Access Control (DAC), File Permissions, Ownership and Real Stat Metadata
 ==========================================================================================================
 

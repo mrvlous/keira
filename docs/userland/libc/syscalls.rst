@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 System Call Trapping Interface (userland/libc/src/syscall/)
 ===========================================================
 

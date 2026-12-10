@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 50: Virtual Memory Areas (VMA) Address Space Inspection, /proc/[pid]/maps & Userspace pmap Utility
 ============================================================================================================
 

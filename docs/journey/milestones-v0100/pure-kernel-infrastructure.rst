@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 62: Pure Kernel Infrastructure, Ring 0 Kernel Threads & In-Kernel Module Management
 =============================================================================================
 

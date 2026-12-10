@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 45: Dynamic Stack Canary & Cryptographic Hardware Entropy
 ===================================================================
 

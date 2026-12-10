@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Ring 0 Supervisor & Optional Ring 3 Userland Demarcation
 ========================================================
 

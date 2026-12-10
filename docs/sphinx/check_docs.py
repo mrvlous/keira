@@ -17,9 +17,11 @@ Validates:
 1. Line 1 must strictly be `.. SPDX-License-Identifier: GPL-2.0-only`.
 2. Line 2 must be an empty line.
 3. No multiple trailing newlines at EOF, single newline required.
-4. No trailing whitespace on any line.
-5. Zero Oxford commas (", and " or ", or ").
-6. Title overline and underline character lengths must match title string length.
+4. No consecutive blank lines (`\n\n\n+`).
+5. No trailing whitespace on any line.
+6. Zero Oxford commas (", and " or ", or ").
+7. No raw Markdown alert blockquotes (`> [!`) or triple-backtick fences.
+8. Title overline and underline character lengths must match title string length.
 """
 
 import sys
@@ -44,15 +46,26 @@ def check_file(path: Path) -> list[str]:
 
     in_code_block = False
     code_indent = 0
+    prev_blank = False
 
     for idx, line in enumerate(lines):
         line_num = idx + 1
+
+        if line == "":
+            if prev_blank:
+                errors.append(f"Line {line_num}: Consecutive blank lines detected")
+            prev_blank = True
+        else:
+            prev_blank = False
 
         if line.rstrip() != line:
             errors.append(f"Line {line_num}: Trailing whitespace detected")
 
         if not in_code_block and (", and " in line or ", or " in line):
             errors.append(f"Line {line_num}: Contains Oxford comma (', and ' or ', or ')")
+
+        if not in_code_block and (line.lstrip().startswith("> [!") or "```" in line):
+            errors.append(f"Line {line_num}: Raw Markdown syntax detected inside RST")
 
         # Track code blocks to avoid false title match warnings
         stripped = line.strip()

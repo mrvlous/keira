@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Sphinx Documentation Build Subsystem
 ====================================
 

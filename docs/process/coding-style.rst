@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Coding Style & Documentation Standards
 ======================================
 
@@ -9,23 +8,28 @@ This document establishes the official coding, documentation, licensing and comm
 1. License Header Policy & SPDX Architecture
 ============================================
 
-Every source file (``.rs``, ``.c``, ``.h``, ``.asm``, ``.inc``), build script (``Makefile``, ``Kconfig``, ``Kbuild``), configuration file (``.toml``, ``.json``, ``.pylintrc``, ``.editorconfig``) and documentation file (``.rst``, ``.md``) **MUST** begin with a standard machine-readable SPDX license identifier mapping to the canonical texts in ``LICENSES/``.
+Every source file (``.rs``, ``.c``, ``.h``, ``.asm``, ``.inc``), build script (``Makefile``, ``Kconfig``, ``Kbuild``), configuration file (``.toml``, ``.pylintrc``, ``.editorconfig``) and documentation file (``.rst``, ``.md``) **MUST** begin with a standard machine-readable SPDX license identifier mapping to the canonical texts in ``LICENSES/``. Executable scripts beginning with a ``#!`` shebang line place the SPDX line on line 2, while comment-free JSON target specifications (``.json``) carry no header comment.
 
 The repository's master licensing terms are maintained in the root ``COPYING`` file, matching the canonical Linux Kernel distribution model.
 
-> [!IMPORTANT]
-> **License Header Rules:**
-> 1. **Canonical Texts & COPYING**: Full legal texts for all supported SPDX identifiers are maintained in ``LICENSES/preferred/`` and ``LICENSES/exceptions/``. The root ``COPYING`` file defines the default kernel license and userland syscall boundary exception.
-> 2. **Name Only (No Email Addresses)**: Always use the author's full name without email addresses (e.g. ``Copyright (C) 2026 Moh. Ananda Firmansyah Putra``). Email addresses are maintained exclusively in ``MAINTAINERS`` and ``CREDITS``.
-> 3. **Original Author vs. Contributors**:
->    - For files authored by the primary creator, use ``Copyright (C) 2026 Moh. Ananda Firmansyah Putra``.
->    - When an external contributor authors a new standalone file, they must use their own full name: ``Copyright (C) 2026 <Contributor Full Name>``.
->    - When significantly modifying existing files, contributors may append an additional copyright line below existing authors:
->      ```text
->      Copyright (C) 2026 Moh. Ananda Firmansyah Putra
->      Copyright (C) 2026 <Contributor Full Name>
->      ```
->    - Contributors should also append their name and contact information to the root ```CREDITS``` file.
+.. important::
+
+   **License Header Rules:**
+
+   1. **Canonical Texts & COPYING**: Full legal texts for all supported SPDX identifiers are maintained in ``LICENSES/preferred/`` and ``LICENSES/exceptions/``. The root ``COPYING`` file defines the default kernel license and userland syscall boundary exception.
+   2. **Name Only (No Email Addresses)**: Always use the author's full name without email addresses (e.g. ``Copyright (C) 2026 Moh. Ananda Firmansyah Putra``). Email addresses are maintained exclusively in ``MAINTAINERS`` and ``CREDITS``.
+   3. **Original Author vs. Contributors**:
+
+      - For files authored by the primary creator, use ``Copyright (C) 2026 Moh. Ananda Firmansyah Putra``.
+      - When an external contributor authors a new standalone file, they must use their own full name: ``Copyright (C) 2026 <Contributor Full Name>``.
+      - When significantly modifying existing files, contributors may append an additional copyright line below existing authors:
+
+        .. code-block:: text
+
+           Copyright (C) 2026 Moh. Ananda Firmansyah Putra
+           Copyright (C) 2026 <Contributor Full Name>
+
+      - Contributors should also append their name and contact information to the root ``CREDITS`` file.
 
 Rust (.rs):
 -----------
@@ -106,7 +110,8 @@ Documentation (.rst, .md):
 
    - Pure ``#![no_std]`` environment across all crates.
    - Avoid ``unwrap()`` and ``panic!`` in kernel-space runtime paths. Prefer ``Result<T, &'static str>`` or custom error enums.
-   - Every ``unsafe`` function and block must provide a formal ``# Safety`` docstring explaining preconditions.
+   - Every ``unsafe`` function and trait implementation must provide a formal ``# Safety`` docstring explaining preconditions. Every ``unsafe {}`` block must carry a preceding ``// SAFETY:`` invariant comment.
+   - Workspace builds and Clippy checks must pass warning-free under ``cargo clippy --workspace --all-targets -- -D warnings`` using the repository ``.clippy.toml`` settings (such as ``too-many-arguments-threshold = 8``).
 
 3. **Documentation**:
 
@@ -135,7 +140,8 @@ Documentation (.rst, .md):
 
         #endif /* _KEIRA_HEADERNAME_H */
 
-   - Run ``clang-format`` and ``clang-tidy`` (enforced via ``make format`` and ``make lint``).
+   - Compile all freestanding C sources cleanly under ``-Wall -Wextra -Werror``.
+   - Run ``clang-format`` and ``clang-tidy --warnings-as-errors='clang-analyzer-*'`` (enforced via ``make format`` and ``make lint``). Negative boundary tests that intentionally pass fault addresses or zero divisors must pair a local ``NOLINTNEXTLINE(...)`` annotation with an inline rationale comment.
 
 2. **Low-Level Assembly (``arch/x86/``)**:
 
@@ -216,7 +222,7 @@ The root ``.editorconfig`` file serves as the single source of truth for text ed
 
 All runtime and VFS paths must adhere to the 100% Standard UNIX Filesystem Hierarchy Standard (FHS):
 
-* ``/bin``: Core system and userland executable ELF binaries (``/bin/kcc``, ``/bin/sysinfo``, ``/bin/test_abi``, ``/bin/fuzz_abi``, ``/bin/test_threads``, ``/bin/keira``).
+* ``/bin``: Core system and userland executable ELF binaries (``/bin/kcc``, ``/bin/sysinfo``, ``/bin/test_abi``, ``/bin/fuzz_abi``, ``/bin/test_threads``, ``/bin/sh``).
 * ``/dev``: DevFS virtual character device nodes (``/dev/tty``, ``/dev/null``, ``/dev/zero``, ``/dev/random``, ``/dev/urandom``, ``/dev/ptmx``, ``/dev/sda``).
 * ``/proc``: ProcFS kernel status, process metrics and telemetry endpoints (``/proc/uptime``, ``/proc/meminfo``, ``/proc/cpuinfo``, ``/proc/version``, ``/proc/loadavg``, ``/proc/self/status``).
 * ``/sys``: SysFS hardware and subsystem hierarchy.
@@ -226,8 +232,9 @@ All runtime and VFS paths must adhere to the 100% Standard UNIX Filesystem Hiera
 * ``/tmp``: Temporary scratch files and build staging buffers (``/tmp/main.c``, ``/tmp/mmap_abi.txt``).
 * ``/var/log``: System logs, boot telemetry and persistent crash dumps (``/var/log/boot.log``, ``/var/log/system.log``, ``/var/log/core_<PID>.dmp``).
 
-> [!IMPORTANT]
-> Keira is a freestanding Ring 0 monolithic kernel, not a Linux distribution. Do not introduce distribution or desktop elements (e.g. no ``/var/www``, no unmaintained desktop user homes and no unparsed ``.profile`` scripts).
+.. important::
+
+   Keira is a freestanding Ring 0 monolithic kernel, not a Linux distribution. Do not introduce distribution or desktop elements (e.g. no ``/var/www``, no unmaintained desktop user homes and no unparsed ``.profile`` scripts).
 
 8. Commit Conventions
 =====================
@@ -299,7 +306,7 @@ A. Color Palette Matrix:
    * - **Headers, Prompts & Stdout**
      - ``vga::Color::White``
      - ``#FFFFFF``
-     - Default stdout, command prompts (``keira:/path#``), titles, file listings and metrics.
+     - Default stdout, command prompts (``ring0@keira:/#``, ``keira:/#`` or ``keira:/$``), titles, file listings and metrics.
    * - **Muted & Secondary Text**
      - ``vga::Color::LightGrey``
      - ``#AAAAAA``
@@ -317,13 +324,14 @@ A. Color Palette Matrix:
      - ``#FF5555``
      - Critical failures, permission errors: ``[FAILED]``, ``Error``, ``error``.
 
-> [!CAUTION]
-> **Strict Prohibition**: Never use recreational or non-standard console colors (``Cyan``, ``LightCyan``, ``Magenta``, ``LightBlue``, ``Brown``). The console palette must remain austere, professional and consistent with the Linux monochrome standard.
+.. caution::
+
+   **Strict Prohibition**: Never use recreational or non-standard console colors (``Cyan``, ``LightCyan``, ``Magenta``, ``LightBlue``, ``Brown``). The console palette must remain austere, professional and consistent with the Linux monochrome standard.
 
 B. CLI Argument & Flag Parser Conventions:
 ------------------------------------------
 
-- Shell commands with flags must utilize the ``#![no_std]`` ```CliArgs``` parser engine.
+- Shell commands with flags must utilize the ``#![no_std]`` ``CliArgs`` parser engine.
 - Support standard POSIX single-letter short flags (``-l``, ``-a``, ``-c``, ``-m``, ``-s``, ``-v``, ``-u``, ``-f``, ``-r``, ``-d``, ``-t``, ``-n``, ``-L``) and GNU long flags (``--long``, ``--all``, ``--version``, ``--help``).
 - Commands without arguments or configurations (``sync``, ``reset``, ``unwind``, ``runtime``, ``wipe``) execute immediately without blocking on ``-h`` boilerplate.
 - Network download and streaming progress bars must adhere to the ``rustc``/``cargo`` compiler format with 12-character right-aligned status tags (``Connecting``, ``Downloading``, ``Downloaded``, ``Finished``) and size metrics (``Bytes``, ``KiB``, ``MiB``).
@@ -332,7 +340,7 @@ C. Build System & Makefile Logging Standards:
 ---------------------------------------------
 
 - The ``Makefile`` build system strictly uses clean, uncolored monochrome plain text output without ANSI color escape codes (``\033[...]``).
-- Standard bracketed status tags: ``[ASM]``, ``[CC]``, ``[CARGO]``, ``[LD]``, ``[ISO]``, ``[DISK]``, ``[DONE]``, ``[INFO]``, ``[WARN]``, ``[ERR]``, ``[OK]``, ``[MISS]``.
+- Standard bracketed status tags: ``[ASM]``, ``[CC]``, ``[AR]``, ``[CARGO]``, ``[LD]``, ``[ISO]``, ``[DISK]``, ``[KCONFIG]``, ``[DONE]``, ``[INFO]``, ``[WARN]``, ``[ERR]``, ``[OK]``, ``[MISS]``.
 - Output remains austere, predictable and fully readable across all terminal configurations, CI/CD runners and log piping pipelines.
 
 10. Whitespace, Newline & Formatting Standards

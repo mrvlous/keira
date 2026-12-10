@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 64: Active Ring 0 Background Daemons ([kswapd0] & [kflushd])
 ======================================================================
 

@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 47: UNIX Domain Sockets (AF_UNIX & SYS_SOCKETPAIR), /proc/net/unix Telemetry, Supervisor unixsock Diagnostics & Kernel Decoupling
 ===========================================================================================================================================
 
@@ -88,7 +87,7 @@ Milestone 47 delivers five primary achievements:
 3.1 Socket Descriptor Extension
 -------------------------------
 
-In ```crates/net/src/socket/handle.rs```, ``SocketEntry`` is enhanced with peer coupling and pathname metadata:
+In ``crates/net/src/socket/handle.rs``, ``SocketEntry`` is enhanced with peer coupling and pathname metadata:
 
 .. code-block:: rust
 
@@ -150,13 +149,13 @@ When a process writes data into a connected UNIX domain socket descriptor, ``sen
 4. System Call Vector 105: SYS_SOCKETPAIR
 =========================================
 
-Native system call vector 105 is registered in ```crates/syscall/src/table/numbers/net.rs``` and mapped in ```crates/syscall/src/dispatcher/router.rs```:
+Native system call vector 105 is registered in ``crates/syscall/src/table/numbers/net.rs`` and mapped in ``crates/syscall/src/dispatcher/router.rs``:
 
 .. code-block:: rust
 
    pub const SYS_SOCKETPAIR: u64 = 105;
 
-The handler in ```crates/syscall/src/dispatcher/handlers/net.rs``` guarantees memory safety, quota enforcement and clean rollback on fault:
+The handler in ``crates/syscall/src/dispatcher/handlers/net.rs`` guarantees memory safety, quota enforcement and clean rollback on fault:
 
 .. code-block:: rust
 

@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 23: Pure Kernel Slimming Fase 2 & Userspace Network Client
 ====================================================================
 

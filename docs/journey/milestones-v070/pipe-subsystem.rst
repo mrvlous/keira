@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 36: Dynamic Anonymous Pipe Subsystem & POSIX Stream Pipelines (SYS_PIPE & SYS_PIPE2)
 ==============================================================================================
 

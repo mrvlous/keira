@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 sh Canonical Ring 3 Userspace Shell
 ===================================
 

@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 56: POSIX System Power Management Subsystem, Century-Plus Syscall 109 (SYS_REBOOT) & Core Utilities Expansion
 =======================================================================================================================
 

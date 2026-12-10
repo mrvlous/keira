@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Standard I/O Library (userland/libc/src/stdio/)
 ===============================================
 

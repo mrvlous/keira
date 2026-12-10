@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 43: Hardware W^X & Kernel Exploit Mitigations
 =======================================================
 

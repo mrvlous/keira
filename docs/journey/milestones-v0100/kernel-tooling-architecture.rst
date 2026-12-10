@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 65: Linux-Grade Kernel Tooling Architecture (bloat-o-meter & faddr2line)
 ==================================================================================
 

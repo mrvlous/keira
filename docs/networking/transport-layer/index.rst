@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Transport Layer (TCP / UDP / TLS 1.3)
 =====================================
 

@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 EXT4 Filesystem Driver
 ======================
 

@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 66: Linux-Grade Binary Buddy Allocator, Memory Zone Architecture & Dynamic /proc/buddyinfo Telemetry
 ==============================================================================================================
 

@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Ring 3 Userland Utilities (54 Binaries)
 =======================================
 

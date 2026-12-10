@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 68: Linux-Grade Kernel Workqueues, Deferred Work Engine & [kworker/0:0]
 =================================================================================
 

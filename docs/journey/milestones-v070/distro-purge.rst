@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 31: Distro Bloat Eradication, Pure Rootfs Architecture & Comprehensive Hardware Verification
 ======================================================================================================
 

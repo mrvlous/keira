@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Symmetric Multiprocessing (SMP) IPI & Cross-Core TLB Shootdown
 ==============================================================
 

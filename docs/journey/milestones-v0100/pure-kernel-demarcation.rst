@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 58: Pure Kernel Demarcation, Distro Bloat Eradication & Dual-Ring Help Architecture
 =============================================================================================
 

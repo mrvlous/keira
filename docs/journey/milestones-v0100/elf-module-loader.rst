@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 63: In-Kernel ELF Relocatable Module (.ko) Loader & Dynamic Relocations
 =================================================================================
 

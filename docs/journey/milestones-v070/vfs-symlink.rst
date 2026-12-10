@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 32: VFS Symbolic Links, POSIX Traversal & Freestanding Core Link Utility
 ==================================================================================
 

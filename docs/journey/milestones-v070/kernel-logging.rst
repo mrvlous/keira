@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 48: Industrial-Grade Kernel Logging Overhaul & Live Telemetry Architecture
 ====================================================================================
 

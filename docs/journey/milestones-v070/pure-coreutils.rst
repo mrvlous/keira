@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 24: Pure Kernel Demarcation & Complete Userspace Coreutils - The True BSD/Linux Model
 ===============================================================================================
 

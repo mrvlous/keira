@@ -1,6 +1,5 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-
 Milestone 27: Kernel Socket Telemetry Subsystem, ProcFS Telemetry & Netstat Utility - Full Linux/BSD Parity
 ===========================================================================================================
 
