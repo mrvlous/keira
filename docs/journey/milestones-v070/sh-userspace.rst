@@ -6,7 +6,7 @@ Milestone 20: Standalone Userspace Shell (/bin/sh) & Direct $PATH Execution
 Overview
 ========
 
-Milestone 20 advances the Keira monolithic kernel architecture along the **Road to v0.8.0** by delivering a canonical standalone Ring 3 userspace shell binary (``userland/sysutils/sh.c``) and establishing direct binary execution semantics across the entire kernel runtime.
+Milestone 20 advances the Keira monolithic kernel architecture along the **Road to v0.8.0** by delivering a canonical standalone Ring 3 userspace shell binary (``userland/shell/sh.c``) and establishing direct binary execution semantics across the entire kernel runtime.
 
 In earlier milestones, running userland ELF executables required prefixing commands with ``run`` (e.g. ``run /bin/sysinfo``). With Milestone 20, Keira adopts Linux-grade execution semantics:
 
@@ -78,7 +78,7 @@ Key features include:
 2. Standard C Library Enhancements (userland/libc/include/unistd.h and userland/libc/src/unistd/fs/fs.c)
 --------------------------------------------------------------------------------------------------------
 
-To support binary resolution in the userspace shell, the ``access()`` POSIX system call wrapper was declared in ``userland/libc/include/unistd.h`` and implemented in ``userland/libc/src/unistd/fs/fs.c``:
+To support binary resolution in the userspace shell, the ``access()`` POSIX system call wrapper was declared in ``userland/libc/include/unistd.h`` and implemented in ``userland/libc/src/unistd/fs.c``:
 
 .. code-block:: c
 

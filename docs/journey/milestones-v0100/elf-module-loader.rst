@@ -78,5 +78,5 @@ The dynamic loader manages the entire in-memory linking pipeline:
 
 The implementation was validated through automated tests:
 
-* **Unit Test Suite**: 27 unit tests in ``keira-core`` verifying ELF header decoding, relocation calculations and synthetic module linking.
+* **Unit Test Suite**: 6 dedicated module-loader unit tests (within 28 tests in ``keira-core``) verifying ELF header decoding, relocation calculations and synthetic module linking.
 * **Userland Conformance**: ``/bin/test_modules`` validates both name-based registration and in-memory ELF relocatable object linking via ``sys_init_module``.

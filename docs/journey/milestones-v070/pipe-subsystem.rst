@@ -34,7 +34,7 @@ Key accomplishments of Milestone 36 include:
 
 3. **In-Kernel Streaming Pipelines in Standalone Shell (``/bin/sh``)**:
 
-   - Eliminates the legacy ``/tmp/.sh_p*`` temporary scratch file workaround in ``userland/sysutils/sh.c``.
+   - Eliminates the legacy ``/tmp/.sh_p*`` temporary scratch file workaround in ``userland/shell/sh.c``.
    - Constructs true in-memory streaming pipelines using ``pipe()``, ``dup2()``, standard stream redirection and process chaining.
    - Allows commands like ``cat /proc/version | grep Keira`` and ``sysinfo | cat`` to stream data directly through kernel memory without touching storage or disk filesystems.
 

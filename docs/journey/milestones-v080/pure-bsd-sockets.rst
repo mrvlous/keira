@@ -15,7 +15,7 @@ Through Milestone 54, Keira achieves:
 1. **Layer 7 HTTP Ring 0 Eradication**: Complete removal of ``crates/net/src/tcp/stream/http.rs``, ``HTTP_USER_AGENT`` constants, ``fetch_http``, ``fetch_http_stream`` and ``dechunk_in_place``. Over 262 KB of kernel BSS memory (``STREAM_DOWNLOAD_BUFFER``) was permanently reclaimed.
 2. **Syscall 17 Deprecation**: Vector 17 (``SYS_HTTP`` / ``SYS_HTTP_GET``) is deprecated and mapped directly to ``ENOSYS``, enforcing the invariant that kernels do not expose application protocol system calls.
 3. **Pure L4 BSD Socket TCP Transport**: ``crates/net/src/socket/table.rs`` routes non-loopback ``AF_INET`` stream socket payloads through Layer 4 ``tcp_send_and_receive``, queuing received network payloads directly into socket descriptor buffers for transparent ``read()`` retrieval.
-4. **Freestanding ``<arpa/inet.h>`` C Standard Library**: Integration of ``<arpa/inet.h>`` with freestanding implementations of ``htons``, ``ntohs``, ``htonl``, ``ntohl``, ``inet_addr``, ``inet_aton`` and ``inet_ntoa`` in ``userland/libc/src/socket/inet/inet.c``.
+4. **Freestanding ``<arpa/inet.h>`` C Standard Library**: Integration of ``<arpa/inet.h>`` with freestanding implementations of ``htons``, ``ntohs``, ``htonl``, ``ntohl``, ``inet_addr``, ``inet_aton`` and ``inet_ntoa`` in ``userland/libc/src/socket/inet.c``.
 5. **Freestanding Ring 3 HTTP Fetch Utility**: Re-engineering of ``userland/netutils/fetch.c`` as a pure userspace client constructing HTTP/1.1 requests, connecting via standard BSD stream sockets, receiving response payloads and writing to disk or standard output.
 6. **Canonical FHS Rootfs Purification**: Removal of ad-hoc ``/src`` directory at rootfs root. Sample compiler programs are placed in canonical ``/usr/src/main.c`` and ``userland/etc/init.sh`` copies from ``/usr/src/main.c`` to ``/tmp/main.c``.
 7. **VFS Decoupling in Shell Startup**: ``crates/shell/src/terminal/boot.rs`` utilizes ``keira_fs::vfs::read_file`` rather than direct FAT driver calls, preserving filesystem abstraction boundaries.
@@ -92,7 +92,7 @@ To enable userspace network applications to perform HTTP, HTTPS, DNS and custom 
 To support standard networking in C userland:
 
 - ``<arpa/inet.h>`` was introduced in ``userland/libc/include/arpa/inet.h`` with definitions for ``in_addr_t``, ``htons``, ``ntohs``, ``htonl``, ``ntohl``, ``inet_addr``, ``inet_aton`` and ``inet_ntoa``.
-- ``userland/libc/src/socket/inet/inet.c`` provides freestanding byte swapping and IPv4 address string parsing.
+- ``userland/libc/src/socket/inet.c`` provides freestanding byte swapping and IPv4 address string parsing.
 - ``userland/netutils/fetch.c`` was completely re-architected to create an ``AF_INET`` stream socket, connect to the target host and port, format an HTTP/1.1 request in userspace memory, transmit via ``write()``, receive via ``read()`` and handle output files or headers.
 
 3.4 Canonical FHS Rootfs Standardization

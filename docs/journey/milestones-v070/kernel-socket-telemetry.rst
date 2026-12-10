@@ -146,7 +146,7 @@ Verification & Parity Matrix
      - Complete
    * - Shell Built-in Manual Update
      - ``userland``
-     - ``userland/sysutils/sh.c``
+     - ``userland/shell/sh.c``
      - Complete
    * - Multi-Arch Verification
      - Makefile

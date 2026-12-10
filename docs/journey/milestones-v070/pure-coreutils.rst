@@ -80,7 +80,7 @@ Technical Implementations
 1. Process Telemetry Utility (/bin/ps)
 --------------------------------------
 
-Located at ``userland/sysutils/ps.c``, the process inspection utility traverses ``/proc/<pid>/status`` for PID 0 through 64:
+Located at ``userland/procutils/ps.c``, the process inspection utility traverses ``/proc/<pid>/status`` for PID 0 through 64:
 
 .. code-block:: c
 
@@ -110,7 +110,7 @@ The tool supports ``-h``/``--help`` flags and formats process states (``R`` for 
 2. POSIX Signal Utility (/bin/kill)
 -----------------------------------
 
-Located at ``userland/sysutils/kill.c``, the signal utility parses target PIDs and signal numbers or names:
+Located at ``userland/procutils/kill.c``, the signal utility parses target PIDs and signal numbers or names:
 
 .. code-block:: c
 

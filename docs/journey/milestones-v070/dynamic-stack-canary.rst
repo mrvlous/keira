@@ -141,7 +141,7 @@ D. Userland C Library Support (<sys/random.h>)
 Added standard headers and libc wrappers:
 
 - ``userland/libc/include/sys/random.h``: Defines ``GRND_NONBLOCK``, ``GRND_RANDOM``, ``GRND_INSECURE`` and prototype ``ssize_t getrandom(void *buf, size_t buflen, unsigned int flags);``.
-- ``userland/libc/src/syscall/sys/random.c``: Freestanding C wrapper invoking ``syscall3(SYS_GETRANDOM, ...)``, managing ``errno`` translation.
+- ``userland/libc/src/syscall/random.c``: Freestanding C wrapper invoking ``syscall3(SYS_GETRANDOM, ...)``, managing ``errno`` translation.
 
 E. Ring 0 Supervisor rnginfo Command
 ------------------------------------

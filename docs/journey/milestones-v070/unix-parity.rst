@@ -130,7 +130,7 @@ A crucial prerequisite for UNIX pipelines and I/O redirection is descriptor inhe
 3. Ring 3 Userspace Shell Upgrades (/bin/sh)
 --------------------------------------------
 
-The freestanding userspace shell (``userland/sysutils/sh.c``) was upgraded with comprehensive pipeline and redirection mechanics:
+The freestanding userspace shell (``userland/shell/sh.c``) was upgraded with comprehensive pipeline and redirection mechanics:
 
 A. Command Chaining
 ~~~~~~~~~~~~~~~~~~~
