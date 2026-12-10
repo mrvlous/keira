@@ -60,8 +60,8 @@ fn main() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap_or_default());
     let config_path = manifest_dir.join("../../.config");
 
-    println!("cargo:rerun-if-changed={}", config_path.display());
-    println!("cargo:rerun-if-env-changed=KEIRA_USERLAND");
+    println!("cargo::rerun-if-changed={}", config_path.display());
+    println!("cargo::rerun-if-env-changed=KEIRA_USERLAND");
 
     let parsed = fs::read_to_string(&config_path)
         .ok()

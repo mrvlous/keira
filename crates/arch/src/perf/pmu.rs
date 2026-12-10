@@ -16,8 +16,6 @@
 //! Provides architectural performance counter event configurations, CPUID capability
 //! probing, TSC nominal frequency detection and system call interfaces (`perf_event_open`).
 
-#![allow(static_mut_refs)]
-
 /// Performance event: Unhalted CPU Core Cycles.
 pub const PERF_COUNT_HW_CPU_CYCLES: u32 = 0;
 /// Performance event: Retired Instructions.

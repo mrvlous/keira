@@ -13,8 +13,6 @@
 
 //! POSIX high-resolution interval timers (Syscall 45 and 46).
 
-#![allow(static_mut_refs)]
-
 pub const CLOCK_REALTIME: u64 = 0;
 pub const CLOCK_MONOTONIC: u64 = 1;
 pub const CLOCK_PROCESS_CPUTIME_ID: u64 = 2;

@@ -17,8 +17,6 @@
 //! high-resolution counter reads across x86_64 (64-bit atomic MMIO) and i686
 //! (atomic double-read verification loop) and calibrated spin delay routines.
 
-#![allow(static_mut_refs)]
-
 /// General Capabilities and ID Register offset (64-bit, Read-Only).
 pub const HPET_REG_GCAP_ID: usize = 0x000;
 /// General Configuration Register offset (64-bit, Read/Write).
@@ -132,6 +130,11 @@ unsafe fn write_reg64(offset: usize, val: u64) {
     }
 }
 
+/// Reads a 64-bit HPET MMIO register from the host mock backing buffer.
+///
+/// # Safety
+///
+/// Callers must ensure single-threaded or externally synchronized access to the mock HPET state.
 #[cfg(not(target_os = "none"))]
 pub(crate) unsafe fn read_reg64(offset: usize) -> u64 {
     if offset == HPET_REG_MAIN_CNT {
@@ -151,6 +154,11 @@ pub(crate) unsafe fn read_reg64(offset: usize) -> u64 {
     }
 }
 
+/// Writes a 64-bit value to a HPET MMIO register in the host mock backing buffer.
+///
+/// # Safety
+///
+/// Callers must ensure single-threaded or externally synchronized access to the mock HPET state.
 #[cfg(not(target_os = "none"))]
 pub(crate) unsafe fn write_reg64(offset: usize, val: u64) {
     if offset == HPET_REG_MAIN_CNT {

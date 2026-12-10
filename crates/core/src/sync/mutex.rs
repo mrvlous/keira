@@ -23,8 +23,10 @@ pub mod spin {
         data: UnsafeCell<T>,
     }
 
+    // SAFETY: `SpinLock` mutual exclusion enforces exclusive access to inner `T: Send`.
     unsafe impl<T: Send> Sync for SpinMutex<T> {}
 
+    // SAFETY: Ownership transfers cleanly when `T` is `Send`.
     unsafe impl<T: Send> Send for SpinMutex<T> {}
 
     impl<T> SpinMutex<T> {
@@ -94,8 +96,10 @@ pub mod irq_safe {
         data: UnsafeCell<T>,
     }
 
+    // SAFETY: `IrqSpinLock` disables local IRQs and enforces exclusive access to inner `T: Send`.
     unsafe impl<T: Send> Sync for IrqMutex<T> {}
 
+    // SAFETY: Ownership transfers cleanly when `T` is `Send`.
     unsafe impl<T: Send> Send for IrqMutex<T> {}
 
     impl<T> IrqMutex<T> {

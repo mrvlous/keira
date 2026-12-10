@@ -65,23 +65,23 @@ unsafe fn raw_cpuid(leaf: u32, subleaf: u32) -> (u32, u32, u32, u32) {
 
 /// Detects CPU entropy features and caches detection status.
 pub fn detect_entropy_features() -> CpuEntropyFeatures {
-    #[allow(unused_mut)]
-    let mut rdrand = false;
-    #[allow(unused_mut)]
-    let mut rdseed = false;
-
     #[cfg(target_os = "none")]
-    unsafe {
+    let (rdrand, rdseed) = unsafe {
+        let mut r = false;
+        let mut s = false;
         let (max_basic, _, _, _) = raw_cpuid(0, 0);
         if max_basic >= 1 {
             let (_, _, ecx, _) = raw_cpuid(1, 0);
-            rdrand = (ecx & (1 << 30)) != 0;
+            r = (ecx & (1 << 30)) != 0;
         }
         if max_basic >= 7 {
             let (_, ebx, _, _) = raw_cpuid(7, 0);
-            rdseed = (ebx & (1 << 18)) != 0;
+            s = (ebx & (1 << 18)) != 0;
         }
-    }
+        (r, s)
+    };
+    #[cfg(not(target_os = "none"))]
+    let (rdrand, rdseed) = (false, false);
 
     HAS_RDRAND.store(rdrand, Ordering::Relaxed);
     HAS_RDSEED.store(rdseed, Ordering::Relaxed);

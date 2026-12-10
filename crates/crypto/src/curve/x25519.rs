@@ -64,9 +64,9 @@ pub mod field {
     pub fn fe_mul(a: &Fe, b: &Fe) -> Fe {
         let mut t = [0u128; 5];
 
-        for i in 0..5 {
-            for j in 0..5 {
-                let product = (a[i] as u128) * (b[j] as u128);
+        for (i, &ai) in a.iter().enumerate() {
+            for (j, &bj) in b.iter().enumerate() {
+                let product = (ai as u128) * (bj as u128);
                 let idx = i + j;
                 if idx < 5 {
                     t[idx] += product;

@@ -45,12 +45,12 @@ impl Aes128 {
         let mut rk = [0u8; 176];
         rk[..16].copy_from_slice(key);
 
-        for i in 0..10 {
+        for (i, &rcon) in AES_RCON.iter().enumerate() {
             let prev = i * 16;
             let next = (i + 1) * 16;
 
             let temp = [
-                AES_SBOX[rk[prev + 13] as usize] ^ AES_RCON[i],
+                AES_SBOX[rk[prev + 13] as usize] ^ rcon,
                 AES_SBOX[rk[prev + 14] as usize],
                 AES_SBOX[rk[prev + 15] as usize],
                 AES_SBOX[rk[prev + 12] as usize],

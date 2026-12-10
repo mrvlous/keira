@@ -217,11 +217,9 @@ pub fn detect_security_features() -> CpuSecurityFeatures {
 ///
 /// Modifies hardware processor control registers (CR0, CR4, IA32_EFER MSR).
 pub unsafe fn enable_hardware_mitigations() -> CpuSecurityFeatures {
-    #[allow(unused_mut)]
-    let mut features = detect_security_features();
-
     #[cfg(target_os = "none")]
-    {
+    let features = {
+        let init_features = detect_security_features();
         // 1. Enable CR0.WP (Supervisor Write Protection)
         let cr0 = read_cr0();
         if (cr0 & (1 << 16)) == 0 {
@@ -229,7 +227,7 @@ pub unsafe fn enable_hardware_mitigations() -> CpuSecurityFeatures {
         }
 
         // 2. Enable CR4.SMEP (Supervisor Mode Execution Prevention) if supported
-        if features.has_smep {
+        if init_features.has_smep {
             let cr4 = read_cr4();
             if (cr4 & (1 << 20)) == 0 {
                 write_cr4(cr4 | (1 << 20));
@@ -237,7 +235,7 @@ pub unsafe fn enable_hardware_mitigations() -> CpuSecurityFeatures {
         }
 
         // 3. Enable CR4.UMIP (User-Mode Instruction Prevention) if supported
-        if features.has_umip {
+        if init_features.has_umip {
             let cr4 = read_cr4();
             if (cr4 & (1 << 11)) == 0 {
                 write_cr4(cr4 | (1 << 11));
@@ -246,15 +244,17 @@ pub unsafe fn enable_hardware_mitigations() -> CpuSecurityFeatures {
 
         // 4. Ensure IA32_EFER.NXE is enabled on x86_64 if supported
         #[cfg(target_arch = "x86_64")]
-        if features.has_nx {
+        if init_features.has_nx {
             let efer = rdmsr(IA32_EFER_MSR);
             if (efer & (1 << 11)) == 0 {
                 wrmsr(IA32_EFER_MSR, efer | (1 << 11));
             }
         }
 
-        features = detect_security_features();
-    }
+        detect_security_features()
+    };
+    #[cfg(not(target_os = "none"))]
+    let features = detect_security_features();
 
     let packed: u32 = features.into();
     CPU_SECURITY_BITS.store(packed, Ordering::Release);

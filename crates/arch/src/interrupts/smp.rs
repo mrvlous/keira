@@ -75,36 +75,6 @@ extern "C" {
     fn init_syscall_msrs();
 }
 
-#[cfg(not(target_os = "none"))]
-#[allow(non_upper_case_globals, dead_code)]
-static ap_trampoline_start: u8 = 0;
-#[cfg(not(target_os = "none"))]
-#[allow(non_upper_case_globals, dead_code)]
-static ap_trampoline_end: u8 = 0;
-#[cfg(not(target_os = "none"))]
-#[allow(non_upper_case_globals, dead_code)]
-static mut ap_cr3_val: usize = 0;
-#[cfg(not(target_os = "none"))]
-#[allow(non_upper_case_globals, dead_code)]
-static mut ap_stack_val: usize = 0;
-#[cfg(not(target_os = "none"))]
-#[allow(non_upper_case_globals, dead_code)]
-static mut ap_entry_val: usize = 0;
-#[cfg(not(target_os = "none"))]
-#[allow(non_upper_case_globals, dead_code)]
-static mut ap_core_id: usize = 0;
-#[cfg(not(target_os = "none"))]
-#[allow(non_upper_case_globals, dead_code)]
-static mut ap_status_flag: usize = 0;
-
-/// Host stub matching the bare-metal assembly `reload_gdt` symbol.
-///
-/// # Safety
-/// Only invoked in host test configurations where hardware GDT reloading is a no-op.
-#[cfg(all(not(target_os = "none"), target_arch = "x86_64"))]
-#[allow(dead_code)]
-unsafe fn reload_gdt() {}
-
 /// Operational status of a physical or logical CPU core.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CoreStatus {

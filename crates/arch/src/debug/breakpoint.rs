@@ -272,7 +272,7 @@ pub fn set_watchpoint(
             1 => write_dr1(addr),
             2 => write_dr2(addr),
             3 => write_dr3(addr),
-            _ => unreachable!(),
+            _ => return Err("Invalid watchpoint slot (must be 0..3)"),
         }
 
         let mut dr7 = read_dr7();
@@ -314,7 +314,7 @@ pub fn clear_watchpoint(slot: usize) -> Result<(), &'static str> {
             1 => write_dr1(0),
             2 => write_dr2(0),
             3 => write_dr3(0),
-            _ => unreachable!(),
+            _ => return Err("Invalid watchpoint slot (must be 0..3)"),
         }
 
         let mut dr7 = read_dr7();
