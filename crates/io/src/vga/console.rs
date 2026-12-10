@@ -49,12 +49,13 @@ pub mod buffer {
 
     #[inline(always)]
     pub fn fb_active() -> bool {
-        // Reading static muts safely via unsafe block with clear bounds.
+        // SAFETY: Reads framebuffer readiness flags without creating aliasing references.
         unsafe { FRAMEBUFFER_ADDR != 0 && FRAMEBUFFER_MAPPED }
     }
 
     #[no_mangle]
     pub extern "C" fn vga_init() {
+        // SAFETY: Ring 0 VGA init writes 80x25 text MMIO at 0xB8000 and CRTC cursor ports.
         unsafe {
             #[cfg(target_os = "none")]
             {
@@ -72,6 +73,7 @@ pub mod buffer {
 
     #[no_mangle]
     pub extern "C" fn vga_set_color(fg: u8, bg: u8) {
+        // SAFETY: Updates scalar `TEXT_COLOR` in serialized VGA console context.
         unsafe {
             TEXT_COLOR = ((bg & 0x0F) << 4) | (fg & 0x0F);
         }
@@ -79,6 +81,7 @@ pub mod buffer {
 
     #[no_mangle]
     pub extern "C" fn vga_set_cursor_pos(row: u16, col: u16) {
+        // SAFETY: Bounds cursor to 80x25 text grid before updating Ring 0 CRTC cursor ports.
         unsafe {
             TEXT_CURSOR_X = col.min(79);
             TEXT_CURSOR_Y = row.min(24);
@@ -88,17 +91,20 @@ pub mod buffer {
 
     #[no_mangle]
     pub extern "C" fn vga_get_cursor_col() -> u16 {
+        // SAFETY: Scalar `u16` read of `TEXT_CURSOR_X` without creating aliasing references.
         unsafe { TEXT_CURSOR_X }
     }
 
     #[no_mangle]
     pub extern "C" fn vga_get_cursor_row() -> u16 {
+        // SAFETY: Scalar `u16` read of `TEXT_CURSOR_Y` without creating aliasing references.
         unsafe { TEXT_CURSOR_Y }
     }
 
     #[no_mangle]
     pub extern "C" fn vga_putchar(c: core::ffi::c_char) {
         let byte = c as u8;
+        // SAFETY: Ring 0 writes stay within 80x25 VGA text buffer at 0xB8000 and CRTC ports.
         unsafe {
             #[cfg(target_os = "none")]
             let buf = 0xB8000 as *mut u16;
@@ -165,6 +171,7 @@ pub mod buffer {
 
     #[no_mangle]
     pub extern "C" fn vga_clear_line_from(col: u16) {
+        // SAFETY: Clamps `col` to 0..80 within 0xB8000 text row and updates Ring 0 CRTC ports.
         unsafe {
             #[cfg(target_os = "none")]
             {
@@ -207,11 +214,13 @@ pub mod buffer {
                 b = b'\n';
             }
             crate::tty::push_char(b);
+            // SAFETY: Ring 0 timer tick dispatches serial input byte to external shell FFI handler.
             unsafe {
                 shell_handle_keypress(b);
             }
         }
 
+        // SAFETY: Runs only when `fb_active()` and `!VGA_BUSY` with valid framebuffer geometry.
         unsafe {
             if !fb_active() {
                 return;
@@ -425,6 +434,7 @@ pub mod buffer {
     }
 
     pub fn draw_cell(row: u16, col: u16, ch: u8, fg: Color, bg: Color) {
+        // SAFETY: Bounds-checked 80x25 VGA cell write at 0xB8000 or mapped framebuffer draw.
         unsafe {
             if fb_active() {
                 draw_char(ch, col as u32, row as u32, fg.to_rgb(), bg.to_rgb());
@@ -446,6 +456,7 @@ pub mod buffer {
 
     #[no_mangle]
     pub extern "C" fn vga_draw_mouse(x: u16, y: u16) {
+        // SAFETY: Sets `VGA_BUSY` guard and draws graphics cursor only when `fb_active()` holds.
         unsafe {
             VGA_BUSY = true;
             if fb_active() {
@@ -465,6 +476,7 @@ pub mod buffer {
 
     #[no_mangle]
     pub extern "C" fn vga_clear_mouse(x: u16, y: u16) {
+        // SAFETY: Sets `VGA_BUSY` guard and clears graphics cursor only when `fb_active()` holds.
         unsafe {
             VGA_BUSY = true;
             if fb_active() {
@@ -510,6 +522,7 @@ pub mod print {
     use crate::vga::cursor::{CURSOR_BLINK_STATE, CURSOR_X, CURSOR_Y};
 
     pub fn init() {
+        // SAFETY: Sets `VGA_BUSY` guard and clears mapped framebuffer within bounds.
         unsafe {
             VGA_BUSY = true;
             CURSOR_BLINK_STATE = true;
@@ -535,6 +548,7 @@ pub mod print {
     }
 
     pub fn set_cursor_pos(row: u16, col: u16) {
+        // SAFETY: Sets `VGA_BUSY` guard and clamps framebuffer cursor row via `scroll_up()`.
         unsafe {
             VGA_BUSY = true;
             CURSOR_BLINK_STATE = true;
@@ -560,6 +574,7 @@ pub mod print {
     }
 
     pub fn get_cursor_col() -> u16 {
+        // SAFETY: Scalar read of `CURSOR_X` or text cursor column without aliasing references.
         unsafe {
             if fb_active() {
                 CURSOR_X as u16
@@ -570,6 +585,7 @@ pub mod print {
     }
 
     pub fn get_cursor_row() -> u16 {
+        // SAFETY: Scalar read of `CURSOR_Y` or text cursor row without aliasing references.
         unsafe {
             if fb_active() {
                 CURSOR_Y as u16
@@ -580,6 +596,7 @@ pub mod print {
     }
 
     pub fn get_text_cols() -> u16 {
+        // SAFETY: Scalar read of `FRAMEBUFFER_WIDTH` and `FRAMEBUFFER_MAPPED` state.
         unsafe {
             if fb_active() {
                 (FRAMEBUFFER_WIDTH / 8) as u16
@@ -590,6 +607,7 @@ pub mod print {
     }
 
     pub fn get_text_rows() -> u16 {
+        // SAFETY: Scalar read of `FRAMEBUFFER_HEIGHT` and `FRAMEBUFFER_MAPPED` state.
         unsafe {
             if fb_active() {
                 (FRAMEBUFFER_HEIGHT / 16) as u16
@@ -600,6 +618,7 @@ pub mod print {
     }
 
     pub fn backspace() {
+        // SAFETY: Sets `VGA_BUSY` guard and updates cursor within valid framebuffer bounds.
         unsafe {
             VGA_BUSY = true;
             CURSOR_BLINK_STATE = true;
@@ -620,6 +639,7 @@ pub mod print {
     }
 
     pub fn clear_line_from(col: u16) {
+        // SAFETY: Sets `VGA_BUSY` guard and clears cells up to `FRAMEBUFFER_WIDTH / 8`.
         unsafe {
             VGA_BUSY = true;
             CURSOR_BLINK_STATE = true;
@@ -646,6 +666,7 @@ pub mod print {
     static mut ANSI_PARAM_IDX: u8 = 0;
 
     fn handle_ansi_byte(c: u8) -> bool {
+        // SAFETY: Serialized console output path mutates scalar ANSI parser state without aliasing.
         unsafe {
             match ANSI_STATE {
                 0 => {
@@ -747,6 +768,7 @@ pub mod print {
         if handle_ansi_byte(c) {
             return;
         }
+        // SAFETY: Sets `VGA_BUSY`, bounds-checks `REDIRECT_BUFFER` (< 4096) and scrolls in bounds.
         unsafe {
             VGA_BUSY = true;
             CURSOR_BLINK_STATE = true;
@@ -843,6 +865,7 @@ pub mod print {
     }
 
     pub fn set_color(fg: Color, bg: Color) {
+        // SAFETY: Updates scalar console color statics in serialized VGA output context.
         unsafe {
             if fb_active() {
                 ACTIVE_FG_COLOR = fg.to_rgb();

@@ -39,7 +39,7 @@ pub mod driver {
 
     #[inline]
     pub fn cmos_read(reg: u8) -> u8 {
-        // Port I/O requires unsafe block, caller guarantees valid port access.
+        // SAFETY: Ring 0 port I/O to CMOS index/data ports 0x70/0x71 and port 0x80 bus delay.
         unsafe {
             outb(CMOS_ADDRESS_PORT, reg);
             io_wait();

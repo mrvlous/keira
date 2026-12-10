@@ -66,6 +66,7 @@ pub mod engine {
             return Err("Invalid size parameter");
         }
 
+        // SAFETY: Serialized Ring 0 syscall dispatch updates `EPOLL_TABLE` and `NEXT_EPFD`.
         unsafe {
             for slot in EPOLL_TABLE.iter_mut() {
                 if slot.is_none() {
@@ -88,6 +89,7 @@ pub mod engine {
 
     /// Closes an epoll instance by descriptor ID, freeing its slot in `EPOLL_TABLE`.
     pub fn close_epoll(epfd: i32) -> bool {
+        // SAFETY: Serialized Ring 0 context clears the matching slot in `EPOLL_TABLE`.
         unsafe {
             for slot in EPOLL_TABLE.iter_mut() {
                 if let Some(inst) = slot {
@@ -103,6 +105,7 @@ pub mod engine {
 
     /// Releases any active epoll instances owned by `pid` during task teardown.
     pub fn cleanup_epoll_for_pid(pid: usize) {
+        // SAFETY: Task teardown runs serialized in Ring 0 to clear `pid` slots in `EPOLL_TABLE`.
         unsafe {
             for slot in EPOLL_TABLE.iter_mut() {
                 if let Some(inst) = slot {
@@ -120,6 +123,7 @@ pub mod engine {
         }
 
         let event = if event_ptr != 0 {
+            // SAFETY: `event_ptr` is non-null and points to a valid readable `EpollEvent`.
             unsafe { *(event_ptr as *const EpollEvent) }
         } else {
             EpollEvent::default()
@@ -134,6 +138,7 @@ pub mod engine {
         fd: i32,
         event: EpollEvent,
     ) -> Result<u64, &'static str> {
+        // SAFETY: Serialized Ring 0 context mutates matching active slot in `EPOLL_TABLE`.
         unsafe {
             for inst in EPOLL_TABLE.iter_mut().flatten() {
                 if inst.epfd == epfd && inst.active {
@@ -270,6 +275,8 @@ pub mod engine {
             return Err("Invalid maxevents");
         }
 
+        // SAFETY: Serialized Ring 0 context provides valid `CURRENT_TASK_IDX`, `TASKS`,
+        // `PIPE_TABLE`, socket table and exclusive `EPOLL_TABLE` access.
         unsafe {
             for inst in EPOLL_TABLE.iter_mut().flatten() {
                 if inst.epfd == epfd && inst.active {
@@ -320,6 +327,7 @@ pub mod engine {
         let mut buf = [EpollEvent::default(); MAX_EPOLL_ITEMS];
         let cap = (maxevents as usize).min(buf.len());
         let count = epoll_wait_buf(epfd, &mut buf[..cap], timeout_ms)?;
+        // SAFETY: `events_out_ptr` is non-null and 8-byte aligned for `count <= maxevents` writes.
         unsafe {
             for (idx, ev) in buf.iter().enumerate().take(count) {
                 let out_slot = (events_out_ptr as *mut EpollEvent).add(idx);
@@ -332,6 +340,7 @@ pub mod engine {
     pub fn get_epoll_stats() -> (usize, usize) {
         let mut total_instances = 0;
         let mut total_items = 0;
+        // SAFETY: Reads `EPOLL_TABLE` without concurrent mutation in Ring 0 context.
         unsafe {
             for inst in EPOLL_TABLE.iter().flatten() {
                 if inst.active {
@@ -344,10 +353,12 @@ pub mod engine {
     }
 
     pub fn get_epoll_instances() -> [Option<EpollInstance>; MAX_EPOLL_INSTANCES] {
+        // SAFETY: Copies `EPOLL_TABLE` array without creating aliasing references.
         unsafe { EPOLL_TABLE }
     }
 
     pub fn epoll_reset() {
+        // SAFETY: Serialized reset writes `EPOLL_TABLE` and `NEXT_EPFD` without aliasing.
         unsafe {
             EPOLL_TABLE = [None; MAX_EPOLL_INSTANCES];
             NEXT_EPFD = 100;

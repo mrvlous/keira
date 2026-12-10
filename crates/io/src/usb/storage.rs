@@ -92,6 +92,7 @@ pub mod bot {
     }
 
     pub fn sys_usb_device(cmd: u32, _arg1: u64, _arg2: u64) -> Result<u64, &'static str> {
+        // SAFETY: Serialized syscall dispatch ensures exclusive access to `USB_STORAGE_MOUNTED`.
         unsafe {
             match cmd {
                 USB_CMD_MOUNT => {

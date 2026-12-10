@@ -26,6 +26,7 @@ pub mod driver {
     static SERIAL_RX_LOCK: IrqMutex<()> = IrqMutex::new(());
 
     pub fn init() {
+        // SAFETY: Ring 0 UART setup writes standard COM1 (0x3F8..=0x3FC) initialization ports.
         unsafe {
             // 1. Disable all interrupts
             outb(COM1 + 1, 0x00);
@@ -57,6 +58,7 @@ pub mod driver {
             true
         }
         #[cfg(target_os = "none")]
+        // SAFETY: Ring 0 (`target_os = "none"`) reads COM1 Line Status Register port 0x3FD.
         unsafe {
             (inb(COM1 + 5) & 0x20) != 0
         }
@@ -67,13 +69,14 @@ pub mod driver {
         if !SERIAL_INITIALIZED.load(Ordering::Relaxed) {
             init();
         }
-        // Port I/O requires unsafe block, caller guarantees valid port access.
+        // SAFETY: COM1 is initialized above; reads COM1 Line Status Register port 0x3FD.
         unsafe { (inb(COM1 + 5) & 0x01) != 0 }
     }
 
     #[inline(always)]
     pub fn read_byte() -> u8 {
         if has_byte() {
+            // SAFETY: `has_byte()` confirmed RX data ready in COM1 data register port 0x3F8.
             unsafe { inb(COM1) }
         } else {
             0
@@ -90,6 +93,7 @@ pub mod driver {
         {
             let _guard = SERIAL_RX_LOCK.lock();
             if has_byte() {
+                // SAFETY: `SERIAL_RX_LOCK` and `has_byte()` guarantee ready COM1 read.
                 Some(unsafe { inb(COM1) })
             } else {
                 None
@@ -104,6 +108,7 @@ pub mod driver {
         while !is_transmit_empty() {
             core::hint::spin_loop();
         }
+        // SAFETY: COM1 is initialized and TX holding register is empty before writing port 0x3F8.
         unsafe {
             outb(COM1, c);
         }

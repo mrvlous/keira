@@ -21,6 +21,7 @@ pub mod registry {
     static mut MOUNTED_DEVICE: Option<&'static dyn BlockDevice> = None;
 
     pub fn register_device(dev: &'static dyn BlockDevice) -> Result<(), &'static str> {
+        // SAFETY: Serialized registry access mutates `BLOCK_DEVICES` via `addr_of_mut!` only.
         unsafe {
             for slot in (&mut *core::ptr::addr_of_mut!(BLOCK_DEVICES)).iter_mut() {
                 if slot.is_none() {
@@ -33,6 +34,7 @@ pub mod registry {
     }
 
     pub fn get_device(name: &str) -> Option<&'static dyn BlockDevice> {
+        // SAFETY: Reads `BLOCK_DEVICES` via `addr_of!` without concurrent mutation.
         unsafe {
             for dev in (&*core::ptr::addr_of!(BLOCK_DEVICES)).iter().flatten() {
                 if dev.get_name() == name {
@@ -45,6 +47,7 @@ pub mod registry {
 
     pub fn mount_device(name: &str) -> Result<&'static dyn BlockDevice, &'static str> {
         if let Some(dev) = get_device(name) {
+            // SAFETY: `dev` is a `'static` device reference stored during serialized mount setup.
             unsafe {
                 MOUNTED_DEVICE = Some(dev);
             }
@@ -55,6 +58,7 @@ pub mod registry {
     }
 
     pub fn get_mounted_device() -> Option<&'static dyn BlockDevice> {
+        // SAFETY: Copies `Option<&'static dyn BlockDevice>` without creating aliasing references.
         unsafe { MOUNTED_DEVICE }
     }
 
@@ -70,6 +74,7 @@ pub mod registry {
     where
         F: FnMut(&'static dyn BlockDevice, bool),
     {
+        // SAFETY: Iterates `BLOCK_DEVICES` via `addr_of!` with no concurrent registry mutations.
         unsafe {
             let mounted_name = MOUNTED_DEVICE.map(|d| d.get_name()).unwrap_or("");
             for dev in (&*core::ptr::addr_of!(BLOCK_DEVICES)).iter().flatten() {

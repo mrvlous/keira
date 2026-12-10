@@ -49,6 +49,7 @@ pub mod driver {
     pub static mut MOUSE_SENSITIVITY_Y: i32 = 12;
 
     pub fn set_resolution(width: i32, height: i32) {
+        // SAFETY: Serialized Ring 0 setup updates mouse resolution and sensitivity statics.
         unsafe {
             MOUSE_MAX_X = width;
             MOUSE_MAX_Y = height;
@@ -69,6 +70,7 @@ pub mod driver {
 
     fn mouse_wait(a_type: u8) {
         let mut timeout: u32 = 100_000;
+        // SAFETY: Ring 0 read of PS/2 controller status port 0x64 within a bounded poll loop.
         unsafe {
             if a_type == 0 {
                 while timeout > 0 {
@@ -90,10 +92,12 @@ pub mod driver {
 
     fn mouse_write(cmd: u8) {
         mouse_wait(1);
+        // SAFETY: Ring 0 write of auxiliary-device prefix 0xD4 to port 0x64 after input-ready poll.
         unsafe {
             outb(PS2_COMMAND_PORT, PS2_CMD_WRITE_MOUSE);
         }
         mouse_wait(1);
+        // SAFETY: Ring 0 write of mouse command byte to data port 0x60 after input-ready poll.
         unsafe {
             outb(PS2_DATA_PORT, cmd);
         }
@@ -101,30 +105,36 @@ pub mod driver {
 
     fn mouse_read() -> u8 {
         mouse_wait(0);
+        // SAFETY: Ring 0 read from PS/2 data port 0x60 after polling output-buffer readiness.
         unsafe { inb(PS2_DATA_PORT) }
     }
 
     pub fn init() {
         mouse_wait(1);
+        // SAFETY: Ring 0 PS/2 init writes enable-mouse command 0xA8 to port 0x64 after wait.
         unsafe {
             outb(PS2_COMMAND_PORT, PS2_CMD_ENABLE_MOUSE);
         }
 
         mouse_wait(1);
+        // SAFETY: Ring 0 PS/2 init writes read-config command 0x20 to port 0x64 after wait.
         unsafe {
             outb(PS2_COMMAND_PORT, PS2_CMD_READ_CONFIG);
         }
         mouse_wait(0);
+        // SAFETY: Ring 0 PS/2 init reads controller config byte from port 0x60 after wait.
         let mut status = unsafe { inb(PS2_DATA_PORT) };
 
         status |= 2;
         status &= !0x20;
 
         mouse_wait(1);
+        // SAFETY: Ring 0 PS/2 init writes write-config command 0x60 to port 0x64 after wait.
         unsafe {
             outb(PS2_COMMAND_PORT, PS2_CMD_WRITE_CONFIG);
         }
         mouse_wait(1);
+        // SAFETY: Ring 0 PS/2 init writes updated config byte to port 0x60 after wait.
         unsafe {
             outb(PS2_DATA_PORT, status);
         }
@@ -137,6 +147,7 @@ pub mod driver {
 
         pic::clear_mask(MOUSE_IRQ);
 
+        // SAFETY: Serialized PS/2 init reads `MOUSE_X` and `MOUSE_Y` with no concurrent mutations.
         unsafe {
             vga_draw_mouse(MOUSE_X as u16, MOUSE_Y as u16);
         }
@@ -144,6 +155,7 @@ pub mod driver {
 
     #[no_mangle]
     pub extern "C" fn mouse_handler() {
+        // SAFETY: Ring 0 IRQ12 handler context reads ports 0x64/0x60 and updates mouse state.
         unsafe {
             let status = inb(PS2_STATUS_PORT);
 

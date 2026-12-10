@@ -39,6 +39,7 @@ pub mod discovery {
     pub static mut USB_INITIALIZED: bool = false;
 
     pub fn init() {
+        // SAFETY: Ring 0 scan (`slot < 32`, `func = 0`) uses `addr_of_mut!` and checks count < 8.
         unsafe {
             let controllers = &mut *core::ptr::addr_of_mut!(USB_CONTROLLERS);
             *controllers = [None; 8];

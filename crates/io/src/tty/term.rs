@@ -20,12 +20,14 @@ pub mod session {
         if index > 2 {
             return;
         }
+        // SAFETY: `index <= 2` is checked and `ACTIVE_TTY` writes are serialized.
         unsafe {
             ACTIVE_TTY = index;
         }
     }
 
     pub fn get_active_tty() -> usize {
+        // SAFETY: Plain `usize` read of `ACTIVE_TTY` without creating aliasing references.
         unsafe { ACTIVE_TTY }
     }
 }

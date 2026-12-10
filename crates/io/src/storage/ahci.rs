@@ -31,6 +31,7 @@ pub mod device {
     impl BlockDevice for AhciBlockDevice {
         fn read_sector(&self, sector: u32, buffer: &mut [u8; 512]) -> Result<(), &'static str> {
             let _guard = AHCI_IO_LOCK.lock();
+            // SAFETY: `AHCI_IO_LOCK` serializes slot I/O and `sbuf` is a mapped 4 KiB DMA page.
             unsafe {
                 sata_dma_transfer_slot(self.dev_index, self.port_num, sector, false)?;
                 flush_dma_cache();
@@ -42,6 +43,7 @@ pub mod device {
 
         fn write_sector(&self, sector: u32, buffer: &[u8; 512]) -> Result<(), &'static str> {
             let _guard = AHCI_IO_LOCK.lock();
+            // SAFETY: `AHCI_IO_LOCK` serializes slot I/O and `sbuf` is a mapped 4 KiB DMA page.
             unsafe {
                 let dst = PORT_DMA[self.dev_index].sbuf as *mut u8;
                 core::ptr::copy_nonoverlapping(buffer.as_ptr(), dst, 512);
@@ -65,6 +67,7 @@ pub mod device {
 
         fn flush(&self) -> Result<(), &'static str> {
             let _guard = AHCI_IO_LOCK.lock();
+            // SAFETY: `AHCI_IO_LOCK` serializes access to the AHCI slot and port registers.
             unsafe { sata_flush_cache_slot(self.dev_index, self.port_num) }
         }
     }
@@ -398,6 +401,7 @@ pub mod driver {
     }
 
     pub fn init() -> Result<(), &'static str> {
+        // SAFETY: Ring 0 init maps valid BAR5 MMIO and DMA frames before registering SATA slots.
         unsafe {
             let mut pci_dev = None;
             for i in 0..pci::PCI_DEVICE_COUNT {

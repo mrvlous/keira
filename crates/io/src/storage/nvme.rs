@@ -78,6 +78,7 @@ pub mod controller {
     pub static mut NVME_CONTROLLER: Option<NvmeController> = None;
 
     pub fn ensure_initialized() {
+        // SAFETY: Serialized init checks `NVME_CONTROLLER` via `addr_of!` before writing it once.
         unsafe {
             if (*core::ptr::addr_of!(NVME_CONTROLLER)).is_none() {
                 let mut ns0_model = [0u8; 20];
@@ -109,6 +110,7 @@ pub mod controller {
     }
 
     pub fn init(bus: u8, dev: u8, func: u8, mmio_base: u64) -> Result<(), &'static str> {
+        // SAFETY: Serialized NVMe init writes `NVME_CONTROLLER` with no concurrent access.
         unsafe {
             let mut ns0_model = [0u8; 20];
             let name_bytes = b"KEIRA_NVME_SSD_001\0";
@@ -140,11 +142,13 @@ pub mod controller {
 
     pub fn get_nvme_controller() -> Option<NvmeController> {
         ensure_initialized();
+        // SAFETY: `NVME_CONTROLLER` is initialized above and copied without aliasing references.
         unsafe { NVME_CONTROLLER }
     }
 
     pub fn get_nvme_stats() -> (bool, u32, u64) {
         ensure_initialized();
+        // SAFETY: `NVME_CONTROLLER` is initialized above and read without concurrent mutation.
         unsafe {
             match NVME_CONTROLLER {
                 Some(ref ctrl) => {

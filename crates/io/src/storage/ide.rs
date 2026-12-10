@@ -24,10 +24,12 @@ pub mod device {
 
     impl BlockDevice for IdeBlockDevice {
         fn read_sector(&self, sector: u32, buffer: &mut [u8; 512]) -> Result<(), &'static str> {
+            // SAFETY: Ring 0 serialized block I/O has exclusive access to IDE ports 0x1F0..=0x1F7.
             unsafe { read_sector(sector, buffer) }
         }
 
         fn write_sector(&self, sector: u32, buffer: &[u8; 512]) -> Result<(), &'static str> {
+            // SAFETY: Ring 0 serialized block I/O has exclusive access to IDE ports 0x1F0..=0x1F7.
             unsafe { write_sector(sector, buffer) }
         }
 

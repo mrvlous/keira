@@ -240,6 +240,8 @@ pub mod runtime {
             return Err("Invalid entry count");
         }
 
+        // SAFETY: `lock_alloc()` reserves an exclusive `RINGS` slot; `params_ptr` (if non-null)
+        // is valid for `IoUringParams` and PMM ring frames are 4 KiB before VMM mapping.
         unsafe {
             lock_alloc();
             let mut chosen_slot = None;
@@ -405,6 +407,7 @@ pub mod runtime {
                         None => return false,
                     };
                     while page < page_end {
+                        // SAFETY: Ring 0 page walk uses valid identity-mapped PML4/PT frames.
                         if !unsafe { keira_mem::vmm::is_user_page_mapped(page, require_writable) } {
                             return false;
                         }
@@ -437,6 +440,7 @@ pub mod runtime {
         if slot >= MAX_IO_URING_INSTANCES {
             return Err("Invalid ring descriptor");
         }
+        // SAFETY: `slot` is bounds-checked and `lock_alloc()` serializes ring teardown.
         unsafe {
             lock_alloc();
             if !RINGS[slot].in_use {
@@ -473,6 +477,7 @@ pub mod runtime {
 
     /// Releases any active `io_uring` instances owned by `pid` during task teardown.
     pub fn cleanup_rings_for_pid(pid: usize) {
+        // SAFETY: Serialized Ring 0 task teardown ensures no concurrent `RINGS` use.
         for (slot, ring) in unsafe { RINGS.iter().enumerate() } {
             if ring.in_use && ring.owner_pid == pid {
                 let _ = close_ring(slot as u32);
@@ -513,9 +518,12 @@ pub mod runtime {
                 }
 
                 if fd == 0 {
+                    // SAFETY: `is_valid_user_buf` verified `buf_ptr` covers `len` mapped writable
+                    // user bytes with no address wrap.
                     let dest = unsafe { core::slice::from_raw_parts_mut(buf_ptr, len) };
                     let mut count = 0;
                     while count < len {
+                        // SAFETY: Serialized Ring 0 syscall read consumes from PS/2 input queue.
                         let maybe_ch = unsafe { keira_io::ps2::pop_input_char() };
                         if let Some(ch) = maybe_ch {
                             dest[count] = ch;
@@ -536,6 +544,8 @@ pub mod runtime {
                     return cqe;
                 }
 
+                // SAFETY: `is_valid_user_buf` validated `buf_ptr..+len` and Ring 0 syscall context
+                // serializes access to `CURRENT_TASK_IDX`, `TASKS` and pipe state.
                 unsafe {
                     let task_idx = keira_task::scheduler::CURRENT_TASK_IDX;
                     if let Some(ref mut task) = keira_task::scheduler::TASKS[task_idx] {
@@ -603,6 +613,8 @@ pub mod runtime {
                 }
 
                 if fd == 1 || fd == 2 {
+                    // SAFETY: `is_valid_user_buf` verified `buf_ptr` covers `len` mapped readable
+                    // user bytes with no address wrap.
                     let src = unsafe { core::slice::from_raw_parts(buf_ptr, len) };
                     if let Ok(s) = core::str::from_utf8(src) {
                         keira_io::vga::print_str(s);
@@ -615,6 +627,8 @@ pub mod runtime {
                     return cqe;
                 }
 
+                // SAFETY: `is_valid_user_buf` validated `buf_ptr..+len` and Ring 0 syscall context
+                // serializes access to `CURRENT_TASK_IDX`, `TASKS` and pipe state.
                 unsafe {
                     let task_idx = keira_task::scheduler::CURRENT_TASK_IDX;
                     if let Some(ref mut task) = keira_task::scheduler::TASKS[task_idx] {
@@ -665,6 +679,7 @@ pub mod runtime {
                 cqe.res = -9; // -EBADF
             }
             IORING_OP_FSYNC => {
+                // SAFETY: Ring 0 syscall context serializes `SECTOR_CACHE` access during flush.
                 unsafe {
                     let _ = keira_fs::flush_dirty_sectors();
                 }
@@ -672,6 +687,8 @@ pub mod runtime {
             }
             IORING_OP_CLOSE => {
                 let fd = sqe.fd;
+                // SAFETY: Ring 0 syscall context serializes access to `CURRENT_TASK_IDX`,
+                // `TASKS`, socket, pipe and file-lock tables during fd close.
                 unsafe {
                     let task_idx = keira_task::scheduler::CURRENT_TASK_IDX;
                     if let Some(ref mut task) = keira_task::scheduler::TASKS[task_idx] {
@@ -729,6 +746,8 @@ pub mod runtime {
             return Err("Invalid ring descriptor");
         }
 
+        // SAFETY: `slot` is bounds-checked and masked `sqe_idx`/`cqe_idx` fit within the
+        // 4 KiB `sq_frame` and `cq_frame` pages of the active ring.
         unsafe {
             let ring = &mut RINGS[slot];
             if !ring.in_use {
@@ -794,6 +813,7 @@ pub mod runtime {
 
     pub fn get_ring(id: u32) -> Option<&'static IoUringRing> {
         if (id as usize) < MAX_IO_URING_INSTANCES {
+            // SAFETY: `id` is bounds-checked (`< MAX_IO_URING_INSTANCES`) without aliasing writes.
             unsafe {
                 if RINGS[id as usize].in_use {
                     return Some(&RINGS[id as usize]);
@@ -805,6 +825,7 @@ pub mod runtime {
 
     pub fn get_ring_mut(id: u32) -> Option<&'static mut IoUringRing> {
         if (id as usize) < MAX_IO_URING_INSTANCES {
+            // SAFETY: `id` is bounds-checked (`< MAX_IO_URING_INSTANCES`) with exclusive access.
             unsafe {
                 if RINGS[id as usize].in_use {
                     return Some(&mut RINGS[id as usize]);

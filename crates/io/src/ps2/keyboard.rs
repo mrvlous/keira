@@ -48,6 +48,7 @@ pub mod driver {
 
     #[no_mangle]
     pub extern "C" fn keyboard_handler() {
+        // SAFETY: Ring 0 IRQ1 handler reads port 0x60, queues key and calls FFI handler.
         unsafe {
             let scancode = inb(KBD_DATA_PORT);
 

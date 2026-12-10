@@ -19,12 +19,14 @@ pub mod ecam {
     pub static mut PCIE_INITIALIZED: bool = false;
 
     pub fn init() {
+        // SAFETY: Sets `PCIE_INITIALIZED` during serialized Ring 0 PCIe initialization.
         unsafe {
             PCIE_INITIALIZED = true;
         }
     }
 
     pub fn read_config_u32(bus: u8, dev: u8, func: u8, offset: u16) -> u32 {
+        // SAFETY: Reads mapped ECAM MMIO at `PCIE_ECAM_BASE` for caller-aligned `offset`.
         unsafe {
             let addr = PCIE_ECAM_BASE
                 | ((bus as u64) << 20)
@@ -40,6 +42,7 @@ pub mod msi {
     use crate::bus::pci::{pci_read_config_u32, pci_write_config_u32};
 
     pub fn find_msi_capability(bus: u8, dev: u8, func: u8) -> Option<u8> {
+        // SAFETY: Ring 0 PCI CF8/CFC reads with 4-byte-aligned `cap_ptr` (`& 0xFC`) and 48-hop cap.
         unsafe {
             let status_cmd = pci_read_config_u32(bus, dev, func, 0x04);
             let status = (status_cmd >> 16) as u16;
@@ -83,6 +86,7 @@ pub mod msi {
         let cap_ptr = find_msi_capability(bus, dev, func)
             .ok_or("Device does not support PCI MSI capability")?;
 
+        // SAFETY: `cap_ptr` is a verified MSI capability; Ring 0 CF8/CFC writes set LAPIC MSI.
         unsafe {
             let cap_hdr = pci_read_config_u32(bus, dev, func, cap_ptr);
             let msg_ctrl = ((cap_hdr >> 16) & 0xFFFF) as u16;

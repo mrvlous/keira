@@ -132,6 +132,7 @@ pub mod scanner {
     use super::device::{PciDevice, PCI_DEVICES, PCI_DEVICE_COUNT};
 
     pub fn init() {
+        // SAFETY: Ring 0 scan with slot < 32, func < 8, exclusive CF8/CFC access and count < 32.
         unsafe {
             PCI_DEVICE_COUNT = 0;
             PCI_DEVICES = [None; 32];

@@ -75,6 +75,7 @@ pub mod device {
                 return Err("Ramdisk Read: Invalid frame address");
             }
 
+            // SAFETY: Checked `frame_idx` and `sector_offset` span 512 readable bytes.
             unsafe {
                 let src = (frame_addr + sector_offset as u64) as *const u8;
                 core::ptr::copy_nonoverlapping(src, buffer.as_mut_ptr(), 512);
@@ -100,6 +101,7 @@ pub mod device {
                 return Err("Ramdisk Write: Invalid frame address");
             }
 
+            // SAFETY: Checked `frame_idx` and `sector_offset` span 512 writable bytes.
             unsafe {
                 let dst = (frame_addr + sector_offset as u64) as *mut u8;
                 core::ptr::copy_nonoverlapping(buffer.as_ptr(), dst, 512);
@@ -133,6 +135,7 @@ pub mod format {
 
         free_current_ramdisk();
 
+        // SAFETY: `frames_needed <= MAX_RAMDISK_FRAMES` and each PMM frame is 4096 writable bytes.
         unsafe {
             RAM_DEVICE.frame_count = 0;
             for _ in 0..frames_needed {
@@ -153,6 +156,7 @@ pub mod format {
     }
 
     pub fn free_current_ramdisk() {
+        // SAFETY: Frees each non-zero PMM frame in `0..frame_count` once during serialized reset.
         unsafe {
             for i in 0..RAM_DEVICE.frame_count {
                 if RAM_DEVICE.frames[i] != 0 {
