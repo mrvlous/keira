@@ -40,6 +40,7 @@ pub mod cache {
     pub static mut CACHE_EVICTIONS: u64 = 0;
 
     pub fn get_sector_cache_stats() -> (u64, u64, u64, usize) {
+        // SAFETY: Reads `SECTOR_CACHE` and stats with no concurrent FAT sector mutations.
         unsafe {
             let active = SECTOR_CACHE.iter().filter(|e| e.valid).count();
             (CACHE_HITS, CACHE_MISSES, CACHE_EVICTIONS, active)

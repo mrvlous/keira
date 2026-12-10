@@ -19,6 +19,7 @@ use core::fmt::Write;
 
 /// Reads formatted Netfilter rule tables in canonical iptables-save format.
 pub fn read_ip_tables_rules(buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `NET_IPTABLES_HOOK` is registered once at network init before ProcFS reads.
     if let Some(hook) = unsafe { NET_IPTABLES_HOOK } {
         return Ok(hook(buf));
     }

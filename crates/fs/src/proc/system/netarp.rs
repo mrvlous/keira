@@ -19,6 +19,7 @@ use core::fmt::Write;
 
 /// Reads formatted ARP neighbor cache table into destination buffer.
 pub fn read_net_arp(buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `NET_ARP_HOOK` is registered once at network init before ProcFS reads.
     if let Some(hook) = unsafe { NET_ARP_HOOK } {
         return Ok(hook(buf));
     }

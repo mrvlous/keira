@@ -27,6 +27,7 @@ pub mod node {
             FilesystemType::Dev => Err("VFS Error: DevFS nodes are static"),
             FilesystemType::Tmpfs => crate::vfs::mount::tmpfs::create_file(clean_path),
             FilesystemType::Ext4 => crate::ext4::ext4_create_file(clean_path),
+            // SAFETY: VFS FAT dispatch assumes serialized access to `VOLUME` and sector cache.
             FilesystemType::Fat => unsafe { fat::create_file(clean_path) },
         };
         if res.is_ok() {
@@ -48,6 +49,7 @@ pub mod node {
             FilesystemType::Dev => Err("VFS Error: DevFS nodes cannot be removed"),
             FilesystemType::Tmpfs => crate::vfs::mount::tmpfs::remove_entry(clean_path),
             FilesystemType::Ext4 => crate::ext4::ext4_remove_entry(clean_path),
+            // SAFETY: VFS FAT dispatch assumes serialized access to `VOLUME` and sector cache.
             FilesystemType::Fat => unsafe { fat::remove_entry(clean_path) },
         }
     }
@@ -60,6 +62,7 @@ pub mod node {
             FilesystemType::Dev => Err("VFS Error: DevFS is read-only"),
             FilesystemType::Tmpfs => crate::vfs::mount::tmpfs::create_dir(clean_path),
             FilesystemType::Ext4 => crate::ext4::ext4_create_dir(clean_path),
+            // SAFETY: VFS FAT dispatch assumes serialized access to `VOLUME` and sector cache.
             FilesystemType::Fat => unsafe { fat::create_dir(clean_path) },
         };
         if res.is_ok() {
@@ -92,6 +95,7 @@ pub mod node {
             }
             FilesystemType::Tmpfs => crate::vfs::mount::tmpfs::exists(clean_path),
             FilesystemType::Ext4 => clean_path.is_empty() || crate::ext4::ext4_exists(clean_path),
+            // SAFETY: `VOLUME` is checked before serialized FAT path resolution and entry lookup.
             FilesystemType::Fat => unsafe {
                 if fat::VOLUME.is_none() {
                     return tar::exists(clean_path);
@@ -135,6 +139,7 @@ pub mod node {
             FilesystemType::Dev => clean_path.is_empty(),
             FilesystemType::Tmpfs => crate::vfs::mount::tmpfs::is_dir(clean_path),
             FilesystemType::Ext4 => clean_path.is_empty() || crate::ext4::ext4_is_dir(clean_path),
+            // SAFETY: `VOLUME` is checked before serialized FAT path resolution and entry lookup.
             FilesystemType::Fat => unsafe {
                 if fat::VOLUME.is_none() {
                     return clean_path.is_empty();
@@ -165,6 +170,7 @@ pub mod node {
         let (clean_path, fs_type) = route_path(actual_path);
         match fs_type {
             FilesystemType::Initrd => tar::get_file_size(clean_path),
+            // SAFETY: `VOLUME` is checked before serialized FAT metadata lookup via sector cache.
             FilesystemType::Fat => unsafe {
                 if fat::VOLUME.is_none() {
                     tar::get_file_size(clean_path)
@@ -458,6 +464,7 @@ pub mod read {
         let (clean_path, fs_type) = route_path(actual_path);
         match fs_type {
             FilesystemType::Initrd => tar::read_file_content(clean_path, buf),
+            // SAFETY: `VOLUME` is checked before serialized FAT cluster read into `buf`.
             FilesystemType::Fat => unsafe {
                 if fat::VOLUME.is_none() {
                     tar::read_file_content(clean_path, buf)
@@ -468,6 +475,7 @@ pub mod read {
             FilesystemType::Tmpfs => crate::vfs::mount::tmpfs::read_file(clean_path, buf),
             FilesystemType::Ext4 => crate::ext4::ext4_read_file(clean_path, buf),
             FilesystemType::Proc => crate::proc::read_proc_file(clean_path, buf),
+            // SAFETY: `buf` is a valid mutable slice and DevFS drivers are initialized.
             FilesystemType::Dev => unsafe { crate::dev::read_dev_node(clean_path, buf) },
         }
     }
@@ -505,6 +513,7 @@ pub mod read {
         let (clean_path, fs_type) = route_path(actual_path);
         match fs_type {
             FilesystemType::Initrd => tar::read_file_offset(clean_path, offset, buf),
+            // SAFETY: `VOLUME` is checked before serialized FAT offset read into `buf`.
             FilesystemType::Fat => unsafe {
                 if fat::VOLUME.is_none() {
                     tar::read_file_offset(clean_path, offset, buf)
@@ -596,6 +605,7 @@ pub mod symlink {
                 crate::vfs::mount::tmpfs::exists(routed_path)
             }
             crate::vfs::types::FilesystemType::Ext4 => crate::ext4::ext4_exists(routed_path),
+            // SAFETY: VFS FAT dispatch assumes serialized access to `VOLUME` and sector cache.
             crate::vfs::types::FilesystemType::Fat => unsafe {
                 if let Ok((dir_cluster, name)) = crate::fat::resolve_path(routed_path) {
                     if name.is_empty() {
@@ -762,9 +772,11 @@ pub mod write {
         match fs_type {
             FilesystemType::Initrd => Err("VFS Error: Initrd is read-only"),
             FilesystemType::Proc => Err("VFS Error: ProcFS is read-only"),
+            // SAFETY: `content` is a valid readable slice and DevFS drivers are initialized.
             FilesystemType::Dev => unsafe { crate::dev::write_dev_node(clean_path, content) },
             FilesystemType::Tmpfs => crate::vfs::mount::tmpfs::write_file(clean_path, content),
             FilesystemType::Ext4 => crate::ext4::ext4_write_file(clean_path, content),
+            // SAFETY: VFS FAT dispatch assumes serialized access to `VOLUME` and sector cache.
             FilesystemType::Fat => unsafe {
                 fat::write_file_content(clean_path, content)?;
                 Ok(content.len())
@@ -791,6 +803,7 @@ pub mod write {
             FilesystemType::Ext4 => {
                 crate::ext4::ext4_write_file_offset(clean_path, offset, content)
             }
+            // SAFETY: VFS FAT dispatch assumes serialized access to `VOLUME` and sector cache.
             FilesystemType::Fat => unsafe { fat::write_file_offset(clean_path, offset, content) },
         }
     }

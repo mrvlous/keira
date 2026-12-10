@@ -19,6 +19,7 @@ use core::fmt::Write;
 
 /// Reads formatted active RAW socket table into destination buffer.
 pub fn read_net_raw(buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `NET_RAW_HOOK` is registered once at network init before ProcFS reads.
     if let Some(hook) = unsafe { NET_RAW_HOOK } {
         return Ok(hook(buf));
     }

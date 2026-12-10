@@ -18,6 +18,7 @@ use crate::ext4::superblock::{read_block_4k, write_block_4k, MOUNTED_EXT4};
 
 /// Allocate a single free 4 KiB physical block across EXT4 block groups and zero it.
 pub fn alloc_data_block() -> Result<u64, &'static str> {
+    // SAFETY: Callers in `ext4::ops` hold `EXT4_LOCK` while reading `MOUNTED_EXT4`.
     let (groups_count, blocks_per_group, total_blocks, first_data) = unsafe {
         let m = MOUNTED_EXT4.as_ref().ok_or("EXT4: Volume not mounted")?;
         (
@@ -53,6 +54,7 @@ pub fn alloc_data_block() -> Result<u64, &'static str> {
                 bgd.bg_free_blocks_count_lo = bgd.bg_free_blocks_count_lo.saturating_sub(1);
                 write_group_desc(group, &bgd)?;
 
+                // SAFETY: Callers in `ext4::ops` hold `EXT4_LOCK` while updating `MOUNTED_EXT4`.
                 unsafe {
                     if let Some(ref mut m) = MOUNTED_EXT4 {
                         m.superblock.free_blocks_count_lo =
@@ -74,6 +76,7 @@ pub fn alloc_data_block() -> Result<u64, &'static str> {
 
 /// Release a previously allocated 4 KiB physical block back to its block bitmap.
 pub fn free_data_block(phys_block: u64) -> Result<(), &'static str> {
+    // SAFETY: Callers in `ext4::ops` hold `EXT4_LOCK` while reading `MOUNTED_EXT4`.
     let (blocks_per_group, first_data, total_blocks) = unsafe {
         let m = MOUNTED_EXT4.as_ref().ok_or("EXT4: Volume not mounted")?;
         (
@@ -105,6 +108,7 @@ pub fn free_data_block(phys_block: u64) -> Result<(), &'static str> {
         write_block_4k(bgd.bg_block_bitmap_lo as u64, &bmp)?;
         bgd.bg_free_blocks_count_lo = bgd.bg_free_blocks_count_lo.saturating_add(1);
         write_group_desc(group, &bgd)?;
+        // SAFETY: Callers in `ext4::ops` hold `EXT4_LOCK` while updating `MOUNTED_EXT4`.
         unsafe {
             if let Some(ref mut m) = MOUNTED_EXT4 {
                 m.superblock.free_blocks_count_lo =
@@ -119,6 +123,7 @@ pub fn free_data_block(phys_block: u64) -> Result<(), &'static str> {
 
 /// Allocate a free EXT4 inode number, reserving reserved system inodes in group 0.
 pub fn alloc_inode(is_dir: bool) -> Result<u32, &'static str> {
+    // SAFETY: Callers in `ext4::ops` hold `EXT4_LOCK` while reading `MOUNTED_EXT4`.
     let (groups_count, inodes_per_group, first_ino) = unsafe {
         let m = MOUNTED_EXT4.as_ref().ok_or("EXT4: Volume not mounted")?;
         (
@@ -156,6 +161,7 @@ pub fn alloc_inode(is_dir: bool) -> Result<u32, &'static str> {
                 }
                 write_group_desc(group, &bgd)?;
 
+                // SAFETY: Callers in `ext4::ops` hold `EXT4_LOCK` while updating `MOUNTED_EXT4`.
                 unsafe {
                     if let Some(ref mut m) = MOUNTED_EXT4 {
                         m.superblock.free_inodes_count =
@@ -175,6 +181,7 @@ pub fn alloc_inode(is_dir: bool) -> Result<u32, &'static str> {
 
 /// Release a previously allocated EXT4 inode back to its inode bitmap.
 pub fn free_inode(inode_num: u32, is_dir: bool) -> Result<(), &'static str> {
+    // SAFETY: Callers in `ext4::ops` hold `EXT4_LOCK` while reading `MOUNTED_EXT4`.
     let (inodes_per_group, total_inodes) = unsafe {
         let m = MOUNTED_EXT4.as_ref().ok_or("EXT4: Volume not mounted")?;
         (m.superblock.inodes_per_group, m.superblock.inodes_count)
@@ -204,6 +211,7 @@ pub fn free_inode(inode_num: u32, is_dir: bool) -> Result<(), &'static str> {
             bgd.bg_used_dirs_count_lo = bgd.bg_used_dirs_count_lo.saturating_sub(1);
         }
         write_group_desc(group, &bgd)?;
+        // SAFETY: Callers in `ext4::ops` hold `EXT4_LOCK` while updating `MOUNTED_EXT4`.
         unsafe {
             if let Some(ref mut m) = MOUNTED_EXT4 {
                 m.superblock.free_inodes_count = m.superblock.free_inodes_count.saturating_add(1);

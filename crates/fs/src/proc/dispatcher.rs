@@ -158,25 +158,32 @@ pub mod read {
             "sys/kernel/randomize_va_space" => read_randomize_va_space(buf),
             _ => {
                 let (target_pid, sub) = if node == "self/status" {
+                    // SAFETY: `CURRENT_PID_HOOK` is registered once at scheduler init.
                     let pid = unsafe { CURRENT_PID_HOOK.map(|f| f()).unwrap_or(0) };
                     (pid, "status")
                 } else if node == "self/cmdline" {
+                    // SAFETY: `CURRENT_PID_HOOK` is registered once at scheduler init.
                     let pid = unsafe { CURRENT_PID_HOOK.map(|f| f()).unwrap_or(0) };
                     (pid, "cmdline")
                 } else if node == "self/stat" {
+                    // SAFETY: `CURRENT_PID_HOOK` is registered once at scheduler init.
                     let pid = unsafe { CURRENT_PID_HOOK.map(|f| f()).unwrap_or(0) };
                     (pid, "stat")
                 } else if node == "self/statm" {
+                    // SAFETY: `CURRENT_PID_HOOK` is registered once at scheduler init.
                     let pid = unsafe { CURRENT_PID_HOOK.map(|f| f()).unwrap_or(0) };
                     (pid, "statm")
                 } else if node == "self/limits" {
+                    // SAFETY: `CURRENT_PID_HOOK` is registered once at scheduler init.
                     let pid = unsafe { CURRENT_PID_HOOK.map(|f| f()).unwrap_or(0) };
                     (pid, "limits")
                 } else if node == "self/maps" {
+                    // SAFETY: `CURRENT_PID_HOOK` is registered once at scheduler init.
                     let pid = unsafe { CURRENT_PID_HOOK.map(|f| f()).unwrap_or(0) };
                     (pid, "maps")
                 } else if let Some((pid_str, sub)) = node.split_once('/') {
                     let pid = if pid_str == "self" {
+                        // SAFETY: `CURRENT_PID_HOOK` is registered once at scheduler init.
                         unsafe { CURRENT_PID_HOOK.map(|f| f()).unwrap_or(0) }
                     } else {
                         pid_str

@@ -56,6 +56,7 @@ pub mod parser {
         let (mut sb, raw_sb) =
             probe_device_ext4(dev).ok_or("EXT4: Invalid superblock magic on device")?;
         sb.mount_count = sb.mount_count.saturating_add(1);
+        // SAFETY: Mount initialization runs before concurrent EXT4 I/O on the target device.
         unsafe {
             MOUNTED_EXT4 = Some(Ext4MountState {
                 device_id: 2,
@@ -74,6 +75,7 @@ pub mod parser {
 
     /// Probe storage devices for an EXT4 volume or fall back to in-memory metadata state.
     pub fn init() -> Result<(), &'static str> {
+        // SAFETY: Called during mount setup or under `EXT4_LOCK` to initialize `MOUNTED_EXT4`.
         unsafe {
             for candidate in EXT4_PROBE_CANDIDATES {
                 if let Some(dev) = get_device(candidate) {
@@ -115,6 +117,7 @@ pub mod parser {
 
     /// Return whether an active on-disk EXT4 block volume is mounted.
     pub fn is_disk_mounted() -> bool {
+        // SAFETY: `MOUNTED_EXT4` is read under `EXT4_LOCK` or during serialized mount checks.
         unsafe {
             matches!(
                 MOUNTED_EXT4,
@@ -125,6 +128,7 @@ pub mod parser {
 
     /// Retrieve active EXT4 backing block device reference if mounted.
     pub fn active_ext4_device() -> Option<&'static dyn BlockDevice> {
+        // SAFETY: `MOUNTED_EXT4` is initialized at mount and read under `EXT4_LOCK`.
         unsafe {
             match MOUNTED_EXT4 {
                 Some(ref m) if m.disk_backed => get_device(m.device_name),
@@ -144,6 +148,7 @@ pub mod parser {
             let off = (i as usize) * 512;
             out[off..off + 512].copy_from_slice(&sec);
         }
+        // SAFETY: Callers serialize EXT4 block I/O with `EXT4_LOCK` while updating `total_reads`.
         unsafe {
             if let Some(ref mut m) = MOUNTED_EXT4 {
                 m.total_reads = m.total_reads.saturating_add(8);
@@ -163,6 +168,7 @@ pub mod parser {
             sec.copy_from_slice(&data[off..off + 512]);
             dev.write_sector(base_lba + i, &sec)?;
         }
+        // SAFETY: Callers serialize EXT4 block I/O with `EXT4_LOCK` while updating `total_writes`.
         unsafe {
             if let Some(ref mut m) = MOUNTED_EXT4 {
                 m.total_writes = m.total_writes.saturating_add(8);
@@ -177,6 +183,7 @@ pub mod parser {
             Some(d) => d,
             None => return Ok(()),
         };
+        // SAFETY: `sync_filesystem` holds `EXT4_LOCK` for exclusive access to `MOUNTED_EXT4`.
         unsafe {
             let state = match MOUNTED_EXT4 {
                 Some(ref mut m) if m.disk_backed => m,
@@ -200,11 +207,13 @@ pub mod parser {
 
     /// Return a copy of the active EXT4 superblock if mounted.
     pub fn get_ext4_superblock() -> Option<Ext4Superblock> {
+        // SAFETY: Callers hold `EXT4_LOCK` or run single-threaded when reading `MOUNTED_EXT4`.
         unsafe { MOUNTED_EXT4.as_ref().map(|m| m.superblock) }
     }
 
     /// Initialize if needed and retrieve `(mounted, inodes, blocks, total_mb, free_mb)`.
     pub fn get_ext4_stats() -> (bool, u32, u32, u64, u64) {
+        // SAFETY: Caller ensures no concurrent mount mutation while reading `MOUNTED_EXT4` stats.
         unsafe {
             if MOUNTED_EXT4.is_none() {
                 let _ = init();

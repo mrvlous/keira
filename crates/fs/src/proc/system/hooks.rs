@@ -51,6 +51,7 @@ pub static mut NET_WIRELESS_HOOK: Option<NetTelemetryProvider> = None;
 
 /// Registers live UNIX domain socket introspection hook.
 pub fn register_unix_net_hook(unix_hook: Option<NetTelemetryProvider>) {
+    // SAFETY: Registered during single-threaded network init before ProcFS reads.
     unsafe {
         NET_UNIX_HOOK = unix_hook;
     }
@@ -58,6 +59,7 @@ pub fn register_unix_net_hook(unix_hook: Option<NetTelemetryProvider>) {
 
 /// Registers live wireless interface introspection hook.
 pub fn register_wireless_net_hook(wireless_hook: Option<NetTelemetryProvider>) {
+    // SAFETY: Registered during single-threaded network init before ProcFS reads.
     unsafe {
         NET_WIRELESS_HOOK = wireless_hook;
     }
@@ -79,6 +81,7 @@ pub struct NetProcHooks {
 
 /// Registers live network subsystem callback hooks for dynamic bare-metal introspection.
 pub fn register_net_hooks(hooks: NetProcHooks) {
+    // SAFETY: Registered during single-threaded network init before ProcFS reads.
     unsafe {
         if hooks.route.is_some() {
             NET_ROUTE_HOOK = hooks.route;
@@ -118,6 +121,7 @@ pub static mut ASLR_POLICY_HOOK: Option<AslrPolicyProvider> = None;
 
 /// Registers live ASLR policy hook for ProcFS reflection.
 pub fn register_aslr_hook(hook: Option<AslrPolicyProvider>) {
+    // SAFETY: Registered during single-threaded scheduler init before ProcFS reads.
     unsafe {
         ASLR_POLICY_HOOK = hook;
     }
@@ -131,6 +135,7 @@ pub static mut WAITQUEUE_HOOK: Option<WaitQueueTelemetryProvider> = None;
 
 /// Registers live wait queue introspection hook.
 pub fn register_waitqueue_hook(hook: WaitQueueTelemetryProvider) {
+    // SAFETY: Registered during single-threaded scheduler init before ProcFS reads.
     unsafe {
         WAITQUEUE_HOOK = Some(hook);
     }
@@ -144,6 +149,7 @@ pub static mut WORKQUEUES_HOOK: Option<WorkQueueTelemetryProvider> = None;
 
 /// Registers live workqueue introspection hook.
 pub fn register_workqueues_hook(hook: WorkQueueTelemetryProvider) {
+    // SAFETY: Registered during single-threaded scheduler init before ProcFS reads.
     unsafe {
         WORKQUEUES_HOOK = Some(hook);
     }

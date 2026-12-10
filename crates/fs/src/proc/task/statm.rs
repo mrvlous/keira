@@ -17,6 +17,7 @@ use super::hooks::TASK_STATM_HOOK;
 
 /// Reads task memory page metrics for the given process ID into the buffer.
 pub fn read_task_statm(pid: usize, buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `TASK_STATM_HOOK` is registered once at scheduler init before ProcFS reads.
     if let Some(hook) = unsafe { TASK_STATM_HOOK } {
         if let Some(bytes) = hook(pid, buf) {
             return Ok(bytes);

@@ -293,6 +293,7 @@ pub mod table {
                 if (flags & MS_REMOUNT) != 0 {
                     entry.flags = flags;
                     entry.fs_type = fs_type;
+                    // SAFETY: `MOUNT_TABLE` is locked; `dcache_clear` locks `DENTRY_CACHE_LOCK`.
                     unsafe {
                         crate::cache::dcache_clear();
                     }
@@ -312,6 +313,7 @@ pub mod table {
                 entry.target[..clean_target.len()].copy_from_slice(clean_target.as_bytes());
                 entry.fs_type = fs_type;
                 entry.flags = flags;
+                // SAFETY: `MOUNT_TABLE` is locked and `dcache_clear` acquires `DENTRY_CACHE_LOCK`.
                 unsafe {
                     crate::cache::dcache_clear();
                 }
@@ -338,12 +340,14 @@ pub mod table {
                 if entry.fs_type == FilesystemType::Tmpfs {
                     super::tmpfs::clear_all();
                 } else if entry.fs_type == FilesystemType::Ext4 {
+                    // SAFETY: `MOUNT_TABLE` is locked while `kflushd_step` flushes dirty pages.
                     unsafe {
                         let _ = crate::cache::kflushd_step();
                     }
                     let _ = crate::ext4::sync_filesystem();
                 }
                 entry.is_active = false;
+                // SAFETY: `MOUNT_TABLE` is locked and `dcache_clear` acquires `DENTRY_CACHE_LOCK`.
                 unsafe {
                     crate::cache::dcache_clear();
                 }

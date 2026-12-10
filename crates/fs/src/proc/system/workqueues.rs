@@ -20,6 +20,7 @@ use crate::proc::writer::BufWriter;
 
 /// Reads deferred work queue execution telemetry into the destination buffer.
 pub fn read_workqueues(buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `WORKQUEUES_HOOK` is registered once at scheduler init before ProcFS reads.
     if let Some(hook) = unsafe { WORKQUEUES_HOOK } {
         let written = hook(buf);
         return Ok(written);

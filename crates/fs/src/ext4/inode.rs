@@ -157,6 +157,7 @@ pub mod lookup {
         if inode_num == 0 {
             return false;
         }
+        // SAFETY: Reads `MOUNTED_EXT4.superblock.inodes_count` which is immutable after mount.
         unsafe {
             if let Some(ref m) = MOUNTED_EXT4 {
                 inode_num <= m.superblock.inodes_count
@@ -354,6 +355,7 @@ pub mod lookup {
             let off15 = (15 - 1) * 256;
             write_inode_to_bytes(&ver_txt, &mut temp_block[off15..off15 + 256]);
 
+            // SAFETY: `INODE_INIT_LOCK` is held and `INODE_INIT_DONE` guards one-time write.
             unsafe {
                 INODE_TABLE_BLOCK.copy_from_slice(&temp_block);
             }
@@ -370,6 +372,7 @@ pub mod lookup {
         ensure_inode_table_initialized();
 
         let offset = (inode_num.saturating_sub(1) as usize) * 256;
+        // SAFETY: `ensure_inode_table_initialized` guarantees `INODE_TABLE_BLOCK` is ready.
         unsafe {
             if offset + 256 <= INODE_TABLE_BLOCK.len() {
                 parse_inode_from_bytes(&INODE_TABLE_BLOCK[offset..offset + 256])

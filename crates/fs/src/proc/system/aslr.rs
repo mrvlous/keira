@@ -17,6 +17,7 @@ use super::hooks::ASLR_POLICY_HOOK;
 
 /// Synthesizes the Linux-compatible `/proc/sys/kernel/randomize_va_space` content.
 pub fn read_randomize_va_space(buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `ASLR_POLICY_HOOK` is registered once at scheduler init before ProcFS reads.
     let policy = unsafe { ASLR_POLICY_HOOK.map(|f| f()).unwrap_or(2) };
     let content = match policy {
         0 => "0\n",

@@ -186,6 +186,7 @@ pub fn ext4_remove_entry(path: &str) -> Result<(), &'static str> {
     let (parent_path, name) = split_parent_and_name(path)?;
     let (_, parent_ino, mut parent_inode) = disk_lookup_path(parent_path)?;
 
+    // SAFETY: `EXT4_LOCK` serializes EXT4 ops while `invalidate_inode` locks `PAGE_CACHE_LOCK`.
     unsafe {
         invalidate_inode(EXT4_CACHE_DEV_ID, target_ino);
     }
@@ -238,6 +239,7 @@ pub fn ext4_read_file_offset(
         let page_off = (pos % PAGE_SIZE as u64) as usize;
         let chunk = core::cmp::min(PAGE_SIZE - page_off, total_to_read - read_done);
 
+        // SAFETY: `EXT4_LOCK` serializes EXT4 ops and helpers lock `PAGE_CACHE_LOCK`.
         unsafe {
             if find_page_index(EXT4_CACHE_DEV_ID, ino, page_idx).is_none() {
                 blk_buf.fill(0);
@@ -309,6 +311,7 @@ fn ext4_write_file_offset_locked(
         let page_off = (pos % PAGE_SIZE as u64) as usize;
         let chunk = core::cmp::min(PAGE_SIZE - page_off, content.len() - written);
 
+        // SAFETY: Callers hold `EXT4_LOCK` and helpers lock `PAGE_CACHE_LOCK`.
         unsafe {
             if find_page_index(EXT4_CACHE_DEV_ID, ino, page_idx).is_none()
                 && (page_off > 0 || chunk < PAGE_SIZE)
@@ -372,6 +375,7 @@ pub fn ext4_write_file(path: &str, content: &[u8]) -> Result<usize, &'static str
     } else {
         let (_, ino, mut inode) = disk_lookup_path(path)?;
         if inode.file_size() > content.len() as u64 {
+            // SAFETY: `EXT4_LOCK` is held and `invalidate_inode` locks `PAGE_CACHE_LOCK`.
             unsafe {
                 invalidate_inode(EXT4_CACHE_DEV_ID, ino);
             }

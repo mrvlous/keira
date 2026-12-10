@@ -184,6 +184,7 @@ pub mod lookup {
     static mut DIR_INITIALIZED: bool = false;
 
     pub fn ensure_dir_initialized() {
+        // SAFETY: `DIR_INITIALIZED` prevents re-initialization; callers serialize init calls.
         unsafe {
             if DIR_INITIALIZED {
                 return;
@@ -231,6 +232,7 @@ pub mod lookup {
 
     pub fn get_dir_entries(inode_num: u32) -> Option<&'static [Ext4DirEntry]> {
         ensure_dir_initialized();
+        // SAFETY: `ensure_dir_initialized` populates both entry arrays and bounded counts once.
         unsafe {
             match inode_num {
                 2 => Some(&PARSED_ROOT_ENTRIES[..PARSED_ROOT_COUNT]),

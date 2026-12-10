@@ -69,6 +69,7 @@ pub static mut TASK_MAPS_HOOK: Option<TaskMapsProvider> = None;
 
 /// Checks whether a task with the specified PID is currently active in the scheduler.
 pub fn task_exists(pid: usize) -> bool {
+    // SAFETY: `TASK_EXISTS_HOOK` is registered once at scheduler init before ProcFS queries.
     unsafe {
         if let Some(hook) = TASK_EXISTS_HOOK {
             hook(pid)
@@ -80,6 +81,7 @@ pub fn task_exists(pid: usize) -> bool {
 
 /// Enumerates all active task PIDs into the provided buffer, returning the total count.
 pub fn get_active_pids(out_pids: &mut [usize]) -> usize {
+    // SAFETY: `TASK_LIST_HOOK` is registered once at scheduler init before ProcFS queries.
     unsafe { TASK_LIST_HOOK.map(|f| f(out_pids)).unwrap_or(0) }
 }
 
@@ -89,6 +91,7 @@ pub fn register_task_hooks(
     cmdline_hook: TaskCmdlineProvider,
     curr_pid_hook: CurrentPidProvider,
 ) {
+    // SAFETY: Registered during single-threaded scheduler init before ProcFS reads.
     unsafe {
         TASK_STATUS_HOOK = Some(status_hook);
         TASK_CMDLINE_HOOK = Some(cmdline_hook);
@@ -103,6 +106,7 @@ pub fn register_extended_task_hooks(
     exists_hook: TaskExistsProvider,
     list_hook: TaskListProvider,
 ) {
+    // SAFETY: Registered during single-threaded scheduler init before ProcFS reads.
     unsafe {
         TASK_STAT_HOOK = Some(stat_hook);
         TASK_STATM_HOOK = Some(statm_hook);
@@ -113,6 +117,7 @@ pub fn register_extended_task_hooks(
 
 /// Registers callback hook for task resource limits inspection.
 pub fn register_task_limits_hook(limits_hook: TaskLimitsProvider) {
+    // SAFETY: Registered during single-threaded scheduler init before ProcFS reads.
     unsafe {
         TASK_LIMITS_HOOK = Some(limits_hook);
     }
@@ -120,6 +125,7 @@ pub fn register_task_limits_hook(limits_hook: TaskLimitsProvider) {
 
 /// Registers callback hook for task virtual memory maps inspection.
 pub fn register_task_maps_hook(maps_hook: TaskMapsProvider) {
+    // SAFETY: Registered during single-threaded scheduler init before ProcFS reads.
     unsafe {
         TASK_MAPS_HOOK = Some(maps_hook);
     }

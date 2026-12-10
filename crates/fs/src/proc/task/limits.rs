@@ -17,6 +17,7 @@ use super::hooks::TASK_LIMITS_HOOK;
 
 /// Reads task resource limits for the given process ID into the buffer.
 pub fn read_task_limits(pid: usize, buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `TASK_LIMITS_HOOK` is registered once at scheduler init before ProcFS reads.
     if let Some(hook) = unsafe { TASK_LIMITS_HOOK } {
         if let Some(bytes) = hook(pid, buf) {
             return Ok(bytes);

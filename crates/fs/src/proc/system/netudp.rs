@@ -19,6 +19,7 @@ use core::fmt::Write;
 
 /// Reads formatted active UDP socket table into destination buffer.
 pub fn read_net_udp(buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `NET_UDP_HOOK` is registered once at network init before ProcFS reads.
     if let Some(hook) = unsafe { NET_UDP_HOOK } {
         return Ok(hook(buf));
     }

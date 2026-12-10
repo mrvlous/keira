@@ -19,6 +19,7 @@ use core::fmt::Write;
 
 /// Reads formatted wireless interface telemetry (`/proc/net/wireless`) into destination buffer.
 pub fn read_net_wireless(buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `NET_WIRELESS_HOOK` is registered once at network init before ProcFS reads.
     if let Some(hook) = unsafe { NET_WIRELESS_HOOK } {
         return Ok(hook(buf));
     }
@@ -37,6 +38,7 @@ pub fn read_net_wireless(buf: &mut [u8]) -> Result<usize, &'static str> {
 
 /// Reads formatted network device telemetry into destination buffer.
 pub fn read_net_dev(buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `NET_DEV_HOOK` is registered once at network init before ProcFS reads.
     if let Some(hook) = unsafe { NET_DEV_HOOK } {
         return Ok(hook(buf));
     }

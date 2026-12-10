@@ -19,6 +19,7 @@ pub mod bounds {
     pub static mut INITRD_END: u64 = 0;
 
     pub fn init(start: u64, end: u64) {
+        // SAFETY: Called once during single-threaded boot before initrd readers run.
         unsafe {
             INITRD_START = start;
             INITRD_END = end;
@@ -61,6 +62,7 @@ pub mod bounds {
 
     /// Returns whether a non-empty USTAR initrd payload has been registered by the bootloader.
     pub fn is_initrd_loaded() -> bool {
+        // SAFETY: `INITRD_START` and `INITRD_END` are set once at boot and read-only afterward.
         unsafe { INITRD_START != 0 && INITRD_END > INITRD_START }
     }
 }
@@ -71,7 +73,9 @@ pub mod listing {
     use keira_io::vga;
 
     pub fn list_files() {
+        // SAFETY: `INITRD_START` is set once at boot and never mutated concurrently.
         let mut addr = unsafe { INITRD_START };
+        // SAFETY: `INITRD_END` is set once at boot and never mutated concurrently.
         let end = unsafe { INITRD_END };
         if addr == 0 || end == 0 {
             vga::set_color(vga::Color::LightRed, vga::Color::Black);
@@ -82,6 +86,7 @@ pub mod listing {
 
         vga::set_color(vga::Color::White, vga::Color::Black);
         vga::print_str("Files in Initrd:\n");
+        // SAFETY: `addr` stays within `[INITRD_START, end)` and points to a mapped USTAR header.
         while let Some((size, name, typeflag, next_addr)) = unsafe { read_tar_entry(addr, end) } {
             if typeflag == TYPEFLAG_REGULAR || typeflag == TYPEFLAG_REGULAR_ALT {
                 vga::set_color(vga::Color::LightGrey, vga::Color::Black);
@@ -103,7 +108,9 @@ pub mod listing {
     }
 
     pub fn cat_file(path: &str) {
+        // SAFETY: `INITRD_START` is set once at boot and never mutated concurrently.
         let mut addr = unsafe { INITRD_START };
+        // SAFETY: `INITRD_END` is set once at boot and never mutated concurrently.
         let end = unsafe { INITRD_END };
         if addr == 0 || end == 0 {
             vga::set_color(vga::Color::LightRed, vga::Color::Black);
@@ -114,9 +121,11 @@ pub mod listing {
 
         let search_name = path.strip_prefix('/').unwrap_or(path);
 
+        // SAFETY: `addr` stays within `[INITRD_START, end)` and points to a mapped USTAR header.
         while let Some((size, name, _, next_addr)) = unsafe { read_tar_entry(addr, end) } {
             if name == search_name || name.strip_prefix("./") == Some(search_name) {
                 let data_ptr = (addr + 512) as *const u8;
+                // SAFETY: `read_tar_entry` verified `size` bytes at `data_ptr` lie before `end`.
                 let slice = unsafe { core::slice::from_raw_parts(data_ptr, size as usize) };
                 if let Ok(s) = core::str::from_utf8(slice) {
                     vga::set_color(vga::Color::White, vga::Color::Black);
@@ -146,7 +155,9 @@ pub mod ops {
     use super::bounds::{read_tar_entry, INITRD_END, INITRD_START};
 
     pub fn exists(path: &str) -> bool {
+        // SAFETY: `INITRD_START` is set once at boot and never mutated concurrently.
         let mut addr = unsafe { INITRD_START };
+        // SAFETY: `INITRD_END` is set once at boot and never mutated concurrently.
         let end = unsafe { INITRD_END };
         if addr == 0 || end == 0 {
             return false;
@@ -154,6 +165,7 @@ pub mod ops {
 
         let search_name = path.strip_prefix('/').unwrap_or(path);
 
+        // SAFETY: `addr` stays within `[INITRD_START, end)` and points to a mapped USTAR header.
         while let Some((_, name, _, next_addr)) = unsafe { read_tar_entry(addr, end) } {
             if name == search_name || name.strip_prefix("./") == Some(search_name) {
                 return true;
@@ -165,7 +177,9 @@ pub mod ops {
     }
 
     pub fn get_file_size(path: &str) -> Result<usize, &'static str> {
+        // SAFETY: `INITRD_START` is set once at boot and never mutated concurrently.
         let mut addr = unsafe { INITRD_START };
+        // SAFETY: `INITRD_END` is set once at boot and never mutated concurrently.
         let end = unsafe { INITRD_END };
         if addr == 0 || end == 0 {
             return Err("Initrd not loaded");
@@ -173,6 +187,7 @@ pub mod ops {
 
         let search_name = path.strip_prefix('/').unwrap_or(path);
 
+        // SAFETY: `addr` stays within `[INITRD_START, end)` and points to a mapped USTAR header.
         while let Some((size, name, _, next_addr)) = unsafe { read_tar_entry(addr, end) } {
             if name == search_name || name.strip_prefix("./") == Some(search_name) {
                 return Ok(size as usize);
@@ -184,7 +199,9 @@ pub mod ops {
     }
 
     pub fn read_file_content(path: &str, buf: &mut [u8]) -> Result<usize, &'static str> {
+        // SAFETY: `INITRD_START` is set once at boot and never mutated concurrently.
         let mut addr = unsafe { INITRD_START };
+        // SAFETY: `INITRD_END` is set once at boot and never mutated concurrently.
         let end = unsafe { INITRD_END };
         if addr == 0 || end == 0 {
             return Err("Initrd not loaded");
@@ -192,10 +209,12 @@ pub mod ops {
 
         let search_name = path.strip_prefix('/').unwrap_or(path);
 
+        // SAFETY: `addr` stays within `[INITRD_START, end)` and points to a mapped USTAR header.
         while let Some((size, name, _, next_addr)) = unsafe { read_tar_entry(addr, end) } {
             if name == search_name || name.strip_prefix("./") == Some(search_name) {
                 let data_ptr = (addr + 512) as *const u8;
                 let read_len = core::cmp::min(size as usize, buf.len());
+                // SAFETY: `read_len` fits in `[data_ptr, end)` and disjoint writable `buf`.
                 unsafe {
                     core::ptr::copy_nonoverlapping(data_ptr, buf.as_mut_ptr(), read_len);
                 }
@@ -212,7 +231,9 @@ pub mod ops {
         offset: u64,
         buf: &mut [u8],
     ) -> Result<usize, &'static str> {
+        // SAFETY: `INITRD_START` is set once at boot and never mutated concurrently.
         let mut addr = unsafe { INITRD_START };
+        // SAFETY: `INITRD_END` is set once at boot and never mutated concurrently.
         let end = unsafe { INITRD_END };
         if addr == 0 || end == 0 {
             return Err("Initrd not loaded");
@@ -220,6 +241,7 @@ pub mod ops {
 
         let search_name = path.strip_prefix('/').unwrap_or(path);
 
+        // SAFETY: `addr` stays within `[INITRD_START, end)` and points to a mapped USTAR header.
         while let Some((size, name, _, next_addr)) = unsafe { read_tar_entry(addr, end) } {
             if name == search_name || name.strip_prefix("./") == Some(search_name) {
                 if offset >= size {
@@ -228,6 +250,8 @@ pub mod ops {
                 let data_ptr = (addr + 512 + offset) as *const u8;
                 let avail = (size - offset) as usize;
                 let read_len = core::cmp::min(avail, buf.len());
+                // SAFETY: `offset < size` and `read_len <= avail.min(buf.len())` fit within
+                // mapped initrd and disjoint writable `buf`.
                 unsafe {
                     core::ptr::copy_nonoverlapping(data_ptr, buf.as_mut_ptr(), read_len);
                 }

@@ -95,6 +95,7 @@ pub mod load {
     /// be initialized (with identity-mapped physical frames on `x86_64` and writable target
     /// segment ranges on `x86`) with no conflicting user mappings.
     pub unsafe fn load_elf(filename: &str) -> Result<u64, &'static str> {
+        // SAFETY: Caller of `load_elf` guarantees exclusive access to `ELF_FILE_BUF`.
         let file_buf = unsafe { &mut *core::ptr::addr_of_mut!(ELF_FILE_BUF) };
         let file_len = vfs::read_file(filename, file_buf)?;
         LAST_LOADED_LEN = file_len;

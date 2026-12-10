@@ -19,6 +19,7 @@ use core::fmt::Write;
 
 /// Reads formatted Netfilter connection tracking statistics into destination buffer.
 pub fn read_nf_conntrack_stat(buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `NET_CONNTRACK_HOOK` is registered once at network init before ProcFS reads.
     if let Some(hook) = unsafe { NET_CONNTRACK_HOOK } {
         return Ok(hook(buf));
     }

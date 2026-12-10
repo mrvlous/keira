@@ -113,6 +113,7 @@ pub mod info {
         }
 
         let vol_ptr = &raw const VOLUME;
+        // SAFETY: Caller of `print_disk_info` guarantees no concurrent mutations to `VOLUME`.
         if let Some(vol) = unsafe { (*vol_ptr).as_ref() } {
             vga::set_color(vga::Color::White, vga::Color::Black);
             vga::print_str("Filesystem:     ");

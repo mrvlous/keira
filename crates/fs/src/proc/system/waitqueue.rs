@@ -20,6 +20,7 @@ use crate::proc::writer::BufWriter;
 
 /// Reads wait queue synchronization metrics into the destination buffer.
 pub fn read_waitqueue(buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `WAITQUEUE_HOOK` is registered once at scheduler init before ProcFS reads.
     if let Some(hook) = unsafe { WAITQUEUE_HOOK } {
         let written = hook(buf);
         return Ok(written);

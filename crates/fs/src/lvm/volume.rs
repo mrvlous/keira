@@ -181,6 +181,7 @@ pub mod manager {
     pub static mut LVM_INITIALIZED: bool = false;
 
     pub fn ensure_lvm_initialized() {
+        // SAFETY: Guarded by `LVM_INITIALIZED`; assumes serialized execution during one-time init.
         unsafe {
             if LVM_INITIALIZED {
                 return;
@@ -264,11 +265,13 @@ pub mod manager {
 
     pub fn get_vol_groups() -> &'static [VolumeGroup; 2] {
         ensure_lvm_initialized();
+        // SAFETY: `VOL_GROUPS` is initialized and read with no concurrent writes.
         unsafe { &VOL_GROUPS }
     }
 
     pub fn create_vg_named(name: &str, total_mb: u32) -> Result<(), &'static str> {
         ensure_lvm_initialized();
+        // SAFETY: `VOL_GROUPS` is initialized; caller serializes LVM management mutations.
         unsafe {
             for vg in VOL_GROUPS.iter_mut() {
                 if !vg.active {
@@ -304,6 +307,7 @@ pub mod manager {
         fstype: &str,
     ) -> Result<(), &'static str> {
         ensure_lvm_initialized();
+        // SAFETY: `VOL_GROUPS` is initialized; caller serializes LVM logical volume mutations.
         unsafe {
             for vg in VOL_GROUPS.iter_mut() {
                 if vg.active {
@@ -350,6 +354,7 @@ pub mod manager {
         let mut total = 0;
         let mut free = 0;
         let mut lvs = 0;
+        // SAFETY: `VOL_GROUPS` is initialized and read with no concurrent LVM table mutations.
         unsafe {
             for vg in VOL_GROUPS.iter() {
                 if vg.active {
@@ -389,11 +394,13 @@ pub mod raid {
 
     pub fn get_raid_arrays() -> &'static [RaidArray; 2] {
         ensure_lvm_initialized();
+        // SAFETY: `RAID_ARRAYS` is initialized and read with no concurrent writes.
         unsafe { &RAID_ARRAYS }
     }
 
     pub fn sync_raid_array(md_name: &str) -> Result<(), &'static str> {
         ensure_lvm_initialized();
+        // SAFETY: `RAID_ARRAYS` is initialized; caller serializes RAID state mutations.
         unsafe {
             for raid in RAID_ARRAYS.iter_mut() {
                 if raid.active {
@@ -414,6 +421,7 @@ pub mod raid {
         ensure_lvm_initialized();
         let mut active = 0;
         let mut synced = 0;
+        // SAFETY: `RAID_ARRAYS` is initialized and read with no concurrent RAID state mutations.
         unsafe {
             for raid in RAID_ARRAYS.iter() {
                 if raid.active {

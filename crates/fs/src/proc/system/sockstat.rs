@@ -19,6 +19,7 @@ use core::fmt::Write;
 
 /// Reads formatted socket summary statistics into destination buffer.
 pub fn read_sockstat(buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `NET_SOCKSTAT_HOOK` is registered once at network init before ProcFS reads.
     if let Some(hook) = unsafe { NET_SOCKSTAT_HOOK } {
         return Ok(hook(buf));
     }

@@ -113,6 +113,7 @@ pub static mut PAGE_WRITEBACKS: u64 = 0;
 /// Retrieves telemetry statistics: `(hits, misses, evictions, writebacks, active_pages)`.
 pub fn get_page_cache_stats() -> (u64, u64, u64, u64, usize) {
     let _guard = PAGE_CACHE_LOCK.lock();
+    // SAFETY: `PAGE_CACHE_LOCK` is held while reading `PAGE_CACHE` and telemetry counters.
     unsafe {
         let active = PAGE_CACHE.iter().filter(|e| e.is_valid()).count();
         (
@@ -432,6 +433,7 @@ pub static mut KFLUSHD_LAST_TICKS: u64 = 0;
 /// Counts the number of valid cached pages currently flagged dirty.
 pub fn count_dirty_pages() -> usize {
     let _guard = PAGE_CACHE_LOCK.lock();
+    // SAFETY: `PAGE_CACHE_LOCK` is held while scanning `PAGE_CACHE` for dirty entries.
     unsafe {
         PAGE_CACHE
             .iter()
@@ -442,6 +444,8 @@ pub fn count_dirty_pages() -> usize {
 
 /// Retrieves real-time operational telemetry for the [kflushd] background writeback daemon.
 pub fn get_kflushd_telemetry() -> KflushdTelemetry {
+    // SAFETY: Copies scalar `KFLUSHD_*` writeback counters updated by `kflushd_step`;
+    // `count_dirty_pages` acquires `PAGE_CACHE_LOCK`.
     unsafe {
         KflushdTelemetry {
             total_flushes: KFLUSHD_PASSES,

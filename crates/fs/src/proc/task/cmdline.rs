@@ -17,6 +17,7 @@ use super::hooks::TASK_CMDLINE_HOOK;
 
 /// Reads task command line string for the given process ID into the buffer.
 pub fn read_task_cmdline(pid: usize, buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `TASK_CMDLINE_HOOK` is registered once at scheduler init before ProcFS reads.
     if let Some(hook) = unsafe { TASK_CMDLINE_HOOK } {
         if let Some(bytes) = hook(pid, buf) {
             return Ok(bytes);

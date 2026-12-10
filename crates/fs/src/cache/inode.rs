@@ -157,6 +157,7 @@ pub fn icache_lookup(device: u8, inode: u64) -> Option<CachedInode> {
     let _guard = INODE_CACHE_LOCK.lock();
     let access_tick = INODE_ACCESS_COUNTER.fetch_add(1, Ordering::Relaxed) as u64;
 
+    // SAFETY: `INODE_CACHE_LOCK` is held for exclusive mutable access to `INODE_CACHE`.
     unsafe {
         for entry in INODE_CACHE.iter_mut() {
             if entry.is_valid() && entry.device == device && entry.inode == inode {
@@ -180,6 +181,7 @@ pub fn icache_insert(mut inode: CachedInode) {
     inode.flags |= INODE_FLAG_VALID | INODE_FLAG_REFERENCED;
     inode.last_access = access_tick;
 
+    // SAFETY: `INODE_CACHE_LOCK` is held for exclusive mutable access to `INODE_CACHE`.
     unsafe {
         // 1. Update existing entry if present
         for entry in INODE_CACHE.iter_mut() {
@@ -235,6 +237,7 @@ pub fn icache_update_size(device: u8, inode: u64, new_size: u64, mark_dirty: boo
     let _guard = INODE_CACHE_LOCK.lock();
     let access_tick = INODE_ACCESS_COUNTER.fetch_add(1, Ordering::Relaxed) as u64;
 
+    // SAFETY: `INODE_CACHE_LOCK` is held for exclusive mutable access to `INODE_CACHE`.
     unsafe {
         for entry in INODE_CACHE.iter_mut() {
             if entry.is_valid() && entry.device == device && entry.inode == inode {
@@ -256,6 +259,7 @@ pub fn icache_update_metadata(device: u8, inode: u64, mode: u32, uid: u32, gid: 
     let _guard = INODE_CACHE_LOCK.lock();
     let access_tick = INODE_ACCESS_COUNTER.fetch_add(1, Ordering::Relaxed) as u64;
 
+    // SAFETY: `INODE_CACHE_LOCK` is held for exclusive mutable access to `INODE_CACHE`.
     unsafe {
         for entry in INODE_CACHE.iter_mut() {
             if entry.is_valid() && entry.device == device && entry.inode == inode {
@@ -274,6 +278,7 @@ pub fn icache_update_metadata(device: u8, inode: u64, mode: u32, uid: u32, gid: 
 /// Marks a resident cached inode dirty to schedule storage writeback.
 pub fn icache_mark_dirty(device: u8, inode: u64) -> bool {
     let _guard = INODE_CACHE_LOCK.lock();
+    // SAFETY: `INODE_CACHE_LOCK` is held for exclusive mutable access to `INODE_CACHE`.
     unsafe {
         for entry in INODE_CACHE.iter_mut() {
             if entry.is_valid() && entry.device == device && entry.inode == inode {
@@ -290,6 +295,7 @@ pub fn icache_flush_dirty() -> usize {
     let _guard = INODE_CACHE_LOCK.lock();
     let mut flushed = 0usize;
 
+    // SAFETY: `INODE_CACHE_LOCK` is held for exclusive mutable access to `INODE_CACHE`.
     unsafe {
         for entry in INODE_CACHE.iter_mut() {
             if entry.is_valid() && entry.is_dirty() {
@@ -308,6 +314,7 @@ pub fn icache_flush_dirty() -> usize {
 /// Invalidates a specific resident inode from the cache table.
 pub fn icache_invalidate(device: u8, inode: u64) {
     let _guard = INODE_CACHE_LOCK.lock();
+    // SAFETY: `INODE_CACHE_LOCK` is held for exclusive mutable access to `INODE_CACHE`.
     unsafe {
         for entry in INODE_CACHE.iter_mut() {
             if entry.is_valid() && entry.device == device && entry.inode == inode {
@@ -321,6 +328,7 @@ pub fn icache_invalidate(device: u8, inode: u64) {
 /// Flushes and invalidates all entries from the resident inode cache table.
 pub fn icache_clear() {
     let _guard = INODE_CACHE_LOCK.lock();
+    // SAFETY: `INODE_CACHE_LOCK` is held for exclusive mutable access to `INODE_CACHE`.
     unsafe {
         for entry in INODE_CACHE.iter_mut() {
             *entry = CachedInode::empty();
@@ -341,6 +349,7 @@ pub fn icache_stats() -> (u64, u64, u64, u64, usize, usize) {
     let mut active = 0usize;
     let mut dirty = 0usize;
 
+    // SAFETY: `INODE_CACHE_LOCK` is held while scanning `INODE_CACHE` entries.
     unsafe {
         for entry in INODE_CACHE.iter() {
             if entry.is_valid() {

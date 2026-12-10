@@ -173,6 +173,7 @@ pub fn dcache_lookup(path: &str) -> Option<DentryLookupResult> {
     let hash = dentry_hash(norm);
     let _guard = DENTRY_CACHE_LOCK.lock();
 
+    // SAFETY: `DENTRY_CACHE_LOCK` is held for exclusive access to `DENTRY_CACHE` and counters.
     unsafe {
         for entry in DENTRY_CACHE.iter_mut() {
             if entry.matches(norm, hash) {
@@ -211,6 +212,7 @@ pub fn dcache_add(path: &str, is_dir: bool, file_size: usize, fs_type: Filesyste
     let hash = dentry_hash(norm);
     let _guard = DENTRY_CACHE_LOCK.lock();
 
+    // SAFETY: `DENTRY_CACHE_LOCK` is held for exclusive access to `DENTRY_CACHE` and counters.
     unsafe {
         DENTRY_CLOCK = DENTRY_CLOCK.wrapping_add(1);
 
@@ -264,6 +266,7 @@ pub fn dcache_add_negative(path: &str) {
     let hash = dentry_hash(norm);
     let _guard = DENTRY_CACHE_LOCK.lock();
 
+    // SAFETY: `DENTRY_CACHE_LOCK` is held for exclusive access to `DENTRY_CACHE` and counters.
     unsafe {
         DENTRY_CLOCK = DENTRY_CLOCK.wrapping_add(1);
 
@@ -315,6 +318,7 @@ fn fill_dentry_slot(
     slot.fs_type = fs_type;
     slot.inode = inode;
     slot.file_size = file_size;
+    // SAFETY: Callers (`dcache_add` and `dcache_add_negative`) hold `DENTRY_CACHE_LOCK`.
     unsafe {
         slot.last_access = DENTRY_CLOCK;
     }
@@ -335,6 +339,7 @@ pub fn dcache_invalidate(path: &str) {
     let hash = dentry_hash(norm);
     let _guard = DENTRY_CACHE_LOCK.lock();
 
+    // SAFETY: `DENTRY_CACHE_LOCK` is held for exclusive mutable access to `DENTRY_CACHE`.
     unsafe {
         for entry in DENTRY_CACHE.iter_mut() {
             if !entry.is_valid() {
@@ -375,6 +380,7 @@ pub unsafe fn dcache_clear() {
 /// `(hits, misses, negative_hits, evictions, active_positive, active_negative)`.
 pub fn dcache_stats() -> (u64, u64, u64, u64, usize, usize) {
     let _guard = DENTRY_CACHE_LOCK.lock();
+    // SAFETY: `DENTRY_CACHE_LOCK` is held while reading `DENTRY_CACHE` and telemetry counters.
     unsafe {
         let mut active_pos = 0;
         let mut active_neg = 0;

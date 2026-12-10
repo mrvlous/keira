@@ -19,6 +19,7 @@ use core::fmt::Write;
 
 /// Reads formatted kernel IPv4 routing table into destination buffer.
 pub fn read_net_route(buf: &mut [u8]) -> Result<usize, &'static str> {
+    // SAFETY: `NET_ROUTE_HOOK` is registered once at network init before ProcFS reads.
     if let Some(hook) = unsafe { NET_ROUTE_HOOK } {
         return Ok(hook(buf));
     }
