@@ -74,19 +74,27 @@ Assembly (.asm, .inc):
    ; it under the terms of the GNU General Public License as published by
    ; the Free Software Foundation; version 2 of the License.
 
-Makefile, Shell, Python, Kconfig, TOML & Config (Makefile, .sh, .py, Kconfig*, .toml, .pylintrc):
--------------------------------------------------------------------------------------------------
+Python & Shell Scripts (.py, .sh):
+---------------------------------
 
 .. code-block:: text
 
    # SPDX-License-Identifier: GPL-2.0-only
    #
-   # Keira Kernel - Freestanding Kernel from Scratch
    # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
    #
    # This program is free software; you can redistribute it and/or modify
    # it under the terms of the GNU General Public License as published by
    # the Free Software Foundation; version 2 of the License.
+
+Build Manifests, Kconfig & Config Files (Makefile, Kconfig*, Kbuild*, *.toml, *_defconfig, .*):
+----------------------------------------------------------------------------------------------
+
+Following the upstream Linux Kernel convention, build manifests, Kconfig/Kbuild descriptors, Cargo manifests, defconfig profiles and repository configuration dotfiles use a concise single-line SPDX tag followed by an empty line without redundant GPL boilerplate:
+
+.. code-block:: text
+
+   # SPDX-License-Identifier: GPL-2.0-only
 
 Documentation (.rst, .md):
 --------------------------

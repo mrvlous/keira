@@ -48,7 +48,7 @@ The SPDX tag must use the language-appropriate comment syntax for the target fil
 ========================
 
 1. **Line 1 Placement**: The SPDX directive must occupy line 1 of the file (except executable scripts with a line-1 ``#!`` interpreter shebang, where SPDX appears on line 2). Raw ``.json`` target specification files are exempt where strict RFC 8259 JSON forbids comments.
-2. **Empty Line Following**: Line 2 must be an empty line (or a comment separator line above the Copyright block).
+2. **Empty Line Following**: Line 2 must be an empty line (or a comment separator above the Copyright block in source files; build manifests, Kconfig, Kbuild, ``Cargo.toml`` and configuration dotfiles use a concise single-line SPDX tag followed by an empty line).
 3. **Valid Identifiers**: Only identifiers registered in the SPDX License List (e.g. ``GPL-2.0-only``, ``MIT``, ``BSD-2-Clause``) are permissible.
 4. **Automated Enforcement**: All commits and documentation updates are verified via ``make docs-lint`` and ``scripts/checkpatch.py`` to guarantee zero missing headers.
 
