@@ -43,8 +43,7 @@ int main(int argc, char **argv) {
     }
 
     /* Primary: query live kernel ring buffer via Syscall 44 (SYS_SYSLOG) */
-    long n = syscall(SYS_SYSLOG, (long)SYSLOG_ACTION_READ_ALL, (long)klog_buffer,
-                     (long)sizeof(klog_buffer));
+    long n = sys_syslog(SYSLOG_ACTION_READ_ALL, klog_buffer, (int)sizeof(klog_buffer));
     if (n > 0) {
         write(STDOUT_FILENO, klog_buffer, (size_t)n);
         return 0;

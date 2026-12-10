@@ -71,6 +71,7 @@ DEPFLAGS        := -MMD -MP
 ifeq ($(ARCH),i686)
     ASM_FLAGS   := -f elf32
     CFLAGS      := -ffreestanding -nostdlib -fno-stack-protector -m32 -O2 \
+                   -Wall -Wextra -Werror \
                    -mno-sse -mno-sse2 -mno-mmx $(DEPFLAGS) \
                    -DKEIRA_VERSION=\"$(VERSION)\" \
                    -I../include \
@@ -81,10 +82,11 @@ ifeq ($(ARCH),i686)
                    -I$(TESTS_DIR)/fuzz_abi/include
     LINKER_SCRIPT := $(LIBC_DIR)/arch/x86/i686/linker.ld
     LDFLAGS     := -T $(LINKER_SCRIPT) \
-                   -Wl,--no-warn-rwx-segments -Wl,--build-id=none -static -no-pie -lgcc
+                   -Wl,--build-id=none -static -no-pie -lgcc
 else
     ASM_FLAGS   := -f elf64
     CFLAGS      := -ffreestanding -nostdlib -fno-stack-protector -m64 -O2 \
+                   -Wall -Wextra -Werror \
                    -mno-sse -mno-sse2 -mno-mmx -mno-sse3 -mno-ssse3 \
                    -mno-sse4.1 -mno-sse4.2 -mno-avx -mno-avx2 $(DEPFLAGS) \
                    -DKEIRA_VERSION=\"$(VERSION)\" \
@@ -96,7 +98,7 @@ else
                    -I$(TESTS_DIR)/fuzz_abi/include
     LINKER_SCRIPT := $(LIBC_DIR)/arch/x86/x86_64/linker.ld
     LDFLAGS     := -T $(LINKER_SCRIPT) \
-                   -Wl,--no-warn-rwx-segments -Wl,--build-id=none -static -no-pie -lgcc
+                   -Wl,--build-id=none -static -no-pie -lgcc
 endif
 
 # Output build directories
@@ -108,6 +110,8 @@ BIN_DIR         := $(BUILD_DIR)/bin
 # Core runtime objects
 CRT_SRC         := $(LIBC_DIR)/arch/x86/$(ARCH)/crt0.asm
 CRT_OBJ         := $(OBJ_DIR)/libc/arch/x86/$(ARCH)/crt0.o
+SYSCALL_SRC     := $(LIBC_DIR)/arch/x86/$(ARCH)/syscall.asm
+SYSCALL_OBJ     := $(OBJ_DIR)/libc/arch/x86/$(ARCH)/syscall.o
 LIBC_A          := $(LIB_DIR)/libc.a
 
 LIB_SRCS        := $(shell find $(LIBC_DIR)/src -type f -name "*.c")
@@ -147,8 +151,13 @@ all: dirs libc bins ## Build C library and all userland utility binaries
 dirs: ## Create build output directory hierarchy
 	$(Q)mkdir -p $(OBJ_DIR) $(LIB_DIR) $(BIN_DIR)
 
-# Assembly CRT0 startup stub
+# Assembly CRT0 and variadic syscall trampoline
 $(CRT_OBJ): $(CRT_SRC) | dirs
+	@$(LOG_ASM) "$< ($(ARCH))"
+	$(Q)mkdir -p $(dir $@)
+	$(Q)$(ASM) $(ASM_FLAGS) -o $@ $<
+
+$(SYSCALL_OBJ): $(SYSCALL_SRC) | dirs
 	@$(LOG_ASM) "$< ($(ARCH))"
 	$(Q)mkdir -p $(dir $@)
 	$(Q)$(ASM) $(ASM_FLAGS) -o $@ $<
@@ -159,11 +168,11 @@ $(OBJ_DIR)/libc/%.o: $(LIBC_DIR)/src/%.c ../Cargo.toml Makefile | dirs
 	$(Q)$(CC) $(CFLAGS) -c $< -o $@
 
 # Static archive libc.a
-$(LIBC_A): $(LIB_OBJS) | dirs
+$(LIBC_A): $(LIB_OBJS) $(SYSCALL_OBJ) | dirs
 	@$(LOG_AR) "Archiving libc.a ($(ARCH))..."
 	$(Q)mkdir -p $(dir $@)
 	$(Q)rm -f $@
-	$(Q)$(AR) rcs $@ $(LIB_OBJS)
+	$(Q)$(AR) rcs $@ $(LIB_OBJS) $(SYSCALL_OBJ)
 	@$(LOG_DONE) "$(LIBC_A) ready"
 
 libc: $(LIBC_A) ## Build freestanding C standard library (libc.a)
@@ -237,7 +246,12 @@ format: ## Format all userland C source and header files with clang-format
 
 lint: ## Perform static analysis on userland C code using clang-tidy
 	@$(LOG_INFO) "Linting userland C code ($(ARCH))..."
-	$(Q)find . -path "./build" -prune -o -type f -name "*.c" -exec clang-tidy --checks='-*,clang-analyzer-*,-clang-analyzer-core.FixedAddressDereference,-clang-analyzer-core.DivideZero,-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling' {} -- -I $(LIBC_DIR)/include -I $(TOOLCHAIN_DIR)/kcc/include -I $(SYS_DIR)/sysinfo/include -I $(TESTS_DIR)/test_abi/include -I $(TESTS_DIR)/fuzz_abi/include -DKEIRA_VERSION=\"$(VERSION)\" -ffreestanding -m$(if $(filter i686,$(ARCH)),32,64) \;
+	$(Q)set -e; files=$$(find . -path "./build" -prune -o -type f -name "*.c" -print | sort); \
+	clang-tidy --quiet --checks='-*,clang-analyzer-*,-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling' \
+	    --warnings-as-errors='clang-analyzer-*' $$files -- \
+	    -I $(LIBC_DIR)/include -I $(TOOLCHAIN_DIR)/kcc/include -I $(SYS_DIR)/sysinfo/include \
+	    -I $(TESTS_DIR)/test_abi/include -I $(TESTS_DIR)/fuzz_abi/include \
+	    -DKEIRA_VERSION=\"$(VERSION)\" -ffreestanding -m$(if $(filter i686,$(ARCH)),32,64)
 	@$(LOG_DONE) "Userland linting complete"
 
 size: libc bins ## Display sizes of libc.a and all compiled userland ELF binaries

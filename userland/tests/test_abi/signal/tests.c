@@ -142,6 +142,7 @@ int run_test_abi_signal(void) {
     } else if (de_child == 0) {
         volatile int num = 100;
         volatile int den = 0;
+        // NOLINTNEXTLINE(clang-analyzer-core.DivideZero)
         volatile int res = num / den;
         (void)res;
         exit(0);
@@ -168,9 +169,8 @@ int run_test_abi_signal(void) {
 
     /* 29. Memory Dereference (#PF) Fault Containment */
     puts("  [TEST] Memory dereference fault containment and SIGSEGV delivery...");
-    pid_t pf_child = -1;
 #if defined(__x86_64__)
-    pf_child = fork();
+    pid_t pf_child = fork();
     if (pf_child < 0) {
         puts("  [FAIL] fork() failed for #PF test");
         return 1;

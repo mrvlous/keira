@@ -186,7 +186,6 @@ int main(int argc, char **argv) {
 
     int files_count = argc - file_start;
     int print_prefix = (files_count > 1);
-    int total_matched = 0;
     int exit_status = 1;
 
     if (files_count == 0) {
@@ -203,7 +202,6 @@ int main(int argc, char **argv) {
             if (strcmp(argv[i], "-") == 0) {
                 int m = grep_fd(STDIN_FILENO, "(standard input)", pattern, print_prefix);
                 if (m > 0) {
-                    total_matched += m;
                     exit_status = 0;
                 }
                 continue;
@@ -217,7 +215,6 @@ int main(int argc, char **argv) {
 
             int m = grep_fd(fd, argv[i], pattern, print_prefix);
             if (m > 0) {
-                total_matched += m;
                 exit_status = 0;
             }
             close(fd);

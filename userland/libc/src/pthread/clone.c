@@ -19,8 +19,11 @@
 
 #if defined(__x86_64__)
 
-__attribute__((naked)) int clone(int (*fn)(void *), void *child_stack, int flags, void *arg,
-                                 int *ptid, void *newtls, int *ctid) {
+__attribute__((naked)) int
+clone(__attribute__((unused)) int (*fn)(void *), __attribute__((unused)) void *child_stack,
+      __attribute__((unused)) int flags, __attribute__((unused)) void *arg,
+      __attribute__((unused)) int *ptid, __attribute__((unused)) void *newtls,
+      __attribute__((unused)) int *ctid) {
     __asm__ volatile("test %rdi, %rdi\n\t"
                      "jz .L_einval\n\t"
                      "test %rsi, %rsi\n\t"
@@ -73,8 +76,11 @@ __attribute__((naked)) int clone(int (*fn)(void *), void *child_stack, int flags
 
 #elif defined(__i386__)
 
-__attribute__((naked)) int clone(int (*fn)(void *), void *child_stack, int flags, void *arg,
-                                 int *ptid, void *newtls, int *ctid) {
+__attribute__((naked)) int
+clone(__attribute__((unused)) int (*fn)(void *), __attribute__((unused)) void *child_stack,
+      __attribute__((unused)) int flags, __attribute__((unused)) void *arg,
+      __attribute__((unused)) int *ptid, __attribute__((unused)) void *newtls,
+      __attribute__((unused)) int *ctid) {
     __asm__ volatile("push %ebx\n\t"
                      "push %esi\n\t"
                      "push %edi\n\t"

@@ -141,3 +141,8 @@ int sys_select(int nfds, void *readfds, void *writefds, void *exceptfds, void *t
                          (uint64_t)(uintptr_t)writefds, (uint64_t)(uintptr_t)exceptfds,
                          (uint64_t)(uintptr_t)timeout);
 }
+
+long sys_syslog(int type, char *bufp, int len) {
+    return (long)syscall3(SYS_SYSLOG, (uint64_t)(int64_t)type, (uint64_t)(uintptr_t)bufp,
+                          (uint64_t)(int64_t)len);
+}
