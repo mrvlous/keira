@@ -458,7 +458,8 @@ INSTALL_HDR_PATH ?= include/uapi
 
 headers_install: ## Export Ring 3 userland ABI headers to $(INSTALL_HDR_PATH)
 	@$(LOG_INFO) "Exporting Ring 3 UAPI headers to $(INSTALL_HDR_PATH)..."
-	$(Q)mkdir -p $(INSTALL_HDR_PATH)/sys
+	$(Q)mkdir -p $(INSTALL_HDR_PATH)/sys $(INSTALL_HDR_PATH)/arpa
+	$(Q)cp -u $(USER_DIR)/libc/include/arpa/*.h $(INSTALL_HDR_PATH)/arpa/ 2>/dev/null || cp $(USER_DIR)/libc/include/arpa/*.h $(INSTALL_HDR_PATH)/arpa/
 	$(Q)cp -u $(USER_DIR)/libc/include/sys/*.h $(INSTALL_HDR_PATH)/sys/ 2>/dev/null || cp $(USER_DIR)/libc/include/sys/*.h $(INSTALL_HDR_PATH)/sys/
 	$(Q)cp -u $(USER_DIR)/libc/include/*.h $(INSTALL_HDR_PATH)/ 2>/dev/null || cp $(USER_DIR)/libc/include/*.h $(INSTALL_HDR_PATH)/
 	@$(LOG_DONE) "Ring 3 UAPI headers successfully exported to $(INSTALL_HDR_PATH)"

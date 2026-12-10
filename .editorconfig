@@ -1,4 +1,15 @@
 # SPDX-License-Identifier: GPL-2.0-only
+#
+# Copyright (C) 2026 Moh. Ananda Firmansyah Putra
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
 
 # EditorConfig Specification
 #
@@ -71,18 +82,23 @@ indent_style = space
 indent_size = 4
 trim_trailing_whitespace = true
 
-# Indentation settings for YAML workflow files
-[*.{yaml,yml}]
+# Indentation settings for YAML and Clang tooling files
+[{*.yaml,*.yml,.clang-format,.clangd}]
 indent_style = space
 indent_size = 2
 
-# Indentation settings for Web styling and scripts
-[*.{css,js}]
+# Indentation settings for Web styling, HTML and scripts
+[*.{css,html,js}]
 indent_style = space
 indent_size = 2
 trim_trailing_whitespace = true
 
-# Indentation settings for Shell scripts
-[*.sh]
+# Indentation settings for Plain Text manifests
+[*.txt]
+indent_style = space
+indent_size = 4
+
+# Indentation settings for Shell and extensionless Python scripts
+[{*.sh,bloat-o-meter,faddr2line}]
 indent_style = space
 indent_size = 4
