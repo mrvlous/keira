@@ -3,7 +3,7 @@
 wc Freestanding Core Utility
 ============================
 
-The ``wc`` executable (``/bin/wc`` and ``/bin/wc``) is a freestanding Ring 3 core utility that counts newline characters, words, bytes and characters in files or standard input streams.
+The ``wc`` executable (``/bin/wc``) is a freestanding Ring 3 core utility that counts newline characters, words, bytes and characters in files or standard input streams.
 
 1. Architectural Purpose
 ========================
@@ -73,7 +73,7 @@ Pipeline Metrics
 ===========================
 
 - **Source Path**: ``userland/coreutils/wc.c``
-- **Binary Locations**: ``/bin/wc``, ``/bin/wc``
+- **Binary Location**: ``/bin/wc``
 - **Privilege Level**: Ring 3 unprivileged
 - **Supported Architectures**: ``x86_64`` (64-bit Long Mode), ``i686`` (32-bit Protected Mode)
 - **Standard Library Dependency**: ``libc.a`` (freestanding minimal C runtime)

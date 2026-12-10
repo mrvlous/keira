@@ -12,7 +12,7 @@ Through Milestone 50, Keira introduces:
 
 1. **VMM VMA Operations Hardening**: Implementation of ``get_vmas_for_pml4``, ``clone_vmas_for_pml4`` and ``total_active_vmas`` in ``crates/mem``, ensuring robust querying and seamless VMA inheritance across both standard and Copy-on-Write (CoW) fork paths.
 2. **Canonical Linux ``/proc/[pid]/maps`` Synthesis**: Implementation of ``read_task_maps`` in ``crates/fs`` and dynamic memory region synthesis in ``crates/task``, providing complete 6-column Linux-standard map records (``<start>-<end> <perms> <offset> <dev> <inode> <pathname>``) for text, rodata, data/bss, heap, dynamic VMAs and user/kernel stacks.
-3. **Freestanding Userspace ``pmap`` Utility**: Implementation of ``/bin/pmap`` and ``/bin/pmap`` in freestanding C, expanding Keira's core utility suite to 42 standalone binaries.
+3. **Freestanding Userspace ``pmap`` Utility**: Implementation of ``/bin/pmap`` in freestanding C, expanding Keira's core utility suite to 42 standalone binaries.
 4. **Supervisor ``vmainfo`` Diagnostic Command**: Implementation of the ``vmainfo`` (alias: ``vma``) command in ``crates/shell``, offering per-PID and system-wide (``-a``) virtual memory layout inspection.
 5. **ABI Compliance Test Suite Expansion**: Test 37 in ``/bin/test_abi`` verifying dynamic reflection of ``mmap`` allocations and ``munmap`` reclamation within ``/proc/self/maps``.
 

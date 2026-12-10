@@ -3,7 +3,7 @@
 poweroff Freestanding Core Utility
 ==================================
 
-The ``poweroff`` executable (``/bin/poweroff`` and ``/bin/poweroff``) is a freestanding Ring 3 core utility that initiates ACPI power down and shuts down the computer.
+The ``poweroff`` executable (``/bin/poweroff``) is a freestanding Ring 3 core utility that initiates ACPI power down and shuts down the computer.
 
 1. Architectural Purpose
 ========================
@@ -46,7 +46,7 @@ Machine poweroff operations adhere to standard POSIX conventions:
 ===========================
 
 - **Source Path**: ``userland/init/poweroff.c``
-- **Binary Locations**: ``/bin/poweroff``, ``/bin/poweroff``
+- **Binary Location**: ``/bin/poweroff``
 - **System Call**: Vector 109 (``SYS_REBOOT``)
 - **C Header**: ``<sys/reboot.h>``
 - **Privilege Level**: Ring 3 privileged (UID 0 required)

@@ -3,7 +3,7 @@
 tail Freestanding Core Utility
 ==============================
 
-The ``tail`` executable (``/bin/tail`` and ``/bin/tail``) is a freestanding Ring 3 core utility that outputs the last part (default 10 lines or a specified number of lines or bytes) of files or standard input streams.
+The ``tail`` executable (``/bin/tail``) is a freestanding Ring 3 core utility that outputs the last part (default 10 lines or a specified number of lines or bytes) of files or standard input streams.
 
 1. Architectural Purpose
 ========================
@@ -70,7 +70,7 @@ Log Inspection
 ===========================
 
 - **Source Path**: ``userland/coreutils/tail.c``
-- **Binary Locations**: ``/bin/tail``, ``/bin/tail``
+- **Binary Location**: ``/bin/tail``
 - **Privilege Level**: Ring 3 unprivileged
 - **Supported Architectures**: ``x86_64`` (64-bit Long Mode), ``i686`` (32-bit Protected Mode)
 - **Standard Library Dependency**: ``libc.a`` (freestanding minimal C runtime)

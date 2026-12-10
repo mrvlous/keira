@@ -3,7 +3,7 @@
 mkdir Freestanding Core Utility
 ===============================
 
-The ``mkdir`` executable (``/bin/mkdir`` and ``/bin/mkdir``) is a freestanding Ring 3 core utility that creates directories in the virtual filesystem.
+The ``mkdir`` executable (``/bin/mkdir``) is a freestanding Ring 3 core utility that creates directories in the virtual filesystem.
 
 1. Architectural Purpose
 ========================
@@ -56,6 +56,6 @@ Directory node instantiation is delegated cleanly to userspace via Syscall 88 (`
 ===========================
 
 - **Source Path**: ``userland/coreutils/mkdir.c``
-- **Binary Locations**: ``/bin/mkdir``, ``/bin/mkdir``
+- **Binary Location**: ``/bin/mkdir``
 - **System Call**: Syscall 88 (``SYS_MKDIR``)
 - **Privilege Level**: Ring 3 unprivileged

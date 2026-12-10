@@ -3,7 +3,7 @@
 hostname Freestanding Core Utility
 ==================================
 
-The ``hostname`` executable (``/bin/hostname`` and ``/bin/hostname``) is a freestanding Ring 3 core utility that queries or sets the system network node hostname.
+The ``hostname`` executable (``/bin/hostname``) is a freestanding Ring 3 core utility that queries or sets the system network node hostname.
 
 1. Architectural Purpose
 ========================
@@ -49,6 +49,6 @@ System hostname management is separated from Ring 0 supervisor space:
 ===========================
 
 - **Source Path**: ``userland/sysutils/hostname.c``
-- **Binary Locations**: ``/bin/hostname``, ``/bin/hostname``
+- **Binary Location**: ``/bin/hostname``
 - **Privilege Level**: Ring 3 unprivileged
 - **Configuration Path**: ``/etc/hostname``

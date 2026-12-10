@@ -301,7 +301,7 @@ Users can invoke ``sh`` or ``sh`` directly from the supervisor prompt without ty
 ===========================
 
 - **Source Path**: ``userland/shell/sh.c``
-- **Binary Locations**: ``/bin/sh``, ``/bin/sh``
+- **Binary Location**: ``/bin/sh``
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a`` (``<stdio.h>``, ``<stdlib.h>``, ``<string.h>``, ``<unistd.h>``, ``<sys/stat.h>``, ``<sys/wait.h>``)
 - **System Calls**: ``sys_open``, ``sys_close``, ``sys_read``, ``sys_write``, ``sys_pipe``, ``sys_dup2``, ``sys_fork``, ``sys_execve``, ``sys_waitpid``, ``sys_setpgid``, ``sys_getpgrp``, ``sys_getpgid``, ``sys_setsid``, ``sys_chdir``, ``sys_getcwd`` and ``sys_exit``

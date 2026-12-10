@@ -3,7 +3,7 @@
 ping Freestanding Core Utility
 ==============================
 
-The ``ping`` executable (``/bin/ping`` and ``/bin/ping``) is a freestanding Ring 3 core network utility that tests round-trip network connectivity and latency using ICMP Echo Requests.
+The ``ping`` executable (``/bin/ping``) is a freestanding Ring 3 core network utility that tests round-trip network connectivity and latency using ICMP Echo Requests.
 
 1. Architectural Purpose
 ========================
@@ -58,6 +58,6 @@ Network reachability verification is managed entirely in unprivileged userspace:
 ===========================
 
 - **Source Path**: ``userland/netutils/ping.c``
-- **Binary Locations**: ``/bin/ping``, ``/bin/ping``
+- **Binary Location**: ``/bin/ping``
 - **System Call**: Vector 89 (``SYS_PING``) via ``sys_ping(const char *target, int timeout_ms)``
 - **Privilege Level**: Ring 3 unprivileged

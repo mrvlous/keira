@@ -3,7 +3,7 @@
 route Freestanding Core Utility
 ===============================
 
-The ``route`` executable (``/bin/route`` and ``/bin/route``) is a freestanding Ring 3 core network routing utility that inspects the in-kernel Forwarding Information Base (FIB) and displays IPv4 routing table entries.
+The ``route`` executable (``/bin/route``) is a freestanding Ring 3 core network routing utility that inspects the in-kernel Forwarding Information Base (FIB) and displays IPv4 routing table entries.
 
 1. Architectural Purpose
 ========================
@@ -52,7 +52,7 @@ Routing table telemetry in the Keira pure kernel follows UNIX/Linux architectura
 ===========================
 
 - **Source Path**: ``userland/netutils/route.c``
-- **Binary Locations**: ``/bin/route``, ``/bin/route``
+- **Binary Location**: ``/bin/route``
 - **Telemetry Source**: ``/proc/net/route`` virtual filesystem node
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a`` (``<stdio.h>``, ``<stdlib.h>``, ``<string.h>``, ``<unistd.h>``)

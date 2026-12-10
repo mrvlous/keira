@@ -13,7 +13,7 @@ Validation Rules
 
 The function ``validate_user_ptr(ptr: u64, len: u64, write: bool)`` enforces strict memory boundaries before data transfer begins:
 
-1. **Null & Low Memory Guard**: Rejects pointers below ``0x10000`` (64 KiB zero-page guard) to trap null pointer dereferences and small offset offsets.
+1. **Null & Low Memory Guard**: Rejects pointers below ``0x10000`` (64 KiB zero-page guard) to trap null pointer dereferences and small offsets.
 2. **Canonical User Space Boundary**:
 
    * On ``x86_64``, the memory span ``[ptr, ptr + len)`` must reside strictly within lower-half canonical user space (below ``0x0000_8000_0000_0000``). Pointers crossing into kernel higher-half addresses are rejected immediately with ``-EFAULT``.

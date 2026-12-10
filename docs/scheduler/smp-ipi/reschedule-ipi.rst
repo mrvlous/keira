@@ -24,7 +24,7 @@ A. Vector Allocation & Gate Configuration
 - **Vector**: ``0xFE`` (254).
 - **IDT Descriptor**: Installed with Ring 0 Interrupt Gate attributes (``0x8E``), which automatically clears the ``IF`` (Interrupt Enable) flag in ``RFLAGS``/``EFLAGS`` upon entry, ensuring atomic context switching without nested interrupt corruption.
 
-B. Assembly Entry Stubs (arch/x86//kernel/isr.asm)
+B. Assembly Entry Stubs (arch/x86/kernel/isr.asm)
 --------------------------------------------------
 
 1. **64-bit Long Mode (``isr_reschedule``)**:

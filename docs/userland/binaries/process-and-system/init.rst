@@ -3,7 +3,7 @@
 init Canonical Userspace Init Binary (PID 1)
 ============================================
 
-The canonical Ring 3 init executable (``/bin/init`` and ``/bin/init``) is the first userland process spawned by the Keira kernel upon completing hardware initialization and mounting the root Virtual Filesystem (VFS).
+The canonical Ring 3 init executable (``/bin/init``) is the first userland process spawned by the Keira kernel upon completing hardware initialization and mounting the root Virtual Filesystem (VFS).
 
 1. Architectural Purpose
 ========================

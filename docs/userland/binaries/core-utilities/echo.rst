@@ -3,7 +3,7 @@
 echo Freestanding Core Utility
 ==============================
 
-The ``echo`` executable (``/bin/echo`` and ``/bin/echo``) is a freestanding Ring 3 core utility that outputs string arguments to standard output, separated by spaces and terminated with a newline character.
+The ``echo`` executable (``/bin/echo``) is a freestanding Ring 3 core utility that outputs string arguments to standard output, separated by spaces and terminated with a newline character.
 
 1. Architectural Purpose
 ========================
@@ -71,7 +71,7 @@ Escape Sequences & Pipeline Sourcing
 ===========================
 
 - **Source Path**: ``userland/coreutils/echo.c``
-- **Binary Locations**: ``/bin/echo``, ``/bin/echo``
+- **Binary Location**: ``/bin/echo``
 - **Privilege Level**: Ring 3 unprivileged
 - **Supported Architectures**: ``x86_64`` (64-bit Long Mode), ``i686`` (32-bit Protected Mode)
 - **Standard Library Dependency**: ``libc.a`` (freestanding minimal C runtime)

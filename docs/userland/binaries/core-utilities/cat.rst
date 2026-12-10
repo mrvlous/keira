@@ -3,7 +3,7 @@
 cat Freestanding Core Utility
 =============================
 
-The ``cat`` executable (``/bin/cat`` and ``/bin/cat``) is a freestanding Ring 3 core utility that concatenates files or standard input and prints them to standard output.
+The ``cat`` executable (``/bin/cat``) is a freestanding Ring 3 core utility that concatenates files or standard input and prints them to standard output.
 
 1. Architectural Purpose
 ========================
@@ -64,7 +64,7 @@ Streaming Standard Input
 ===========================
 
 - **Source Path**: ``userland/coreutils/cat.c``
-- **Binary Locations**: ``/bin/cat``, ``/bin/cat``
+- **Binary Location**: ``/bin/cat``
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a`` (``<fcntl.h>``, ``<unistd.h>``)
 - **System Calls**: ``sys_open``, ``sys_read``, ``sys_write``, ``sys_close`` and ``sys_exit``

@@ -3,7 +3,7 @@
 uname Freestanding Core Utility
 ===============================
 
-The ``uname`` executable (``/bin/uname`` and ``/bin/uname``) is a freestanding Ring 3 core utility that prints system information and kernel telemetry.
+The ``uname`` executable (``/bin/uname``) is a freestanding Ring 3 core utility that prints system information and kernel telemetry.
 
 1. Architectural Purpose
 ========================
@@ -67,7 +67,7 @@ System identity reporting is handled cleanly in userspace:
 ===========================
 
 - **Source Path**: ``userland/sysutils/uname.c``
-- **Binary Locations**: ``/bin/uname``, ``/bin/uname``
+- **Binary Location**: ``/bin/uname``
 - **System Call**: Vector 108 (``SYS_UNAME``) via ``uname()``
 - **C Header**: ``<sys/utsname.h>`` (``struct utsname``)
 - **Privilege Level**: Ring 3 unprivileged

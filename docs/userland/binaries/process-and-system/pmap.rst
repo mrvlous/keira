@@ -3,7 +3,7 @@
 pmap Freestanding Core Utility
 ==============================
 
-The ``pmap`` executable (``/bin/pmap`` and ``/bin/pmap``) is a freestanding Ring 3 core utility that reports the virtual memory map and address space layout of a process.
+The ``pmap`` executable (``/bin/pmap``) is a freestanding Ring 3 core utility that reports the virtual memory map and address space layout of a process.
 
 1. Architectural Purpose
 ========================

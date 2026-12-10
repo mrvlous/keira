@@ -3,7 +3,7 @@
 test_select Freestanding Core Utility
 =====================================
 
-The ``test_select`` executable (``/bin/test_select`` and ``/bin/test_select``) is a freestanding Ring 3 test utility validating the POSIX ``select`` synchronous I/O multiplexing subsystem and Century-Plus Syscall 107 (``SYS_SELECT``).
+The ``test_select`` executable (``/bin/test_select``) is a freestanding Ring 3 test utility validating the POSIX ``select`` synchronous I/O multiplexing subsystem and Century-Plus Syscall 107 (``SYS_SELECT``).
 
 1. Architectural Purpose
 ========================
@@ -75,7 +75,7 @@ Executing Via Canonical Symlink
 ===========================
 
 - **Source Path**: ``userland/tests/test_select.c``
-- **Binary Locations**: ``/bin/test_select``, ``/bin/test_select``
+- **Binary Location**: ``/bin/test_select``
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a`` (``<sys/select.h>``, ``<unistd.h>``, ``<stdio.h>``, ``<stdlib.h>``, ``<string.h>``, ``<errno.h>``)
 - **System Calls**: ``sys_select`` (Vector 107), ``sys_pipe``, ``sys_read``, ``sys_write``, ``sys_close`` and ``sys_exit``

@@ -3,7 +3,7 @@
 clear Freestanding Core Utility
 ===============================
 
-The ``clear`` executable (``/bin/clear`` and ``/bin/clear``) is a freestanding Ring 3 core utility that clears the terminal display.
+The ``clear`` executable (``/bin/clear``) is a freestanding Ring 3 core utility that clears the terminal display.
 
 1. Architectural Purpose
 ========================
@@ -43,6 +43,6 @@ Terminal display manipulation adheres to standard ANSI escape sequence protocols
 ===========================
 
 - **Source Path**: ``userland/coreutils/clear.c``
-- **Binary Locations**: ``/bin/clear``, ``/bin/clear``
+- **Binary Location**: ``/bin/clear``
 - **Privilege Level**: Ring 3 unprivileged
 - **Escape Sequence**: ``\033[2J\033[H``

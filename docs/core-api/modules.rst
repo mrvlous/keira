@@ -5,8 +5,8 @@ In-Kernel Module Subsystem & Symbol Registry
 
 Keira provides a Linux-grade modular monolithic architecture in Ring 0. The in-kernel module subsystem manages loadable kernel modules (LKMs), dynamically tracks active device drivers and filesystems in ``MODULE_TABLE`` and resolves symbols via ``kallsyms``.
 
-1. Architectural Architecture & Module Table
---------------------------------------------
+1. Architecture & Module Table
+------------------------------
 
 The module management subsystem resides in ``crates/core/src/module/``. Kernel modules are represented by the ``KernelModule`` descriptor:
 

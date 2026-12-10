@@ -81,7 +81,7 @@ Keira strictly isolates virtual memory spaces between supervisor and userspace:
    | - Direct Physical Map & Page Tables  |
    | - Kernel Stacks & Heap Allocators    |
    +--------------------------------------+ 0xFFFF_8000_0000_0000
-   | Non-Canonical Canonical Address Hole |
+   | Non-Canonical Address Hole |
    +--------------------------------------+ 0x0000_7FFF_FFFF_FFFF
    | User Space Address Range (Ring 3)    |
    | - User Stack (grows downwards)       |

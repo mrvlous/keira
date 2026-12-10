@@ -3,7 +3,7 @@
 test_poll Freestanding Core Utility
 ===================================
 
-The ``test_poll`` executable (``/bin/test_poll`` and ``/bin/test_poll``) is a freestanding Ring 3 test utility validating the POSIX ``poll`` synchronous I/O multiplexing subsystem and Century-Plus Syscall 106 (``SYS_POLL``).
+The ``test_poll`` executable (``/bin/test_poll``) is a freestanding Ring 3 test utility validating the POSIX ``poll`` synchronous I/O multiplexing subsystem and Century-Plus Syscall 106 (``SYS_POLL``).
 
 1. Architectural Purpose
 ========================
@@ -75,7 +75,7 @@ Executing Via Canonical Symlink
 ===========================
 
 - **Source Path**: ``userland/tests/test_poll.c``
-- **Binary Locations**: ``/bin/test_poll``, ``/bin/test_poll``
+- **Binary Location**: ``/bin/test_poll``
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a`` (``<poll.h>``, ``<unistd.h>``, ``<stdio.h>``, ``<stdlib.h>``, ``<string.h>``, ``<errno.h>``)
 - **System Calls**: ``sys_poll`` (Vector 106), ``sys_pipe``, ``sys_read``, ``sys_write``, ``sys_close`` and ``sys_exit``

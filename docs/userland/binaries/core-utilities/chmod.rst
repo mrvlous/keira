@@ -3,7 +3,7 @@
 chmod Freestanding Core Utility
 ===============================
 
-The ``chmod`` executable (``/bin/chmod`` and ``/bin/chmod``) is a freestanding Ring 3 core utility that modifies file and directory mode bits according to standard POSIX Discretionary Access Control (DAC) rules.
+The ``chmod`` executable (``/bin/chmod``) is a freestanding Ring 3 core utility that modifies file and directory mode bits according to standard POSIX Discretionary Access Control (DAC) rules.
 
 1. Architectural Purpose
 ========================
@@ -77,7 +77,7 @@ File permission management is handled in userspace via Syscall 97 (``SYS_CHMOD``
 ===========================
 
 - **Source Path**: ``userland/coreutils/chmod.c``
-- **Binary Locations**: ``/bin/chmod``, ``/bin/chmod``
+- **Binary Location**: ``/bin/chmod``
 - **System Call**: Syscall 97 (``SYS_CHMOD``)
 - **Privilege Level**: Ring 3 unprivileged (kernel enforces owner/root check)
 - **Dependencies**: Freestanding ``libc.a`` (``<dirent.h>``, ``<errno.h>``, ``<stdio.h>``, ``<stdlib.h>``, ``<string.h>``, ``<sys/stat.h>``, ``<unistd.h>``)

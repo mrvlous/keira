@@ -3,7 +3,7 @@
 netstat Freestanding Core Utility
 =================================
 
-The ``netstat`` executable (``/bin/netstat`` and ``/bin/netstat``) is a freestanding Ring 3 core network utility that queries kernel virtual filesystem telemetry to display active Internet connections, socket states and statistical summaries.
+The ``netstat`` executable (``/bin/netstat``) is a freestanding Ring 3 core network utility that queries kernel virtual filesystem telemetry to display active Internet connections, socket states and statistical summaries.
 
 1. Architectural Purpose
 ========================
@@ -89,7 +89,7 @@ Socket and connection inspection in the Keira pure kernel strictly decouples unp
 ===========================
 
 - **Source Path**: ``userland/netutils/netstat.c``
-- **Binary Locations**: ``/bin/netstat``, ``/bin/netstat``
+- **Binary Location**: ``/bin/netstat``
 - **Telemetry Sources**: ``/proc/net/tcp``, ``/proc/net/udp``, ``/proc/net/raw``, ``/proc/net/sockstat``, ``/proc/net/route``
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a`` (``<fcntl.h>``, ``<stdio.h>``, ``<stdlib.h>``, ``<string.h>``, ``<unistd.h>``)

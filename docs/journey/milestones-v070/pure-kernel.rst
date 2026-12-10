@@ -20,7 +20,7 @@ Milestone 19 resolves these architectural boundaries:
 
    graph TD
        Boot["Multiboot2 / Hardware Bringup"] --> VFS["Mount Root Filesystem (/)"]
-       VFS --> CheckInit{"Exists /bin/init or /bin/init?"}
+       VFS --> CheckInit{"Exists /bin/init?"}
        CheckInit -- Yes --> SpawnRing3["Spawn PID 1 in Ring 3<br/><i>run_user_program('/bin/init')</i>"]
        CheckInit -- No --> Console["Kernel Supervisor Console (keira:/# )"]
        SpawnRing3 --> InitDone["PID 1 Init Sequence Complete (sys_exit 0)"]

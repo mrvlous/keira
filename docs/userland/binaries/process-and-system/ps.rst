@@ -3,7 +3,7 @@
 ps Freestanding Core Utility
 ============================
 
-The ``ps`` executable (``/bin/ps`` and ``/bin/ps``) is a freestanding Ring 3 core utility that reports a snapshot of current active processes.
+The ``ps`` executable (``/bin/ps``) is a freestanding Ring 3 core utility that reports a snapshot of current active processes.
 
 1. Architectural Purpose
 ========================
@@ -51,6 +51,6 @@ In accordance with pure kernel design and UNIX standards, process enumeration is
 ===========================
 
 - **Source Path**: ``userland/procutils/ps.c``
-- **Binary Locations**: ``/bin/ps``, ``/bin/ps``
+- **Binary Location**: ``/bin/ps``
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a``, ``sys_open``, ``sys_read``, ``sys_close``, ``sys_write``

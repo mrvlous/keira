@@ -3,7 +3,7 @@
 test Freestanding Core Utility
 ==============================
 
-The ``test`` executable (``/bin/test``, ``/bin/test`` and ``/bin/[``) is a freestanding Ring 3 core utility that evaluates conditional expressions and returns exit status 0 (true) or 1 (false).
+The ``test`` executable (``/bin/test`` and ``/bin/[``) is a freestanding Ring 3 core utility that evaluates conditional expressions and returns exit status 0 (true) or 1 (false).
 
 1. Architectural Purpose
 ========================

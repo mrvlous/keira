@@ -3,7 +3,7 @@
 df Freestanding Core Utility
 ============================
 
-The ``df`` executable (``/bin/df`` and ``/bin/df``) is a freestanding Ring 3 core utility that reports filesystem disk space usage.
+The ``df`` executable (``/bin/df``) is a freestanding Ring 3 core utility that reports filesystem disk space usage.
 
 1. Architectural Purpose
 ========================
@@ -46,5 +46,5 @@ Filesystem telemetry is accessed from userspace without embedding complex format
 ===========================
 
 - **Source Path**: ``userland/sysutils/df.c``
-- **Binary Locations**: ``/bin/df``, ``/bin/df``
+- **Binary Location**: ``/bin/df``
 - **Privilege Level**: Ring 3 unprivileged

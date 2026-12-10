@@ -3,7 +3,7 @@
 test_pipe Anonymous Pipe Subsystem Test Suite
 =============================================
 
-The ``test_pipe`` executable (``/bin/test_pipe`` and ``/bin/test_pipe``) is a freestanding Ring 3 test suite validating in-kernel anonymous pipes, multi-channel concurrency and POSIX stream semantics.
+The ``test_pipe`` executable (``/bin/test_pipe``) is a freestanding Ring 3 test suite validating in-kernel anonymous pipes, multi-channel concurrency and POSIX stream semantics.
 
 1. Architectural Purpose
 ========================
@@ -60,6 +60,6 @@ Pipe verification exercises the dynamic IPC subsystem (``crates/ipc``) from user
 ===========================
 
 - **Source Path**: ``userland/tests/test_pipe.c``
-- **Binary Locations**: ``/bin/test_pipe``, ``/bin/test_pipe``
+- **Binary Location**: ``/bin/test_pipe``
 - **Privilege Level**: Ring 3 unprivileged
 - **System Calls Invoked**: ``SYS_PIPE`` (23), ``SYS_PIPE2`` (96), ``SYS_READ`` (7), ``SYS_WRITE`` (8), ``SYS_CLOSE`` (9)

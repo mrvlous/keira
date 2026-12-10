@@ -102,6 +102,6 @@ Technical Specifications
   - ``SYS_GETEUID`` (Vector 90): Returns calling task's effective user ID (``euid``).
   - ``SYS_GETEGID`` (Vector 91): Returns calling task's effective group ID (``egid``).
 
-- **Coreutilities Added**: ``/bin/whoami``, ``/bin/id``, ``/bin/su``.
+- **Core Utilities Added**: ``/bin/whoami``, ``/bin/id``, ``/bin/su``.
 - **Credential Inheritance**: Enforced in ``crates/task/src/scheduler/process.rs:spawn_user``.
 - **Security Invariant**: Strictly zero privilege escalation from non-zero UID processes without capability tokens.

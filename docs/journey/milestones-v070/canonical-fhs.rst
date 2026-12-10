@@ -105,7 +105,7 @@ Milestone 16 refactors the entire VFS router, pseudo-filesystems (ProcFS and Dev
      [file] kernel.cfg
 
    keira:/# view /etc/hostname
-   keira-node-01
+   keira
 
    keira:/# run /bin/sysinfo
    Loading ELF binary: /bin/sysinfo

@@ -3,7 +3,7 @@
 id Freestanding Core Utility
 ============================
 
-The ``id`` executable (``/bin/id`` and ``/bin/id``) is a freestanding Ring 3 core utility that prints real and effective user ID (UID) and group ID (GID) credentials from the kernel credentials subsystem.
+The ``id`` executable (``/bin/id``) is a freestanding Ring 3 core utility that prints real and effective user ID (UID) and group ID (GID) credentials from the kernel credentials subsystem.
 
 1. Architectural Purpose
 ========================
@@ -68,6 +68,6 @@ In accordance with Keira's freestanding pure-kernel architecture:
 ===========================
 
 - **Source Path**: ``userland/sysutils/id.c``
-- **Binary Locations**: ``/bin/id``, ``/bin/id``
+- **Binary Location**: ``/bin/id``
 - **System Call Invocations**: ``SYS_GETUID`` (Vector 60), ``SYS_GETEUID`` (Vector 90), ``SYS_GETGID`` (Vector 68), ``SYS_GETEGID`` (Vector 91)
 - **Privilege Level**: Ring 3 unprivileged

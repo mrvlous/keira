@@ -3,7 +3,7 @@
 test_job_control Freestanding Core Utility
 ==========================================
 
-The ``test_job_control`` executable (``/bin/test_job_control`` and ``/bin/test_job_control``) is a freestanding Ring 3 test utility validating POSIX process groups, session leader management and job control system calls (``SYS_SETPGID``, ``SYS_GETPGRP``, ``SYS_GETPGID`` and ``SYS_SETSID``).
+The ``test_job_control`` executable (``/bin/test_job_control``) is a freestanding Ring 3 test utility validating POSIX process groups, session leader management and job control system calls (``SYS_SETPGID``, ``SYS_GETPGRP``, ``SYS_GETPGID`` and ``SYS_SETSID``).
 
 1. Architectural Purpose
 ========================

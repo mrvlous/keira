@@ -3,7 +3,7 @@
 head Freestanding Core Utility
 ==============================
 
-The ``head`` executable (``/bin/head`` and ``/bin/head``) is a freestanding Ring 3 core utility that outputs the first part (default 10 lines or a specified number of lines or bytes) of files or standard input streams.
+The ``head`` executable (``/bin/head``) is a freestanding Ring 3 core utility that outputs the first part (default 10 lines or a specified number of lines or bytes) of files or standard input streams.
 
 1. Architectural Purpose
 ========================
@@ -72,7 +72,7 @@ Pipeline Truncation
 ===========================
 
 - **Source Path**: ``userland/coreutils/head.c``
-- **Binary Locations**: ``/bin/head``, ``/bin/head``
+- **Binary Location**: ``/bin/head``
 - **Privilege Level**: Ring 3 unprivileged
 - **Supported Architectures**: ``x86_64`` (64-bit Long Mode), ``i686`` (32-bit Protected Mode)
 - **Standard Library Dependency**: ``libc.a`` (freestanding minimal C runtime)

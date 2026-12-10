@@ -86,7 +86,7 @@ The ``disk`` shell command displays live telemetry metrics for both the low-leve
    Page Cache:    3/32 pages (Hits: 8, Misses: 3, Evictions: 0, Writebacks: 0, Hit Ratio: 72%)
 
    keira:/# view /etc/hostname
-   keira-node-01
+   keira
 
    keira:/# disk
    Active Drive (ahci0) Size: 10 MB (20480 sectors)

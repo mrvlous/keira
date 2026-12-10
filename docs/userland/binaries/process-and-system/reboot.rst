@@ -3,7 +3,7 @@
 reboot Freestanding Core Utility
 ================================
 
-The ``reboot`` executable (``/bin/reboot`` and ``/bin/reboot``) is a freestanding Ring 3 core utility that resets the processor and restarts the machine.
+The ``reboot`` executable (``/bin/reboot``) is a freestanding Ring 3 core utility that resets the processor and restarts the machine.
 
 1. Architectural Purpose
 ========================
@@ -46,7 +46,7 @@ System restart operations adhere to standard POSIX conventions:
 ===========================
 
 - **Source Path**: ``userland/init/reboot.c``
-- **Binary Locations**: ``/bin/reboot``, ``/bin/reboot``
+- **Binary Location**: ``/bin/reboot``
 - **System Call**: Vector 109 (``SYS_REBOOT``)
 - **C Header**: ``<sys/reboot.h>``
 - **Privilege Level**: Ring 3 privileged (UID 0 required)

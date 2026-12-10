@@ -23,7 +23,7 @@ Keira accepts kernel boot parameters supplied through the Multiboot2 command-lin
      - Skips userspace ``init`` and ``sh`` startup even if binaries are attached, landing directly into the Ring 0 supervisor console (``ring0@keira:/#``).
    * - ``init=<path>``
      - ``/bin/init``
-     - Overrides the default early userspace PID 1 binary path checked via ``keira_fs::exists()`` before falling back to ``/bin/init`` and ``/bin/init``.
+     - Overrides the default early userspace PID 1 binary path checked via ``keira_fs::exists()`` before falling back to ``/bin/init``.
    * - ``root=<device>``
      - ``/dev/sda``
      - Identifies the root block device passed from GRUB ``grub.cfg`` when attaching the FAT16 root filesystem disk image.

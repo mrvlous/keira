@@ -3,7 +3,7 @@
 dmesg Freestanding Core Utility
 ===============================
 
-The ``dmesg`` executable (``/bin/dmesg`` and ``/bin/dmesg``) is a freestanding Ring 3 core utility that displays kernel diagnostic and boot ring buffer messages.
+The ``dmesg`` executable (``/bin/dmesg``) is a freestanding Ring 3 core utility that displays kernel diagnostic and boot ring buffer messages.
 
 1. Architectural Purpose
 ========================
@@ -48,6 +48,6 @@ Kernel event logs and boot traces are queried through live kernel memory:
 ===========================
 
 - **Source Path**: ``userland/sysutils/dmesg.c``
-- **Binary Locations**: ``/bin/dmesg``, ``/bin/dmesg``
+- **Binary Location**: ``/bin/dmesg``
 - **Privilege Level**: Ring 3 unprivileged
 - **Telemetry Vector**: Syscall 44 (``SYS_SYSLOG``)

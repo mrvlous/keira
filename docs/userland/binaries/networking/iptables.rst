@@ -3,7 +3,7 @@
 iptables Freestanding Core Utility
 ==================================
 
-The ``iptables`` executable (``/bin/iptables`` and ``/bin/iptables``) is a freestanding Ring 3 core network security utility that queries kernel virtual filesystem telemetry and invokes Syscall 76 (``SYS_NETFILTER``) to inspect, append, delete, flush and monitor in-kernel Netfilter packet filtering rules.
+The ``iptables`` executable (``/bin/iptables``) is a freestanding Ring 3 core network security utility that queries kernel virtual filesystem telemetry and invokes Syscall 76 (``SYS_NETFILTER``) to inspect, append, delete, flush and monitor in-kernel Netfilter packet filtering rules.
 
 1. Architectural Purpose
 ========================

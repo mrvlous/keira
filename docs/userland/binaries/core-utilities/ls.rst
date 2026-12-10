@@ -3,7 +3,7 @@
 ls Freestanding Core Utility
 ============================
 
-The ``ls`` executable (``/bin/ls`` and ``/bin/ls``) is a freestanding Ring 3 core utility that formats and prints directory contents using the POSIX directory enumeration API.
+The ``ls`` executable (``/bin/ls``) is a freestanding Ring 3 core utility that formats and prints directory contents using the POSIX directory enumeration API.
 
 1. Architectural Purpose
 ========================
@@ -84,7 +84,7 @@ All Entries Listing (-a)
 ===========================
 
 - **Source Path**: ``userland/coreutils/ls.c``
-- **Binary Locations**: ``/bin/ls``, ``/bin/ls``
+- **Binary Location**: ``/bin/ls``
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a`` (``<dirent.h>``, ``<stdio.h>``, ``<string.h>``, ``<unistd.h>``)
 - **System Calls**: ``sys_open``, ``sys_getdents``, ``sys_write``, ``sys_close`` and ``sys_exit``

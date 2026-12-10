@@ -3,7 +3,7 @@
 fetch Freestanding HTTP & HTTPS Client Utility
 ==============================================
 
-The ``fetch`` executable (``/bin/fetch``, ``/bin/fetch`` and symbolic alias ``/bin/curl``) is a freestanding Ring 3 network client that retrieves resources and web APIs over HTTP and HTTPS (RFC 8446 TLS 1.3) from local and external network endpoints.
+The ``fetch`` executable (``/bin/fetch`` and symbolic alias ``/bin/curl``) is a freestanding Ring 3 network client that retrieves resources and web APIs over HTTP and HTTPS (RFC 8446 TLS 1.3) from local and external network endpoints.
 
 1. Architectural Purpose
 ========================
@@ -117,7 +117,7 @@ Verbose Network Diagnostics
 ===========================
 
 - **Source Path**: ``userland/netutils/fetch.c``
-- **Binary Locations**: ``/bin/fetch``, ``/bin/fetch``, ``/bin/curl`` and ``/bin/curl``
+- **Binary Location**: ``/bin/fetch``, ``/bin/curl``
 - **Privilege Level**: Ring 3 unprivileged
 - **Dependencies**: Freestanding ``libc.a`` (``<arpa/inet.h>``, ``<netdb.h>``, ``<sys/socket.h>``, ``<fcntl.h>``, ``<stdio.h>``, ``<stdlib.h>``, ``<string.h>`` and ``<unistd.h>``)
 - **System Calls**: ``sys_socket`` (Vector 24), ``sys_connect`` (Vector 25), ``sys_tls_connect`` (Vector 33), ``sys_write`` (Vector 8), ``sys_read`` (Vector 7), ``sys_open`` (Vector 6), ``sys_close`` (Vector 9), ``sys_dns_resolve`` (Vector 110) and ``sys_exit`` (Vector 2)

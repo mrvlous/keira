@@ -3,7 +3,7 @@
 sleep Freestanding Core Utility
 ===============================
 
-The ``sleep`` executable (``/bin/sleep`` and ``/bin/sleep``) is a freestanding Ring 3 core utility that pauses execution for a specified amount of time.
+The ``sleep`` executable (``/bin/sleep``) is a freestanding Ring 3 core utility that pauses execution for a specified amount of time.
 
 1. Architectural Purpose
 ========================
@@ -57,7 +57,7 @@ Script Timing
 ===========================
 
 - **Source Path**: ``userland/sysutils/sleep.c``
-- **Binary Locations**: ``/bin/sleep``, ``/bin/sleep``
+- **Binary Location**: ``/bin/sleep``
 - **Privilege Level**: Ring 3 unprivileged
 - **Supported Architectures**: ``x86_64`` (64-bit Long Mode), ``i686`` (32-bit Protected Mode)
 - **Standard Library Dependency**: ``libc.a`` (freestanding minimal C runtime)

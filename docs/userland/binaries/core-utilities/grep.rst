@@ -3,7 +3,7 @@
 grep Freestanding Core Utility
 ==============================
 
-The ``grep`` executable (``/bin/grep`` and ``/bin/grep``) is a freestanding Ring 3 text-matching utility that searches lines matching a substring pattern across input files or standard input streams.
+The ``grep`` executable (``/bin/grep``) is a freestanding Ring 3 text-matching utility that searches lines matching a substring pattern across input files or standard input streams.
 
 1. Architectural Purpose
 ========================
@@ -56,7 +56,7 @@ Filtering Files and Pipeline Output
 ===========================
 
 - **Source Path**: ``userland/coreutils/grep.c``
-- **Binary Locations**: ``/bin/grep``, ``/bin/grep``
+- **Binary Location**: ``/bin/grep``
 - **Privilege Level**: Ring 3 unprivileged
 - **Supported Architectures**: ``x86_64`` (64-bit Long Mode), ``i686`` (32-bit Protected Mode)
 - **Standard Library Dependency**: ``libc.a`` (freestanding minimal C runtime)

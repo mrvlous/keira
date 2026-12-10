@@ -15,7 +15,7 @@ Through Milestone 52, Keira introduces:
 3. **Timed Polling Mechanics**: Support for non-blocking status probes (``timeout == 0``), indefinite waits (``timeout < 0``) and high-resolution millisecond timeouts (``timeout > 0``) calibrated with HPET hardware timers.
 4. **Supervisor ``pollinfo`` Diagnostic Command**: Diagnostic inspection command in ``crates/shell`` displaying real-time multiplexing invocations, signal counts, hangup detections and timeout telemetry.
 5. **Freestanding C Library ``<poll.h>`` & ``poll()``**: Integration of ``<poll.h>`` and ``<sys/poll.h>`` into Keira's freestanding C standard library, implementing ``poll(struct pollfd *fds, nfds_t nfds, int timeout)``.
-6. **Standalone ``/bin/test_poll`` Utility**: Implementation of ``/bin/test_poll`` and ``/bin/test_poll``, expanding Keira's standalone core utility suite to 43 binaries.
+6. **Standalone ``/bin/test_poll`` Utility**: Implementation of ``/bin/test_poll``, expanding Keira's standalone core utility suite to 43 binaries.
 7. **ABI Compliance Test Suite Expansion (Test 38)**: Addition of Test 38 to ``/bin/test_abi``, verifying pipe readiness transitions, negative descriptor ignoring, unopened descriptor ``POLLNVAL`` detection, timeout expiration and peer disconnect ``POLLHUP`` reporting.
 
 2. Architecture & Design
