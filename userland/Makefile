@@ -17,7 +17,7 @@
 # the native compiler toolchain (kcc) and categorized system binaries for Keira Kernel:
 #   1. CRT0 (Assembly) : Compiles Ring 3 architecture startup entry stubs.
 #   2. LIBC (C Lib)    : Archives freestanding standard library into libc.a.
-#   3. Executables     : Compiles and links 53 userland binaries across core, proc, sys, init, shell, net, toolchain and test suites.
+#   3. Executables     : Compiles and links 54 userland binaries across core, proc, sys, init, shell, net, toolchain and test suites.
 #   4. Install         : Exports runtime binaries and headers to destination root.
 
 SHELL           := /bin/bash
@@ -136,12 +136,12 @@ BIN_TARGETS     := $(patsubst %,$(BIN_DIR)/%,$(BINS))
 # Uniform logging definitions matching kernel master build system
 LOG_INFO        := printf "[INFO]  %s\n"
 LOG_DONE        := printf "[DONE]  %s\n"
-LOG_WARN        := printf "[WARN]  %s\n"
 LOG_ERR         := printf "[ERR]   %s\n"
 LOG_CC          := printf "  [CC]    %s\n"
 LOG_ASM         := printf "  [ASM]   %s\n"
 LOG_AR          := printf "  [AR]    %s\n"
 LOG_LD          := printf "  [LD]    %s\n"
+LOG_OK          := printf "  [OK]    %s\n"
 
 # Phony targets declaration
 .PHONY: all libc bins install clean distclean mrproper dirs format lint size test info help
@@ -164,6 +164,7 @@ $(SYSCALL_OBJ): $(SYSCALL_SRC) | dirs
 
 # Freestanding C library objects
 $(OBJ_DIR)/libc/%.o: $(LIBC_DIR)/src/%.c ../Cargo.toml Makefile | dirs
+	@$(LOG_CC) "$< ($(ARCH))"
 	$(Q)mkdir -p $(dir $@)
 	$(Q)$(CC) $(CFLAGS) -c $< -o $@
 
@@ -180,6 +181,7 @@ libc: $(LIBC_A) ## Build freestanding C standard library (libc.a)
 # Single-file userland utility binaries compilation template
 define SINGLE_BIN_RULE
 $$(OBJ_DIR)/$(1)/%.o: $(1)/%.c ../Cargo.toml Makefile | dirs
+	@$$(LOG_CC) "$$< ($$(ARCH))"
 	$$(Q)mkdir -p $$(dir $$@)
 	$$(Q)$$(CC) $$(CFLAGS) -c $$< -o $$@
 
@@ -200,6 +202,7 @@ $(foreach b,$(TESTS_BINS),$(eval $(call SINGLE_BIN_RULE,$(TESTS_DIR),$(b))))
 # Multi-file complex project binaries compilation template
 define MULTI_BIN_RULE
 $$(OBJ_DIR)/$(1)/%.o: $(1)/%.c ../Cargo.toml Makefile | dirs
+	@$$(LOG_CC) "$$< ($$(ARCH))"
 	$$(Q)mkdir -p $$(dir $$@)
 	$$(Q)$$(CC) $$(CFLAGS) -c $$< -o $$@
 
@@ -222,7 +225,7 @@ bins: $(BIN_TARGETS) ## Build all user space utility binaries
 
 install: all ## Install userland libraries, headers and binaries into DESTDIR
 	@if [ -z "$(DESTDIR)" ]; then \
-	    printf "[ERR] DESTDIR not specified. Usage: make install DESTDIR=/path/to/fs_root\n"; \
+	    $(LOG_ERR) "DESTDIR not specified. Usage: make install DESTDIR=/path/to/fs_root"; \
 	    exit 1; \
 	fi
 	@$(LOG_INFO) "Installing userland binaries and runtime to $(DESTDIR)..."
@@ -265,7 +268,7 @@ test: libc $(filter %/test_abi %/test_job_control %/test_modules %/test_pipe %/t
 	@$(LOG_INFO) "Verifying userland test binaries ($(ARCH))..."
 	$(Q)for t in $(BIN_DIR)/test_* $(BIN_DIR)/fuzz_*; do \
 	    if [ -f "$$t" ]; then \
-	        printf "  [OK]    %s (ELF executable verified)\n" "$$(basename $$t)"; \
+	        $(LOG_OK) "$$(basename $$t) (ELF executable verified)"; \
 	    fi; \
 	done
 	@$(LOG_DONE) "Userland test verification complete ($(ARCH))"

@@ -171,7 +171,6 @@ QEMU_NET_FLAGS  := $(QEMU_FLAGS)
 
 # Terminal logging definitions (plain text)
 LOG_ASM         := printf "  [ASM]   %s\n"
-LOG_CC          := printf "  [CC]    %s\n"
 LOG_CARGO       := printf "  [CARGO] %s\n"
 LOG_LD          := printf "  [LD]    %s\n"
 LOG_ISO         := printf "  [ISO]   %s\n"
@@ -212,8 +211,10 @@ preflight: ## Validate presence of all essential build, packaging and filesystem
 	    fi; \
 	done; \
 	if [ -n "$$MISSING" ]; then \
-	    printf "\n[ERR] Missing required build tool(s):%s\n\n" "$$MISSING"; \
-	    printf "[INFO] Please install missing dependencies using your host package manager:\n"; \
+	    printf "\n"; \
+	    $(LOG_ERR) "Missing required build tool(s):$$MISSING"; \
+	    printf "\n"; \
+	    $(LOG_INFO) "Please install missing dependencies using your host package manager:"; \
 	    printf "  Ubuntu / Debian:\n"; \
 	    printf "    sudo apt-get update && sudo apt-get install -y nasm gcc binutils cargo rustc grub-pc-bin grub-common xorriso dosfstools mtools tar coreutils\n\n"; \
 	    printf "  Arch Linux:\n"; \
@@ -231,8 +232,10 @@ preflight: ## Validate presence of all essential build, packaging and filesystem
 
 preflight-qemu: ## Validate presence of QEMU hypervisor for current target architecture
 	@if ! command -v $(QEMU) >/dev/null 2>&1; then \
-	    printf "\n[ERR] Missing QEMU hypervisor: $(QEMU)\n\n"; \
-	    printf "[INFO] Please install QEMU using your host package manager:\n"; \
+	    printf "\n"; \
+	    $(LOG_ERR) "Missing QEMU hypervisor: $(QEMU)"; \
+	    printf "\n"; \
+	    $(LOG_INFO) "Please install QEMU using your host package manager:"; \
 	    printf "  Ubuntu / Debian:\n"; \
 	    printf "    sudo apt-get update && sudo apt-get install -y qemu-system-x86\n\n"; \
 	    printf "  Arch Linux:\n"; \
@@ -242,8 +245,9 @@ preflight-qemu: ## Validate presence of QEMU hypervisor for current target archi
 	    exit 1; \
 	else \
 	    if ! $(QEMU) -display help 2>&1 | grep -qE 'gtk|sdl'; then \
-	        printf "\n[WARN] QEMU graphical desktop backend (GTK/SDL) not detected\n"; \
-	        printf "[INFO] Install desktop display packages so QEMU window can open:\n"; \
+	        printf "\n"; \
+	        $(LOG_WARN) "QEMU graphical desktop backend (GTK/SDL) not detected"; \
+	        $(LOG_INFO) "Install desktop display packages so QEMU window can open:"; \
 	        printf "  Arch Linux:\n"; \
 	        printf "    sudo pacman -S --needed qemu-desktop\n"; \
 	        printf "  Ubuntu / Debian:\n"; \
@@ -264,8 +268,10 @@ preflight-format: ## Validate presence of code formatting utilities
 	    fi; \
 	done; \
 	if [ -n "$$MISSING" ]; then \
-	    printf "\n[ERR] Missing formatting tool(s):%s\n\n" "$$MISSING"; \
-	    printf "[INFO] Please install formatting tools using your host package manager:\n"; \
+	    printf "\n"; \
+	    $(LOG_ERR) "Missing formatting tool(s):$$MISSING"; \
+	    printf "\n"; \
+	    $(LOG_INFO) "Please install formatting tools using your host package manager:"; \
 	    printf "  Ubuntu / Debian:\n"; \
 	    printf "    sudo apt-get update && sudo apt-get install -y clang-format cargo\n\n"; \
 	    printf "  Arch Linux:\n"; \
@@ -281,8 +287,10 @@ preflight-format: ## Validate presence of code formatting utilities
 
 preflight-lint: ## Validate presence of static analysis utilities
 	@if ! command -v clang-tidy >/dev/null 2>&1; then \
-	    printf "\n[ERR] Missing static analysis tool: clang-tidy\n\n"; \
-	    printf "[INFO] Please install clang-tidy using your host package manager:\n"; \
+	    printf "\n"; \
+	    $(LOG_ERR) "Missing static analysis tool: clang-tidy"; \
+	    printf "\n"; \
+	    $(LOG_INFO) "Please install clang-tidy using your host package manager:"; \
 	    printf "  Ubuntu / Debian:\n"; \
 	    printf "    sudo apt-get update && sudo apt-get install -y clang-tidy\n\n"; \
 	    printf "  Arch Linux:\n"; \
@@ -384,7 +392,7 @@ user-info: ## Display userland architecture and toolchain configuration
 	$(Q)$(MAKE) -C $(USER_DIR) info ARCH=$(ARCH) V=$(V)
 
 rust: preflight | dirs ## Build Rust kernel static library
-	@$(LOG_CARGO) "Building Rust kernel ($(ARCH) $(RUST_MODE))...."
+	@$(LOG_CARGO) "Building Rust kernel ($(ARCH) $(RUST_MODE))..."
 	$(Q)set -o pipefail; $(CARGO) -Zjson-target-spec -Zbuild-std=core,compiler_builtins build --target $(RUST_TARGET) --$(RUST_MODE) -p keira-kernel 2>&1 | sed 's/^/        /'
 
 dirs: preflight include/generated/autoconf.h ## Create architecture-isolated build output directory hierarchy
@@ -650,7 +658,8 @@ check: ## Verify all required build dependencies are installed
 	    $(LOG_DONE) "All dependencies satisfied"; \
 	else \
 	    $(LOG_ERR) "$$MISSING missing dependencies detected"; \
-	    printf "\n[INFO] Install missing dependencies using your host package manager:\n"; \
+	    printf "\n"; \
+	    $(LOG_INFO) "Install missing dependencies using your host package manager:"; \
 	    printf "  Ubuntu / Debian:\n"; \
 	    printf "    sudo apt-get update && sudo apt-get install -y nasm gcc binutils cargo rustc grub-pc-bin grub-common xorriso qemu-system-x86 clang-format clang-tidy dosfstools e2fsprogs mtools tar coreutils\n\n"; \
 	    printf "  Arch Linux:\n"; \

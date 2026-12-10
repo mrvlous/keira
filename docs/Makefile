@@ -41,7 +41,6 @@ LOG_INFO        := printf "[INFO]  %s\n"
 LOG_DONE        := printf "[DONE]  %s\n"
 LOG_WARN        := printf "[WARN]  %s\n"
 LOG_ERR         := printf "[ERR]   %s\n"
-LOG_DOCS        := printf "  [SPHINX] %s\n"
 
 # Phony targets declaration
 .PHONY: all html htmldocs pdf pdfdocs latexpdf linkcheck lint check-style clean distclean mrproper info help venv

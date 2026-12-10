@@ -104,14 +104,14 @@ def main() -> int:
 
     print(f"Scanned {count} documentation files.")
     if errors:
-        print(f"FAIL: {len(errors)} files failed compliance checks:", file=sys.stderr)
+        print(f"[ERR]   {len(errors)} files failed compliance checks:", file=sys.stderr)
         for f, errs in errors.items():
             print(f"  {f}:", file=sys.stderr)
             for err in errs:
                 print(f"    - {err}", file=sys.stderr)
         return 1
 
-    print("SUCCESS: 100% compliant with Keira documentation style guidelines.")
+    print("[DONE]  100% compliant with Keira documentation style guidelines.")
     return 0
 
 if __name__ == "__main__":
