@@ -56,7 +56,6 @@ def main():
 
     with open(header_path, "w", encoding="utf-8") as f:
         f.write("/* SPDX-License-Identifier: GPL-2.0-only */\n/*\n")
-        f.write(" * Copyright (C) 2026 Moh. Ananda Firmansyah Putra\n *\n")
         f.write(" * Automatically generated file; DO NOT EDIT.\n")
         f.write(" * Keira Kernel Configuration Header\n */\n\n")
         f.write("#ifndef _KEIRA_AUTOCONF_H\n#define _KEIRA_AUTOCONF_H\n\n")

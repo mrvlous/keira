@@ -68,9 +68,8 @@ def main():
     elif args.savedefconfig:
         kconf.load_config(args.output)
         with open(args.savedefconfig, "w", encoding="utf-8") as f:
-            f.write("# SPDX-License-Identifier: GPL-2.0-only\n#\n")
-            f.write("# Copyright (C) 2026 Moh. Ananda Firmansyah Putra\n#\n")
-            f.write("# Keira Kernel Configuration Baseline (Minimal)\n#\n")
+            f.write("# SPDX-License-Identifier: GPL-2.0-only\n\n")
+            f.write("# Keira Kernel Configuration Baseline (Minimal)\n")
             f.write("# Automatically generated minimal defconfig; non-default overrides.\n\n")
             for name, sym in sorted(kconf.symbols.items()):
                 val = sym.get_value(kconf)
