@@ -1,5 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
 
 """Maintainers file parser directive for Sphinx documentation.
 
@@ -35,7 +44,7 @@ class MaintainersIncludeDirective(SphinxDirective):
                 continue
             if line_str.startswith("The fields are:") or line_str.startswith("List of maintainers"):
                 continue
-            if line_str.startswith("P:") or line_str.startswith("M:") or line_str.startswith("W:") or line_str.startswith("S:") or line_str.startswith("F:"):
+            if line_str.startswith(("P:", "M:", "W:", "S:", "F:")):
                 parts = line_str.split(":", 1)
                 tag = parts[0].strip()
                 val = parts[1].strip() if len(parts) > 1 else ""

@@ -30,8 +30,8 @@ The SPDX tag must use the language-appropriate comment syntax for the target fil
      - Syntax
      - Example
    * - C / C++ Source & Headers
-     - Single-line C++ comment
-     - ``// SPDX-License-Identifier: GPL-2.0-only``
+     - Standard C block comment
+     - ``/* SPDX-License-Identifier: GPL-2.0-only */``
    * - Rust Crates & Modules
      - Single-line Rust comment
      - ``// SPDX-License-Identifier: GPL-2.0-only``
@@ -48,10 +48,10 @@ The SPDX tag must use the language-appropriate comment syntax for the target fil
 3. Formatting Invariants
 ========================
 
-1. **Line 1 Placement**: The SPDX directive must occupy line 1 of the file. No blank lines or comments may appear before line 1.
-2. **Empty Line Following**: Line 2 must be an empty line separating the license tag from file contents.
+1. **Line 1 Placement**: The SPDX directive must occupy line 1 of the file (except executable scripts with a line-1 ``#!`` interpreter shebang, where SPDX appears on line 2). Raw ``.json`` target specification files are exempt where strict RFC 8259 JSON forbids comments.
+2. **Empty Line Following**: Line 2 must be an empty line (or a comment separator line above the Copyright block).
 3. **Valid Identifiers**: Only identifiers registered in the SPDX License List (e.g. ``GPL-2.0-only``, ``MIT``, ``BSD-2-Clause``) are permissible.
-4. **Automated Enforcement**: All pull requests are verified via ``make check-licenses`` or automated CI linters to guarantee zero missing headers.
+4. **Automated Enforcement**: All commits and documentation updates are verified via ``make docs-lint`` and ``scripts/checkpatch.py`` to guarantee zero missing headers.
 
 4. Repository COPYING Policy
 ============================

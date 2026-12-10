@@ -1,5 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
 
 """Kernel figure helper directive for Sphinx documentation.
 
@@ -24,7 +33,8 @@ class KernelFigureDirective(SphinxDirective):
 
     def run(self):
         container = nodes.container(classes=["kernel-figure-box"])
-        caption_text = self.options.get("caption") or (self.arguments[0] if self.arguments else None)
+        default_caption = self.arguments[0] if self.arguments else None
+        caption_text = self.options.get("caption") or default_caption
 
         text_content = "\n".join(self.content)
         block = nodes.literal_block(text_content, text_content)

@@ -1,6 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
 
 """Documentation Style & License Compliance Checker for Keira Kernel.
 
@@ -72,7 +81,8 @@ def check_file(path: Path) -> list[str]:
                 title_len = len(line)
                 if len(prev_line) != title_len or len(next_line) != title_len:
                     errors.append(
-                        f"Line {line_num}: Title length ({title_len}) mismatch overline ({len(prev_line)}) / underline ({len(next_line)})"
+                        f"Line {line_num}: Title length ({title_len}) mismatch "
+                        f"overline ({len(prev_line)}) / underline ({len(next_line)})"
                     )
 
     return errors
