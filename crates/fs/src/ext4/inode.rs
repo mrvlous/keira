@@ -478,7 +478,9 @@ pub mod lookup {
                     super::extent::Ext4Extent::from_bytes(&inode.i_block[off..off + 12])
                 {
                     let span = ext.block_count();
-                    if logical_block >= ext.ee_block && logical_block < ext.ee_block + span {
+                    if logical_block >= ext.ee_block
+                        && logical_block < ext.ee_block.saturating_add(span)
+                    {
                         let delta = (logical_block - ext.ee_block) as u64;
                         return Ok(Some(ext.physical_block() + delta));
                     }
@@ -513,7 +515,9 @@ pub mod lookup {
                 let off = 12 + i * 12;
                 if let Some(ext) = super::extent::Ext4Extent::from_bytes(&leaf_blk[off..off + 12]) {
                     let span = ext.block_count();
-                    if logical_block >= ext.ee_block && logical_block < ext.ee_block + span {
+                    if logical_block >= ext.ee_block
+                        && logical_block < ext.ee_block.saturating_add(span)
+                    {
                         let delta = (logical_block - ext.ee_block) as u64;
                         return Ok(Some(ext.physical_block() + delta));
                     }
@@ -557,6 +561,21 @@ pub mod lookup {
         }
 
         let new_phys = crate::ext4::bitmap::alloc_data_block()?;
+        match alloc_and_map_block_disk_with_phys(inode_num, inode, logical_block, new_phys) {
+            Ok(phys) => Ok(phys),
+            Err(e) => {
+                let _ = crate::ext4::bitmap::free_data_block(new_phys);
+                Err(e)
+            }
+        }
+    }
+
+    fn alloc_and_map_block_disk_with_phys(
+        inode_num: u32,
+        inode: &mut Ext4Inode,
+        logical_block: u32,
+        new_phys: u64,
+    ) -> Result<u64, &'static str> {
         if inode.extent_header().is_none() {
             init_inode_extent_header(inode);
         }
@@ -571,7 +590,7 @@ pub mod lookup {
         };
 
         if hdr.eh_depth == 0 {
-            let entries = hdr.eh_entries as usize;
+            let entries = (hdr.eh_entries as usize).min(4);
             if entries > 0 {
                 let last_off = 12 + (entries - 1) * 12;
                 if let Some(mut last) =
@@ -579,7 +598,7 @@ pub mod lookup {
                 {
                     let last_span = last.block_count();
                     if last.ee_len < 32768
-                        && last.ee_block + last_span == logical_block
+                        && last.ee_block.saturating_add(last_span) == logical_block
                         && last.physical_block() + (last_span as u64) == new_phys
                     {
                         last.ee_len += 1;
@@ -661,7 +680,7 @@ pub mod lookup {
             crate::ext4::superblock::read_block_4k(leaf_phys, &mut leaf_buf)?;
             let mut leaf_hdr = super::extent::Ext4ExtentHeader::from_bytes(&leaf_buf[..12])
                 .ok_or("EXT4: Corrupt leaf extent header")?;
-            let entries = leaf_hdr.eh_entries as usize;
+            let entries = (leaf_hdr.eh_entries as usize).min(340);
             if entries > 0 {
                 let last_off = 12 + (entries - 1) * 12;
                 if let Some(mut last) =
@@ -669,7 +688,7 @@ pub mod lookup {
                 {
                     let last_span = last.block_count();
                     if last.ee_len < 32768
-                        && last.ee_block + last_span == logical_block
+                        && last.ee_block.saturating_add(last_span) == logical_block
                         && last.physical_block() + (last_span as u64) == new_phys
                     {
                         last.ee_len += 1;
@@ -757,7 +776,6 @@ pub mod lookup {
             }
         }
 
-        let _ = crate::ext4::bitmap::free_data_block(new_phys);
         Err("EXT4: Extent leaf node capacity exceeded")
     }
 

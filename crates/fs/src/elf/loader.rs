@@ -130,7 +130,7 @@ pub mod load {
             if file_len < core::mem::size_of::<Elf32Header>() {
                 return Err("ELF file is smaller than minimum 32-bit header size");
             }
-            let h32 = &*(file_buf.as_ptr() as *const Elf32Header);
+            let h32 = core::ptr::read_unaligned(file_buf.as_ptr() as *const Elf32Header);
             if h32.machine != 0x03 {
                 return Err("Unsupported ELF machine architecture (expected i386/i686)");
             }
@@ -144,7 +144,7 @@ pub mod load {
             if file_len < core::mem::size_of::<ElfHeader>() {
                 return Err("ELF file is smaller than minimum 64-bit header size");
             }
-            let h64 = &*(file_buf.as_ptr() as *const ElfHeader);
+            let h64 = core::ptr::read_unaligned(file_buf.as_ptr() as *const ElfHeader);
             if h64.machine != 0x3E {
                 return Err("Unsupported ELF machine architecture (expected x86_64)");
             }
@@ -198,7 +198,9 @@ pub mod load {
             };
 
             let (p_type, p_flags, p_offset, p_vaddr, p_filesz, p_memsz) = if is_32bit {
-                let ph32 = &*(file_buf.as_ptr().add(ph_offset as usize) as *const Program32Header);
+                let ph32 = core::ptr::read_unaligned(
+                    file_buf.as_ptr().add(ph_offset as usize) as *const Program32Header
+                );
                 (
                     ph32.p_type,
                     ph32.p_flags,
@@ -208,7 +210,9 @@ pub mod load {
                     ph32.p_memsz as u64,
                 )
             } else {
-                let ph64 = &*(file_buf.as_ptr().add(ph_offset as usize) as *const ProgramHeader);
+                let ph64 = core::ptr::read_unaligned(
+                    file_buf.as_ptr().add(ph_offset as usize) as *const ProgramHeader
+                );
                 (
                     ph64.p_type,
                     ph64.p_flags,

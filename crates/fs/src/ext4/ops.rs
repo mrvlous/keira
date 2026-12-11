@@ -116,7 +116,7 @@ pub fn ext4_create_dir(path: &str) -> Result<(), &'static str> {
         return Err("EXT4: Directory already exists");
     }
     let (parent_path, name) = split_parent_and_name(path)?;
-    let (_, parent_ino, mut parent_inode) = disk_lookup_path(parent_path)?;
+    let (_, parent_ino, _) = disk_lookup_path(parent_path)?;
 
     let child_ino = alloc_inode(true)?;
     let mut child = Ext4Inode {
@@ -151,6 +151,7 @@ pub fn ext4_create_dir(path: &str) -> Result<(), &'static str> {
         return Err(e);
     }
 
+    let mut parent_inode = read_inode_disk(parent_ino)?;
     parent_inode.i_links_count = parent_inode.i_links_count.saturating_add(1);
     write_inode_disk(parent_ino, &parent_inode)
 }
@@ -184,7 +185,7 @@ pub fn ext4_remove_entry(path: &str) -> Result<(), &'static str> {
     }
 
     let (parent_path, name) = split_parent_and_name(path)?;
-    let (_, parent_ino, mut parent_inode) = disk_lookup_path(parent_path)?;
+    let (_, parent_ino, _) = disk_lookup_path(parent_path)?;
 
     // SAFETY: `EXT4_LOCK` serializes EXT4 ops while `invalidate_inode` locks `PAGE_CACHE_LOCK`.
     unsafe {
@@ -194,6 +195,7 @@ pub fn ext4_remove_entry(path: &str) -> Result<(), &'static str> {
     disk_remove_dir_entry(parent_ino, name)?;
 
     if is_dir {
+        let mut parent_inode = read_inode_disk(parent_ino)?;
         parent_inode.i_links_count = parent_inode.i_links_count.saturating_sub(1);
         let _ = write_inode_disk(parent_ino, &parent_inode);
     }

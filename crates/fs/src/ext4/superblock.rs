@@ -397,6 +397,9 @@ pub mod types {
                 u32::from_le_bytes([bytes[0x14], bytes[0x15], bytes[0x16], bytes[0x17]]);
             let log_block_size =
                 u32::from_le_bytes([bytes[0x18], bytes[0x19], bytes[0x1A], bytes[0x1B]]);
+            if log_block_size != 2 {
+                return Err("EXT4: Only 4096-byte blocks (log_block_size == 2) are supported");
+            }
             let log_cluster_size =
                 u32::from_le_bytes([bytes[0x1C], bytes[0x1D], bytes[0x1E], bytes[0x1F]]);
             let blocks_per_group =
@@ -405,6 +408,9 @@ pub mod types {
                 u32::from_le_bytes([bytes[0x24], bytes[0x25], bytes[0x26], bytes[0x27]]);
             let inodes_per_group =
                 u32::from_le_bytes([bytes[0x28], bytes[0x29], bytes[0x2A], bytes[0x2B]]);
+            if blocks_per_group == 0 || inodes_per_group == 0 {
+                return Err("EXT4: Invalid zero blocks_per_group or inodes_per_group");
+            }
             let state = u16::from_le_bytes([bytes[0x3A], bytes[0x3B]]);
             let errors = u16::from_le_bytes([bytes[0x3C], bytes[0x3D]]);
             let rev_level =
