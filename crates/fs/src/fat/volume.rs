@@ -47,6 +47,10 @@ pub mod boot {
             return Err("FAT16 Init: Only 512 bytes per sector is supported");
         }
 
+        if sectors_per_cluster == 0 || !sectors_per_cluster.is_power_of_two() {
+            return Err("FAT16 Init: Invalid sectors per cluster");
+        }
+
         if sectors_per_fat == 0 {
             return Err("FAT16 Init: Sectors per FAT is 0 (FAT32 is not supported)");
         }

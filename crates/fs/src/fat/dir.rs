@@ -317,7 +317,9 @@ pub mod iterator {
             }
         } else {
             let mut cluster = dir_cluster;
-            while (2..0xFFF8).contains(&cluster) {
+            let mut hops = 0usize;
+            while (2..0xFFF8).contains(&cluster) && hops < 65525 {
+                hops += 1;
                 let start_sector = cluster_to_sector(cluster, vol);
                 for s in 0..vol.sectors_per_cluster as u32 {
                     let sector = start_sector + s;

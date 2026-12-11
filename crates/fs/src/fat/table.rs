@@ -22,14 +22,20 @@ pub mod cache {
         pub data: [u8; 512],
         /// Validity flag indicating whether entry contains cached data.
         pub valid: bool,
+        /// Dirty flag indicating modified sector data pending flush.
+        pub dirty: bool,
         /// Monotonic timestamp of last read/write access.
         pub last_used: u64,
     }
+
+    pub(super) static SECTOR_CACHE_LOCK: keira_core::sync::IrqSpinLock =
+        keira_core::sync::IrqSpinLock::new();
 
     pub static mut SECTOR_CACHE: [CacheEntry; 16] = [CacheEntry {
         sector: 0,
         data: [0; 512],
         valid: false,
+        dirty: false,
         last_used: 0,
     }; 16];
 
@@ -40,7 +46,8 @@ pub mod cache {
     pub static mut CACHE_EVICTIONS: u64 = 0;
 
     pub fn get_sector_cache_stats() -> (u64, u64, u64, usize) {
-        // SAFETY: Reads `SECTOR_CACHE` and stats with no concurrent FAT sector mutations.
+        let _guard = SECTOR_CACHE_LOCK.lock();
+        // SAFETY: `SECTOR_CACHE_LOCK` serializes access to `SECTOR_CACHE` and stats.
         unsafe {
             let active = SECTOR_CACHE.iter().filter(|e| e.valid).count();
             (CACHE_HITS, CACHE_MISSES, CACHE_EVICTIONS, active)
@@ -63,6 +70,7 @@ pub mod cache {
 pub mod io {
     use super::cache::{
         CacheEntry, CACHE_CLOCK, CACHE_EVICTIONS, CACHE_HITS, CACHE_MISSES, SECTOR_CACHE,
+        SECTOR_CACHE_LOCK,
     };
     use keira_io::storage::block::get_mounted_device;
 
@@ -74,17 +82,20 @@ pub mod io {
     /// `CACHE_MISSES` and `CACHE_EVICTIONS` with no concurrent cache or block-device operations.
     /// `sector` must be a valid LBA when a block device is mounted.
     pub unsafe fn read_sector(sector: u32, buffer: &mut [u8; 512]) -> Result<(), &'static str> {
-        for entry in SECTOR_CACHE.iter_mut() {
-            if entry.valid && entry.sector == sector {
-                entry.last_used = CACHE_CLOCK;
-                CACHE_CLOCK += 1;
-                CACHE_HITS += 1;
-                buffer.copy_from_slice(&entry.data);
-                return Ok(());
+        {
+            let _guard = SECTOR_CACHE_LOCK.lock();
+            for entry in SECTOR_CACHE.iter_mut() {
+                if entry.valid && entry.sector == sector {
+                    entry.last_used = CACHE_CLOCK;
+                    CACHE_CLOCK += 1;
+                    CACHE_HITS += 1;
+                    buffer.copy_from_slice(&entry.data);
+                    return Ok(());
+                }
             }
+            CACHE_MISSES += 1;
         }
 
-        CACHE_MISSES += 1;
         let mut dev_data = [0u8; 512];
         if let Some(dev) = get_mounted_device() {
             dev.read_sector(sector, &mut dev_data)?;
@@ -92,6 +103,7 @@ pub mod io {
             return Err("FAT16 Error: No block device mounted");
         }
 
+        let _guard = SECTOR_CACHE_LOCK.lock();
         let mut best_index = 0;
         let mut min_lru = u64::MAX;
 
@@ -114,6 +126,7 @@ pub mod io {
             sector,
             data: dev_data,
             valid: true,
+            dirty: false,
             last_used: CACHE_CLOCK,
         };
         CACHE_CLOCK += 1;
@@ -130,11 +143,15 @@ pub mod io {
     /// concurrent sector cache or block-device writes. `sector` must be a valid writable LBA on
     /// the mounted device.
     pub unsafe fn write_sector(sector: u32, buffer: &[u8; 512]) -> Result<(), &'static str> {
-        for entry in SECTOR_CACHE.iter_mut() {
-            if entry.valid && entry.sector == sector {
-                entry.data.copy_from_slice(buffer);
-                entry.last_used = CACHE_CLOCK;
-                CACHE_CLOCK += 1;
+        {
+            let _guard = SECTOR_CACHE_LOCK.lock();
+            for entry in SECTOR_CACHE.iter_mut() {
+                if entry.valid && entry.sector == sector {
+                    entry.data.copy_from_slice(buffer);
+                    entry.dirty = true;
+                    entry.last_used = CACHE_CLOCK;
+                    CACHE_CLOCK += 1;
+                }
             }
         }
 
@@ -144,6 +161,12 @@ pub mod io {
             return Err("FAT16 Error: No block device mounted");
         }
 
+        let _guard = SECTOR_CACHE_LOCK.lock();
+        for entry in SECTOR_CACHE.iter_mut() {
+            if entry.valid && entry.sector == sector {
+                entry.dirty = false;
+            }
+        }
         Ok(())
     }
 
@@ -156,13 +179,32 @@ pub mod io {
     pub unsafe fn flush_dirty_sectors() -> Result<usize, &'static str> {
         let mut count = 0usize;
         if let Some(dev) = get_mounted_device() {
-            for entry in SECTOR_CACHE.iter() {
-                if entry.valid {
-                    let sec = entry.sector;
-                    let data = entry.data;
-                    dev.write_sector(sec, &data)?;
-                    count += 1;
+            loop {
+                let pending = {
+                    let _guard = SECTOR_CACHE_LOCK.lock();
+                    let mut found = None;
+                    for entry in SECTOR_CACHE.iter_mut() {
+                        if entry.valid && entry.dirty {
+                            entry.dirty = false;
+                            found = Some((entry.sector, entry.data));
+                            break;
+                        }
+                    }
+                    found
+                };
+                let Some((sec, data)) = pending else {
+                    break;
+                };
+                if let Err(e) = dev.write_sector(sec, &data) {
+                    let _guard = SECTOR_CACHE_LOCK.lock();
+                    for entry in SECTOR_CACHE.iter_mut() {
+                        if entry.valid && entry.sector == sec {
+                            entry.dirty = true;
+                        }
+                    }
+                    return Err(e);
                 }
+                count += 1;
             }
             dev.flush()?;
         }

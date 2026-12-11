@@ -236,8 +236,10 @@ pub mod read {
         let mut current_cluster = entry.first_cluster_lo;
         let mut cluster_data = [0u8; 512];
         let mut bytes_read = 0;
+        let mut hops = 0usize;
 
-        while (2..0xFFF8).contains(&current_cluster) && size_left > 0 {
+        while (2..0xFFF8).contains(&current_cluster) && size_left > 0 && hops < 65525 {
+            hops += 1;
             let first_sector = cluster_to_sector(current_cluster, vol);
 
             for s in 0..vol.sectors_per_cluster as u32 {
@@ -316,7 +318,9 @@ pub mod read {
         let mut cluster_skip = offset / cluster_size;
         let mut current_cluster = entry.first_cluster_lo;
 
-        while cluster_skip > 0 && (2..0xFFF8).contains(&current_cluster) {
+        let mut hops = 0usize;
+        while cluster_skip > 0 && (2..0xFFF8).contains(&current_cluster) && hops < 65525 {
+            hops += 1;
             current_cluster = fat_next_cluster(current_cluster, vol)?;
             cluster_skip -= 1;
         }
@@ -445,6 +449,7 @@ pub mod write {
 
         if old_first_cluster >= 2 {
             free_cluster_chain(old_first_cluster, vol)?;
+            crate::cache::invalidate_inode(0, old_first_cluster as u32);
         }
 
         if content.is_empty() {
