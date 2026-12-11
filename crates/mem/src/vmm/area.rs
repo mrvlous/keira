@@ -311,6 +311,8 @@ pub mod table {
     use super::descriptor::{Vma, MAX_VMAS, MMAP_END, MMAP_START};
 
     pub static mut VMA_TABLE: [Vma; MAX_VMAS] = [Vma::empty(); MAX_VMAS];
+    pub(crate) static VMA_LOCK: keira_core::sync::IrqSpinLock =
+        keira_core::sync::IrqSpinLock::new();
 
     /// Deactivates all VMA entries associated with `pml4_phys`.
     ///
@@ -322,6 +324,7 @@ pub mod table {
         if pml4_phys == 0 && !cfg!(target_arch = "x86") {
             return;
         }
+        let _guard = VMA_LOCK.lock();
         for vma in VMA_TABLE.iter_mut() {
             if vma.is_active && vma.pml4_phys == pml4_phys {
                 vma.is_active = false;
@@ -338,6 +341,7 @@ pub mod table {
         if pml4_phys == 0 && !cfg!(target_arch = "x86") {
             return None;
         }
+        let _guard = VMA_LOCK.lock();
         for vma in VMA_TABLE.iter() {
             if vma.is_active && vma.pml4_phys == pml4_phys && (vma.start..vma.end).contains(&addr) {
                 return Some(*vma);
@@ -362,6 +366,7 @@ pub mod table {
     /// Callers must ensure `VMA_TABLE` and `MMAP_ASLR_OFFSET_HOOK` are not concurrently mutated
     /// during the search.
     pub unsafe fn find_free_mmap_range(cur_pml4: u64, aligned_len: u64) -> Option<u64> {
+        let _guard = VMA_LOCK.lock();
         let offset = MMAP_ASLR_OFFSET_HOOK.map(|f| f()).unwrap_or(0);
         let start_candidate = match MMAP_START.checked_add(offset) {
             Some(s) if s < MMAP_END => s,
@@ -410,6 +415,7 @@ pub mod table {
         if pml4_phys == 0 && !cfg!(target_arch = "x86") {
             return 0;
         }
+        let _guard = VMA_LOCK.lock();
         let mut count = 0;
         for vma in VMA_TABLE.iter() {
             if vma.is_active && vma.pml4_phys == pml4_phys && count < out_vmas.len() {
@@ -433,20 +439,28 @@ pub mod table {
         if parent_pml4 == 0 || child_pml4 == 0 {
             return Ok(());
         }
-        for &vma in VMA_TABLE.iter().take(MAX_VMAS) {
+        let _guard = VMA_LOCK.lock();
+        let mut parent_indices = [0usize; MAX_VMAS];
+        let mut parent_count = 0usize;
+        for (idx, vma) in VMA_TABLE.iter().enumerate() {
             if vma.is_active && vma.pml4_phys == parent_pml4 {
-                let mut slot = None;
-                for (j, candidate) in VMA_TABLE.iter().enumerate() {
-                    if !candidate.is_active {
-                        slot = Some(j);
-                        break;
-                    }
-                }
-                let free_slot = slot.ok_or("Max VMA capacity reached during fork clone")?;
-                let mut child_vma = vma;
-                child_vma.pml4_phys = child_pml4;
-                VMA_TABLE[free_slot] = child_vma;
+                parent_indices[parent_count] = idx;
+                parent_count += 1;
             }
+        }
+        for &idx in &parent_indices[..parent_count] {
+            let vma = VMA_TABLE[idx];
+            let mut slot = None;
+            for (j, candidate) in VMA_TABLE.iter().enumerate() {
+                if !candidate.is_active {
+                    slot = Some(j);
+                    break;
+                }
+            }
+            let free_slot = slot.ok_or("Max VMA capacity reached during fork clone")?;
+            let mut child_vma = vma;
+            child_vma.pml4_phys = child_pml4;
+            VMA_TABLE[free_slot] = child_vma;
         }
         Ok(())
     }
@@ -457,6 +471,7 @@ pub mod table {
     ///
     /// Callers must ensure `VMA_TABLE` is not concurrently mutated during the count.
     pub unsafe fn total_active_vmas() -> usize {
+        let _guard = VMA_LOCK.lock();
         let mut count = 0;
         for vma in VMA_TABLE.iter() {
             if vma.is_active {
@@ -496,7 +511,7 @@ pub mod ops {
     use super::descriptor::*;
     use super::hooks::{FILE_READ_HOOK, FILE_SYNC_HOOK};
     use super::table::{
-        find_active_vma, find_free_mmap_range, validate_virt_addr_range, VMA_TABLE,
+        find_active_vma, find_free_mmap_range, validate_virt_addr_range, VMA_LOCK, VMA_TABLE,
     };
     use crate::pmm;
 
@@ -656,12 +671,15 @@ pub mod ops {
             }
 
             // 1. Check for collision with existing active VMAs in the same address space
-            for vma in VMA_TABLE.iter() {
-                if vma.is_active
-                    && vma.pml4_phys == cur_pml4
-                    && !(fixed_end <= vma.start || hint_addr >= vma.end)
-                {
-                    return Err("MAP_FIXED collision with existing VMA mapping");
+            {
+                let _guard = VMA_LOCK.lock();
+                for vma in VMA_TABLE.iter() {
+                    if vma.is_active
+                        && vma.pml4_phys == cur_pml4
+                        && !(fixed_end <= vma.start || hint_addr >= vma.end)
+                    {
+                        return Err("MAP_FIXED collision with existing VMA mapping");
+                    }
                 }
             }
 
@@ -684,16 +702,27 @@ pub mod ops {
         };
 
         // Find and reserve free VMA slot before touching physical memory or page tables
-        let mut vma_slot = None;
-        for (i, vma) in VMA_TABLE.iter().enumerate() {
-            if !vma.is_active {
-                vma_slot = Some(i);
-                break;
+        let slot_idx = {
+            let _guard = VMA_LOCK.lock();
+            let mut vma_slot = None;
+            for (i, vma) in VMA_TABLE.iter().enumerate() {
+                if !vma.is_active {
+                    vma_slot = Some(i);
+                    break;
+                }
             }
-        }
-        let slot_idx = vma_slot.ok_or("Max process VMA mapping table capacity reached")?;
+            let slot_idx = vma_slot.ok_or("Max process VMA mapping table capacity reached")?;
+            VMA_TABLE[slot_idx].is_active = true;
+            VMA_TABLE[slot_idx].pml4_phys = cur_pml4;
+            VMA_TABLE[slot_idx].start = start_vaddr;
+            VMA_TABLE[slot_idx].end = start_vaddr + aligned_len;
+            slot_idx
+        };
 
-        let mut page_flags = PAGE_USER | PAGE_PRESENT;
+        let mut page_flags = PAGE_PRESENT;
+        if (prot & (PROT_READ | PROT_WRITE | PROT_EXEC)) != 0 {
+            page_flags |= PAGE_USER;
+        }
         if (prot & PROT_WRITE) != 0 {
             page_flags |= PAGE_WRITABLE;
         }
@@ -711,6 +740,10 @@ pub mod ops {
                 let frame = match pmm::alloc_frame() {
                     Some(f) => f,
                     None => {
+                        {
+                            let _guard = VMA_LOCK.lock();
+                            VMA_TABLE[slot_idx].is_active = false;
+                        }
                         return Err(rollback_populated_pages(
                             start_vaddr,
                             allocated_pages,
@@ -729,6 +762,10 @@ pub mod ops {
                     file_size,
                 ) {
                     pmm::free_frame(frame);
+                    {
+                        let _guard = VMA_LOCK.lock();
+                        VMA_TABLE[slot_idx].is_active = false;
+                    }
                     return Err(rollback_populated_pages(
                         start_vaddr,
                         allocated_pages,
@@ -762,7 +799,10 @@ pub mod ops {
             vma.file_path[..copy_len].copy_from_slice(&p_bytes[..copy_len]);
             vma.file_path_len = copy_len;
         }
-        VMA_TABLE[slot_idx] = vma;
+        {
+            let _guard = VMA_LOCK.lock();
+            VMA_TABLE[slot_idx] = vma;
+        }
 
         Ok(start_vaddr)
     }
@@ -833,24 +873,29 @@ pub mod ops {
             Some(i) => i,
             None => return Err(("No matching active user VMA for munmap range", 0)),
         };
-        let orig_vma = VMA_TABLE[vma_idx];
-
-        // If middle split is required, verify that a free VMA slot exists before modifying state
-        let is_middle_split = addr > orig_vma.start && target_end < orig_vma.end;
-        let split_slot = if is_middle_split {
-            let mut free_slot = None;
-            for (i, vma) in VMA_TABLE.iter().enumerate() {
-                if !vma.is_active {
-                    free_slot = Some(i);
-                    break;
+        let (orig_vma, split_slot) = {
+            let _guard = VMA_LOCK.lock();
+            let orig_vma = VMA_TABLE[vma_idx];
+            // Reserve a split slot whenever a middle split or partial back-trim could occur
+            let needs_split_slot = addr > orig_vma.start;
+            let split_slot = if needs_split_slot {
+                let mut free_slot = None;
+                for (i, vma) in VMA_TABLE.iter().enumerate() {
+                    if !vma.is_active {
+                        free_slot = Some(i);
+                        break;
+                    }
                 }
-            }
-            match free_slot {
-                Some(s) => Some(s),
-                None => return Err(("Max VMA capacity reached during partial munmap split", 0)),
-            }
-        } else {
-            None
+                match free_slot {
+                    Some(s) => Some(s),
+                    None => {
+                        return Err(("Max VMA capacity reached during partial munmap split", 0))
+                    }
+                }
+            } else {
+                None
+            };
+            (orig_vma, split_slot)
         };
 
         // Unmap physical pages with strict error tracking and partial VMA synchronization.
@@ -878,6 +923,7 @@ pub mod ops {
 
         // Update VMA metadata to reflect only the pages that were successfully unmapped
         if actual_unmapped_len > 0 {
+            let _guard = VMA_LOCK.lock();
             if addr == orig_vma.start && actual_target_end == orig_vma.end {
                 // Case 1: Exact match -> deactivate
                 VMA_TABLE[vma_idx].is_active = false;
@@ -1022,6 +1068,9 @@ pub mod ops {
         }
 
         let mut page_flags = 0u64;
+        if (prot & (PROT_READ | PROT_WRITE | PROT_EXEC)) != 0 {
+            page_flags |= PAGE_USER;
+        }
         if (prot & PROT_WRITE) != 0 {
             page_flags |= PAGE_WRITABLE;
         }
@@ -1032,6 +1081,9 @@ pub mod ops {
 
         let orig_page_flags = {
             let mut f = 0u64;
+            if (orig_vma.prot & (PROT_READ | PROT_WRITE | PROT_EXEC)) != 0 {
+                f |= PAGE_USER;
+            }
             if (orig_vma.prot & PROT_WRITE) != 0 {
                 f |= PAGE_WRITABLE;
             }

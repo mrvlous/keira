@@ -192,7 +192,10 @@ pub mod address_space {
 
         switch_address_space(current_pml4);
         tlb_shootdown(0);
-        let _ = clone_vmas_for_pml4(parent_pml4_phys, child_pml4_phys);
+        if let Err(e) = clone_vmas_for_pml4(parent_pml4_phys, child_pml4_phys) {
+            free_user_pages(child_pml4_phys, 0x0000_7FFF_FFFF_FFFF);
+            return Err(e);
+        }
         Ok(child_pml4_phys)
     }
 
@@ -320,7 +323,10 @@ pub mod address_space {
 
         switch_address_space(current_pml4);
         tlb_shootdown(0);
-        let _ = clone_vmas_for_pml4(parent_pml4_phys, child_pml4_phys);
+        if let Err(e) = clone_vmas_for_pml4(parent_pml4_phys, child_pml4_phys) {
+            free_user_pages(child_pml4_phys, 0x0000_7FFF_FFFF_FFFF);
+            return Err(e);
+        }
         Ok(child_pml4_phys)
     }
 }

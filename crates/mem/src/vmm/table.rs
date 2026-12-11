@@ -116,14 +116,17 @@ pub mod walk {
         write_cr3(pml4_phys as usize);
     }
 
-    /// Walks `pml4_phys` and returns the raw present page-table entry for `virtual_addr`.
+    /// Walks `pml4_phys` and returns `(entry, level)` (`3` = 1 GiB, `2` = 2 MiB, `1` = 4 KiB).
     ///
     /// # Safety
     ///
     /// Under `#[cfg(not(test))]`, `pml4_phys` and every valid RAM page-table frame traversed
     /// during the walk must be identity-mapped and readable for 4096 bytes without concurrent
     /// modification or reclamation.
-    pub unsafe fn get_pte_in_pml4(pml4_phys: u64, virtual_addr: u64) -> Option<u64> {
+    pub unsafe fn get_pte_with_level_in_pml4(
+        pml4_phys: u64,
+        virtual_addr: u64,
+    ) -> Option<(u64, u8)> {
         #[cfg(test)]
         {
             let _ = (pml4_phys, virtual_addr);
@@ -155,7 +158,7 @@ pub mod walk {
                 return None;
             }
             if (pdpt_entry & PAGE_HUGE) != 0 {
-                return Some(pdpt_entry);
+                return Some((pdpt_entry, 3));
             }
 
             let pd_phys = pdpt_entry & PTE_ADDR_MASK;
@@ -168,7 +171,7 @@ pub mod walk {
                 return None;
             }
             if (pd_entry & PAGE_HUGE) != 0 {
-                return Some(pd_entry);
+                return Some((pd_entry, 2));
             }
 
             let pt_phys = pd_entry & PTE_ADDR_MASK;
@@ -181,8 +184,19 @@ pub mod walk {
                 return None;
             }
 
-            Some(pt_entry)
+            Some((pt_entry, 1))
         }
+    }
+
+    /// Walks `pml4_phys` and returns the raw present page-table entry for `virtual_addr`.
+    ///
+    /// # Safety
+    ///
+    /// Under `#[cfg(not(test))]`, `pml4_phys` and every valid RAM page-table frame traversed
+    /// during the walk must be identity-mapped and readable for 4096 bytes without concurrent
+    /// modification or reclamation.
+    pub unsafe fn get_pte_in_pml4(pml4_phys: u64, virtual_addr: u64) -> Option<u64> {
+        get_pte_with_level_in_pml4(pml4_phys, virtual_addr).map(|(entry, _)| entry)
     }
 
     /// Walks `pml4_phys` and returns a mutable pointer to a present 4 KiB leaf PTE.

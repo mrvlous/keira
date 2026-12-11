@@ -172,10 +172,11 @@ pub mod depot {
 
             // SAFETY: `self.lock` guarantees exclusive mutable access to `GlobalDepot` fields.
             unsafe {
-                if (*ptr).full_count < DEPOT_CAPACITY {
-                    (*ptr).full_stack[(*ptr).full_count] = Some(full_mag);
-                    (*ptr).full_count += 1;
+                if (*ptr).full_count >= DEPOT_CAPACITY {
+                    return None;
                 }
+                (*ptr).full_stack[(*ptr).full_count] = Some(full_mag);
+                (*ptr).full_count += 1;
 
                 if (*ptr).empty_count > 0 {
                     (*ptr).empty_count -= 1;

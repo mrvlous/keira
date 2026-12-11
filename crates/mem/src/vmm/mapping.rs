@@ -231,6 +231,9 @@ pub mod protect {
         let pt_idx = ((virtual_addr >> 12) & 0x1FF) as usize;
 
         let pml4_addr = active_pml4();
+        if pml4_addr == 0 {
+            return Ok(());
+        }
         let pml4 = pml4_addr as *mut u64;
 
         let pml4_entry = *pml4.add(pml4_idx);
@@ -246,7 +249,7 @@ pub mod protect {
         if (pdpt_entry & PAGE_HUGE) != 0 {
             if virtual_addr.is_multiple_of(0x4000_0000) {
                 let phys_frame = pdpt_entry & PTE_ADDR_MASK_1G;
-                *pdpt.add(pdpt_idx) = phys_frame | new_flags | PAGE_PRESENT | PAGE_USER | PAGE_HUGE;
+                *pdpt.add(pdpt_idx) = phys_frame | new_flags | PAGE_PRESENT | PAGE_HUGE;
                 tlb_shootdown(virtual_addr);
                 return Ok(());
             }
@@ -261,7 +264,7 @@ pub mod protect {
         if (pd_entry & PAGE_HUGE) != 0 {
             if virtual_addr.is_multiple_of(0x20_0000) {
                 let phys_frame = pd_entry & PTE_ADDR_MASK_2M;
-                *pd.add(pd_idx) = phys_frame | new_flags | PAGE_PRESENT | PAGE_USER | PAGE_HUGE;
+                *pd.add(pd_idx) = phys_frame | new_flags | PAGE_PRESENT | PAGE_HUGE;
                 tlb_shootdown(virtual_addr);
                 return Ok(());
             }
@@ -275,12 +278,12 @@ pub mod protect {
         }
 
         let phys_frame = pt_entry & PTE_ADDR_MASK;
-        let final_flags = if (pt_entry & PAGE_COW) != 0 {
+        let final_flags = if (pt_entry & PAGE_COW) != 0 && (new_flags & PAGE_WRITABLE) != 0 {
             (new_flags & !PAGE_WRITABLE) | PAGE_COW
         } else {
-            new_flags
+            new_flags & !PAGE_COW
         };
-        *pt.add(pt_idx) = phys_frame | final_flags | PAGE_PRESENT | PAGE_USER;
+        *pt.add(pt_idx) = phys_frame | final_flags | PAGE_PRESENT;
 
         tlb_shootdown(virtual_addr);
         Ok(())
@@ -298,7 +301,11 @@ pub mod protect {
         let pd_idx = ((virtual_addr >> 21) & 0x1FF) as usize;
         let pt_idx = ((virtual_addr >> 12) & 0x1FF) as usize;
 
-        let pml4 = active_pml4() as *const u64;
+        let pml4_addr = active_pml4();
+        if pml4_addr == 0 {
+            return false;
+        }
+        let pml4 = pml4_addr as *const u64;
         let pml4_entry = *pml4.add(pml4_idx);
         if (pml4_entry & PAGE_PRESENT) == 0 || (pml4_entry & PAGE_USER) == 0 {
             return false;
@@ -345,7 +352,7 @@ pub mod protect {
 
 pub mod unmap {
     use super::super::table::{
-        active_pml4, get_pte_in_pml4, PAGE_HUGE, PAGE_PRESENT, PAGE_USER, PTE_ADDR_MASK,
+        active_pml4, get_pte_with_level_in_pml4, PAGE_HUGE, PAGE_PRESENT, PAGE_USER, PTE_ADDR_MASK,
         PTE_ADDR_MASK_1G, PTE_ADDR_MASK_2M,
     };
     use crate::pmm;
@@ -369,6 +376,9 @@ pub mod unmap {
         let pt_idx = ((virtual_addr >> 12) & 0x1FF) as usize;
 
         let pml4_addr = active_pml4();
+        if pml4_addr == 0 {
+            return Ok(());
+        }
         let pml4 = pml4_addr as *mut u64;
 
         let pml4_entry = *pml4.add(pml4_idx);
@@ -465,9 +475,9 @@ pub mod unmap {
     /// Callers must ensure the unmapped virtual range and freed backing frames are no longer
     /// referenced and synchronize concurrent page-table and PMM operations.
     pub unsafe fn free_and_unmap_page(virtual_addr: u64) -> Result<(), &'static str> {
-        if let Some(entry) = get_pte_in_pml4(active_pml4(), virtual_addr) {
+        if let Some((entry, level)) = get_pte_with_level_in_pml4(active_pml4(), virtual_addr) {
             if (entry & PAGE_HUGE) != 0 {
-                let is_1gb = virtual_addr.is_multiple_of(0x4000_0000);
+                let is_1gb = level == 3;
                 let frame = if is_1gb {
                     entry & PTE_ADDR_MASK_1G
                 } else {

@@ -101,6 +101,12 @@ pub mod handler {
         }
 
         if is_present && is_write {
+            if let Some(vma) = find_active_vma(pml4, fault_page) {
+                if (vma.prot & PROT_WRITE) == 0 {
+                    PROTECTION_VIOLATIONS.fetch_add(1, Ordering::Relaxed);
+                    return false;
+                }
+            }
             let cow_guard = COW_FAULT_LOCK.lock();
             if let Some(pte_ptr) = get_pte_mut_in_pml4(pml4, fault_page) {
                 let pte = *pte_ptr;
@@ -112,7 +118,7 @@ pub mod handler {
                         COW_FAULTS.fetch_add(1, Ordering::Relaxed);
                         COW_IN_PLACE_PROMOTIONS.fetch_add(1, Ordering::Relaxed);
                         TLB_INVLPG_COUNT.fetch_add(1, Ordering::Relaxed);
-                        invlpg(fault_page as usize);
+                        keira_arch::interrupts::smp::tlb_shootdown(fault_page);
                         return true;
                     } else if let Some(new_frame) = pmm::alloc_frame() {
                         let src_ptr = fault_page as *const u8;
@@ -123,13 +129,13 @@ pub mod handler {
                             | (pte & !(PTE_ADDR_MASK | PAGE_COW))
                             | PAGE_WRITABLE;
 
-                        pmm::release_frame(old_frame);
                         drop(cow_guard);
+                        keira_arch::interrupts::smp::tlb_shootdown(fault_page);
+                        pmm::release_frame(old_frame);
 
                         COW_FAULTS.fetch_add(1, Ordering::Relaxed);
                         COW_REPLICATIONS.fetch_add(1, Ordering::Relaxed);
                         TLB_INVLPG_COUNT.fetch_add(1, Ordering::Relaxed);
-                        invlpg(fault_page as usize);
                         return true;
                     }
                 } else if (pte & PAGE_WRITABLE) != 0 {
