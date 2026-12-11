@@ -53,7 +53,7 @@ pub mod waiter {
 }
 
 pub mod ops {
-    use crate::futex::hash::table::{FUTEX_TABLE, TOTAL_FUTEX_WAITS};
+    use crate::futex::hash::table::{FUTEX_LOCK, FUTEX_TABLE, TOTAL_FUTEX_WAITS};
     use crate::futex::wait::waiter::FutexWaiter;
 
     /// Enqueues a waiter for `uaddr` into `FUTEX_TABLE` and increments `TOTAL_FUTEX_WAITS`.
@@ -68,6 +68,7 @@ pub mod ops {
         pid: u32,
         bitset: u32,
     ) -> Result<i32, &'static str> {
+        let _guard = FUTEX_LOCK.lock();
         let mask = if bitset == 0 { 0xFFFFFFFF } else { bitset };
         for slot in FUTEX_TABLE.iter_mut() {
             if slot.in_use && slot.uaddr == uaddr && slot.pid == pid {
@@ -97,6 +98,7 @@ pub mod ops {
     ///
     /// Callers must ensure synchronized access to `FUTEX_TABLE`.
     pub unsafe fn is_futex_waiting(uaddr: usize, pid: u32) -> bool {
+        let _guard = FUTEX_LOCK.lock();
         FUTEX_TABLE
             .iter()
             .any(|slot| slot.in_use && slot.uaddr == uaddr && slot.pid == pid)
@@ -108,6 +110,7 @@ pub mod ops {
     ///
     /// Callers must ensure exclusive access to `FUTEX_TABLE`.
     pub unsafe fn cancel_futex_wait(uaddr: usize, pid: u32) {
+        let _guard = FUTEX_LOCK.lock();
         for slot in FUTEX_TABLE.iter_mut() {
             if slot.in_use && slot.uaddr == uaddr && slot.pid == pid {
                 *slot = FutexWaiter::empty();

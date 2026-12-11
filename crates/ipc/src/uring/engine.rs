@@ -300,6 +300,15 @@ pub mod runtime {
                 (*params).cq_off.user_addr = core::ptr::addr_of!(ring.cqes) as u64;
                 (*params).cq_off.pad = [0; 2];
 
+                #[cfg(not(all(target_os = "none", target_arch = "x86_64")))]
+                {
+                    let _ = params;
+                    lock_alloc();
+                    ring.in_use = false;
+                    unlock_alloc();
+                    return Err("io_uring user ring mapping unsupported on 32-bit");
+                }
+
                 #[cfg(all(target_os = "none", target_arch = "x86_64"))]
                 {
                     let sq_frame = match keira_mem::pmm::alloc_frame() {
@@ -450,12 +459,19 @@ pub mod runtime {
             #[cfg(all(target_os = "none", target_arch = "x86_64"))]
             {
                 let active = keira_mem::vmm::active_pml4();
+                let ring_pml4 = RINGS[slot].pml4_phys;
                 if RINGS[slot].sq_frame != 0 {
-                    if RINGS[slot].pml4_phys == active {
+                    if ring_pml4 != 0 {
+                        if ring_pml4 != active {
+                            keira_mem::vmm::switch_address_space(ring_pml4);
+                        }
                         let _ = keira_mem::vmm::unmap_page(RINGS[slot].user_sq_va);
                         keira_arch::cpu::invlpg(RINGS[slot].user_sq_va as usize);
                         let _ = keira_mem::vmm::unmap_page(RINGS[slot].user_cq_va);
                         keira_arch::cpu::invlpg(RINGS[slot].user_cq_va as usize);
+                        if ring_pml4 != active {
+                            keira_mem::vmm::switch_address_space(active);
+                        }
                     }
                     keira_mem::pmm::free_frame(RINGS[slot].sq_frame);
                 }
@@ -477,9 +493,17 @@ pub mod runtime {
 
     /// Releases any active `io_uring` instances owned by `pid` during task teardown.
     pub fn cleanup_rings_for_pid(pid: usize) {
-        // SAFETY: Serialized Ring 0 task teardown ensures no concurrent `RINGS` use.
-        for (slot, ring) in unsafe { RINGS.iter().enumerate() } {
-            if ring.in_use && ring.owner_pid == pid {
+        let mut to_close = [false; MAX_IO_URING_INSTANCES];
+        // SAFETY: Reads ring ownership flags before calling `close_ring` without holding `&RINGS`.
+        unsafe {
+            for (slot, flag) in to_close.iter_mut().enumerate() {
+                if RINGS[slot].in_use && RINGS[slot].owner_pid == pid {
+                    *flag = true;
+                }
+            }
+        }
+        for (slot, should_close) in to_close.iter().enumerate() {
+            if *should_close {
                 let _ = close_ring(slot as u32);
             }
         }

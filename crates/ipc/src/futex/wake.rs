@@ -14,7 +14,9 @@
 //! Futex wake and requeue engine.
 
 pub mod requeue {
-    use crate::futex::hash::table::{FUTEX_TABLE, TOTAL_FUTEX_REQUEUES, TOTAL_FUTEX_WAKES};
+    use crate::futex::hash::table::{
+        FUTEX_LOCK, FUTEX_TABLE, TOTAL_FUTEX_REQUEUES, TOTAL_FUTEX_WAKES,
+    };
 
     /// Wakes up to `count` waiters matching `uaddr` and `bitset` in `FUTEX_TABLE`,
     /// recording woken PIDs into `out_pids` and returning the total woken count.
@@ -29,6 +31,10 @@ pub mod requeue {
         bitset: u32,
         out_pids: &mut [u32],
     ) -> Result<u32, &'static str> {
+        if count == 0 {
+            return Ok(0);
+        }
+        let _guard = FUTEX_LOCK.lock();
         let mut woken = 0u32;
         let mask = if bitset == 0 { 0xFFFFFFFF } else { bitset };
 
@@ -69,6 +75,10 @@ pub mod requeue {
         uaddr2: usize,
         count: u32,
     ) -> Result<u32, &'static str> {
+        if count == 0 {
+            return Ok(0);
+        }
+        let _guard = FUTEX_LOCK.lock();
         let mut requeued = 0u32;
 
         for slot in FUTEX_TABLE.iter_mut() {

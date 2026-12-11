@@ -18,6 +18,9 @@ pub mod table {
         FutexWaiter, FUTEX_REQUEUE, FUTEX_WAIT, FUTEX_WAKE, MAX_FUTEX_WAITERS,
     };
 
+    pub(crate) static FUTEX_LOCK: keira_core::sync::IrqSpinLock =
+        keira_core::sync::IrqSpinLock::new();
+
     pub static mut FUTEX_TABLE: [FutexWaiter; MAX_FUTEX_WAITERS] = [
         FutexWaiter {
             uaddr: 0x400000,
