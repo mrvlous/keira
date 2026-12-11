@@ -32,7 +32,7 @@ of computer systems across 73 chronological engineering milestones:
 * Milestones 43-48: Hardware Mitigations (W^X/ASLR), Cryptographic Entropy, Process RLIMIT Sandboxing, UNIX Sockets and Ring Buffer Logging.
 * Milestones 49-56: CoW Fork Engine, VMA Address Spaces, POSIX Multiplexing (poll/select), BSD Sockets, System Identity and Power Management.
 * Milestones 57-70: POSIX Process Groups, Shell Job Control, Pure Kernel Demarcation, Linux-Grade Kconfig, Modular Kbuild Architecture, POSIX Shell Scripting Language Engine, Ring 0 Pure Kernel Infrastructure, In-Kernel ELF Relocatable Module Loader, Active Ring 0 Background Daemons, Linux-Grade Kernel Tooling Architecture, Binary Buddy Allocator, Kernel Wait Queues, Kernel Workqueues, End-to-End TLS 1.3 HTTPS Transport and Read-Write EXT4 with [kflushd] Writeback.
-* Milestones 71-73: Bare-Metal Wireless Stack (iwlwifi/ath9k/802.11/CCMP), Multi-Architecture Ring 0 Concurrency & VMM Hardening, Userland/KCC Stabilization and Pure Kernel v0.11.0 Release.
+* Milestones 71-73: Bare-Metal Wireless Stack (iwlwifi/ath9k/802.11/CCMP), Multi-Architecture Ring 0 Concurrency & VMM Hardening, Userland/KCC Stabilization and Dual-Architecture E2E Verification.
 
 Read the detailed engineering journal: docs/journey/index.rst
 System architecture overview: docs/arch/index.rst
