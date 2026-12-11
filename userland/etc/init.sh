@@ -12,7 +12,7 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 # GNU General Public License for more details.
 
-echo "[INIT] Initializing canonical userland system environment..."
+echo "[INIT] Initializing Ring 3 userland environment..."
 
 # Configure network node hostname
 hostname keira
@@ -30,7 +30,7 @@ mkdir -p /var/run /var/log
 # Initialize loopback network interface
 ifconfig lo
 
-# Display system identification banner
+# Display kernel identification banner
 uname -a
 
-echo "[INIT] Userland system initialization sequence completed."
+echo "[INIT] Ring 3 userland initialization complete."
