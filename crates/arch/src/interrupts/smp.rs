@@ -33,6 +33,16 @@ static TLB_TARGET_ADDR: AtomicUsize = AtomicUsize::new(0);
 static TLB_SHOOTDOWN_GEN: AtomicUsize = AtomicUsize::new(0);
 static TLB_ACK_GEN: [AtomicUsize; MAX_CORES] = [const { AtomicUsize::new(0) }; MAX_CORES];
 static TLB_SHOOTDOWN_LOCK: AtomicBool = AtomicBool::new(false);
+static TSS_DESCRIPTORS_READY: AtomicBool = AtomicBool::new(false);
+
+/// Marks all per-core GDT TSS descriptors as populated and wakes APs to load their `TR`.
+pub fn notify_tss_ready() {
+    TSS_DESCRIPTORS_READY.store(true, Ordering::Release);
+    #[cfg(target_os = "none")]
+    if get_online_cores_count() > 1 {
+        crate::send_ipi_all_excluding_self(VECTOR_RESCHEDULE);
+    }
+}
 
 struct TlbShootdownGuard;
 
@@ -387,9 +397,14 @@ pub unsafe extern "C" fn ap_main(core_id: usize) -> ! {
         // 2. Load the global Interrupt Descriptor Table into IDTR
         crate::interrupts::idt::load_current_idt();
 
-        // 3. Reload kernel GDT, load this core's TSS selector and configure SYSCALL MSRs
+        // 3. Reload kernel GDT, load this core's TSS selector if ready and configure SYSCALL MSRs
         reload_gdt();
-        load_tss_core(core_id % MAX_CORES);
+        let mut tss_loaded = if TSS_DESCRIPTORS_READY.load(Ordering::Acquire) {
+            load_tss_core(core_id % MAX_CORES);
+            true
+        } else {
+            false
+        };
         #[cfg(target_arch = "x86_64")]
         init_syscall_msrs();
 
@@ -415,6 +430,10 @@ pub unsafe extern "C" fn ap_main(core_id: usize) -> ! {
 
         // 8. Enter low-power AP idle loop waiting for scheduler IPIs or timer ticks
         loop {
+            if !tss_loaded && TSS_DESCRIPTORS_READY.load(Ordering::Acquire) {
+                load_tss_core(core_id % MAX_CORES);
+                tss_loaded = true;
+            }
             core::hint::spin_loop();
             core::arch::asm!("hlt", options(nomem, nostack, preserves_flags));
         }

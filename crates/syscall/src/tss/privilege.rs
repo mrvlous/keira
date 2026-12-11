@@ -83,6 +83,7 @@ pub unsafe fn configure_gdt_tss() {
 
         reload_gdt();
         load_tss();
+        keira_arch::smp::notify_tss_ready();
     }
 
     #[cfg(target_arch = "x86")]
@@ -100,6 +101,7 @@ pub unsafe fn configure_gdt_tss() {
 
         reload_gdt();
         load_tss();
+        keira_arch::smp::notify_tss_ready();
     }
 }
 
