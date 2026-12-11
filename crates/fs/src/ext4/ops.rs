@@ -14,8 +14,8 @@
 //! High-level VFS operations and [kflushd] writeback integration for Read-Write EXT4.
 
 use crate::cache::{
-    find_page_index, insert_page, invalidate_inode, read_page, write_page, EXT4_CACHE_DEV_ID,
-    PAGE_SIZE,
+    find_page_index, insert_page_with_wb, invalidate_inode, read_page, write_page_with_wb,
+    EXT4_CACHE_DEV_ID, PAGE_SIZE,
 };
 use crate::ext4::bitmap::{alloc_inode, free_inode};
 use crate::ext4::dir::{
@@ -250,12 +250,13 @@ pub fn ext4_read_file_offset(
                     PAGE_SIZE as u64,
                     file_size.saturating_sub((page_idx as u64) * (PAGE_SIZE as u64)),
                 ) as usize;
-                let _ = insert_page(
+                let _ = insert_page_with_wb(
                     EXT4_CACHE_DEV_ID,
                     ino,
                     page_idx,
                     &blk_buf[..page_valid.max(page_off + chunk).min(PAGE_SIZE)],
                     false,
+                    writeback_page_locked,
                 );
             }
 
@@ -324,22 +325,24 @@ fn ext4_write_file_offset_locked(
                             .file_size()
                             .saturating_sub((page_idx as u64) * (PAGE_SIZE as u64)),
                     ) as usize;
-                    let _ = insert_page(
+                    let _ = insert_page_with_wb(
                         EXT4_CACHE_DEV_ID,
                         ino,
                         page_idx,
                         &blk_buf[..cur_valid],
                         false,
+                        writeback_page_locked,
                     );
                 }
             }
 
-            let _ = write_page(
+            let _ = write_page_with_wb(
                 EXT4_CACHE_DEV_ID,
                 ino,
                 page_idx,
                 page_off,
                 &content[written..written + chunk],
+                writeback_page_locked,
             )?;
         }
 
@@ -374,6 +377,9 @@ pub fn ext4_write_file(path: &str, content: &[u8]) -> Result<usize, &'static str
         ext4_create_file_locked(path)?;
     } else {
         let (_, ino, mut inode) = disk_lookup_path(path)?;
+        if !inode.is_regular_file() {
+            return Err("EXT4: Target is not a regular file");
+        }
         if inode.file_size() > content.len() as u64 {
             // SAFETY: `EXT4_LOCK` is held and `invalidate_inode` locks `PAGE_CACHE_LOCK`.
             unsafe {
@@ -396,11 +402,12 @@ pub fn ext4_write_file(path: &str, content: &[u8]) -> Result<usize, &'static str
     Ok(written)
 }
 
-/// Flush one dirty 4 KiB page from page cache back onto physical EXT4 disk blocks.
-pub fn writeback_page(inode_num: u32, page_index: u32, data: &[u8]) -> Result<(), &'static str> {
-    let _guard = EXT4_LOCK.lock();
+fn writeback_page_locked(inode_num: u32, page_index: u32, data: &[u8]) -> Result<(), &'static str> {
     ensure_ready()?;
     let mut inode = read_inode_disk(inode_num)?;
+    if inode.i_links_count == 0 || !inode.is_regular_file() {
+        return Err("EXT4: Inode unlinked or not regular file");
+    }
     let phys_block = alloc_and_map_block_disk(inode_num, &mut inode, page_index)?;
 
     let mut blk_buf = [0u8; 4096];
@@ -416,6 +423,12 @@ pub fn writeback_page(inode_num: u32, page_index: u32, data: &[u8]) -> Result<()
     }
 
     Ok(())
+}
+
+/// Flush one dirty 4 KiB page from page cache back onto physical EXT4 disk blocks.
+pub fn writeback_page(inode_num: u32, page_index: u32, data: &[u8]) -> Result<(), &'static str> {
+    let _guard = EXT4_LOCK.lock();
+    writeback_page_locked(inode_num, page_index, data)
 }
 
 /// Synchronize dirty EXT4 superblock metadata and flush underlying storage device caches.

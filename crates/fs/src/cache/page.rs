@@ -218,15 +218,25 @@ pub unsafe fn read_page(
     Some(to_copy)
 }
 
+struct EvictedDirtyPage {
+    inode: u32,
+    page_index: u32,
+    valid_len: usize,
+    data: [u8; PAGE_SIZE],
+}
+
 /// Allocates a slot in the page cache, evicting an existing page via LRU if necessary.
+///
+/// Returns `(slot_index, evicted_dirty_ext4)` so callers can flush dirty EXT4 victims
+/// after releasing `PAGE_CACHE_LOCK`.
 ///
 /// # Safety
 /// Caller must hold `PAGE_CACHE_LOCK` with exclusive access to `PAGE_CACHE`.
-unsafe fn allocate_slot() -> usize {
+unsafe fn allocate_slot() -> (usize, Option<EvictedDirtyPage>) {
     // 1. Look for an empty slot
     for (idx, entry) in PAGE_CACHE.iter().enumerate() {
         if !entry.is_valid() {
-            return idx;
+            return (idx, None);
         }
     }
 
@@ -242,14 +252,18 @@ unsafe fn allocate_slot() -> usize {
     }
 
     let evict_entry = &mut PAGE_CACHE[oldest_slot];
+    let mut evicted = None;
     if evict_entry.is_dirty() {
         if evict_entry.device == EXT4_CACHE_DEV_ID {
             let valid_len = evict_entry.valid_len.min(PAGE_SIZE);
-            let _ = crate::ext4::writeback_page(
-                evict_entry.inode,
-                evict_entry.page_index,
-                &evict_entry.data[..valid_len],
-            );
+            let mut data = [0u8; PAGE_SIZE];
+            data[..valid_len].copy_from_slice(&evict_entry.data[..valid_len]);
+            evicted = Some(EvictedDirtyPage {
+                inode: evict_entry.inode,
+                page_index: evict_entry.page_index,
+                valid_len,
+                data,
+            });
         }
         PAGE_WRITEBACKS = PAGE_WRITEBACKS.wrapping_add(1);
     }
@@ -257,7 +271,74 @@ unsafe fn allocate_slot() -> usize {
     evict_entry.flags = 0;
     evict_entry.valid_len = 0;
 
-    oldest_slot
+    (oldest_slot, evicted)
+}
+
+/// Inserts a new 4 KiB page into the cache, flushing any evicted dirty EXT4 page via `wb_fn`
+/// after `PAGE_CACHE_LOCK` is released.
+///
+/// # Safety
+///
+/// Allocates a cache slot and mutates global page cache state.
+pub unsafe fn insert_page_with_wb<F>(
+    device: u8,
+    inode: u32,
+    page_index: u32,
+    src: &[u8],
+    dirty: bool,
+    mut wb_fn: F,
+) -> usize
+where
+    F: FnMut(u32, u32, &[u8]) -> Result<(), &'static str>,
+{
+    let (slot, evicted) = {
+        let _guard = PAGE_CACHE_LOCK.lock();
+        PAGE_CLOCK = PAGE_CLOCK.wrapping_add(1);
+
+        // If already exists, overwrite
+        let mut found_slot = None;
+        for (idx, entry) in PAGE_CACHE.iter().enumerate() {
+            if entry.is_valid()
+                && entry.device == device
+                && entry.inode == inode
+                && entry.page_index == page_index
+            {
+                found_slot = Some(idx);
+                break;
+            }
+        }
+        let (slot, evicted) = match found_slot {
+            Some(s) => (s, None),
+            None => allocate_slot(),
+        };
+
+        let entry = &mut PAGE_CACHE[slot];
+        entry.device = device;
+        entry.inode = inode;
+        entry.page_index = page_index;
+        entry.last_access = PAGE_CLOCK;
+
+        let copy_len = src.len().min(PAGE_SIZE);
+        entry.data[..copy_len].copy_from_slice(&src[..copy_len]);
+        if copy_len < PAGE_SIZE {
+            entry.data[copy_len..].fill(0);
+        }
+        entry.valid_len = copy_len;
+
+        let mut flags = PAGE_FLAG_VALID | PAGE_FLAG_REFERENCED;
+        if dirty {
+            flags |= PAGE_FLAG_DIRTY;
+        }
+        entry.flags = flags;
+
+        (slot, evicted)
+    };
+
+    if let Some(ev) = evicted {
+        let _ = wb_fn(ev.inode, ev.page_index, &ev.data[..ev.valid_len]);
+    }
+
+    slot
 }
 
 /// Inserts a new 4 KiB page into the cache.
@@ -272,46 +353,78 @@ pub unsafe fn insert_page(
     src: &[u8],
     dirty: bool,
 ) -> usize {
-    let _guard = PAGE_CACHE_LOCK.lock();
-    PAGE_CLOCK = PAGE_CLOCK.wrapping_add(1);
+    insert_page_with_wb(
+        device,
+        inode,
+        page_index,
+        src,
+        dirty,
+        crate::ext4::writeback_page,
+    )
+}
 
-    // If already exists, overwrite
-    let mut found_slot = None;
-    for (idx, entry) in PAGE_CACHE.iter().enumerate() {
-        if entry.is_valid()
-            && entry.device == device
-            && entry.inode == inode
-            && entry.page_index == page_index
-        {
-            found_slot = Some(idx);
-            break;
-        }
+/// Writes data into a cached page, marking it dirty and flushing any evicted dirty EXT4 page
+/// via `wb_fn` after releasing `PAGE_CACHE_LOCK`.
+///
+/// # Safety
+///
+/// Mutates page cache content and updates dirty tracking flags.
+pub unsafe fn write_page_with_wb<F>(
+    device: u8,
+    inode: u32,
+    page_index: u32,
+    offset_in_page: usize,
+    src: &[u8],
+    mut wb_fn: F,
+) -> Result<usize, &'static str>
+where
+    F: FnMut(u32, u32, &[u8]) -> Result<(), &'static str>,
+{
+    if offset_in_page >= PAGE_SIZE {
+        return Err("Page cache write offset exceeds 4096-byte page boundary");
     }
-    let slot = match found_slot {
-        Some(s) => s,
-        None => allocate_slot(),
+
+    let (to_write, evicted) = {
+        let _guard = PAGE_CACHE_LOCK.lock();
+        PAGE_CLOCK = PAGE_CLOCK.wrapping_add(1);
+
+        let (slot, evicted) = match find_page_index_locked(device, inode, page_index) {
+            Some(s) => (s, None),
+            None => {
+                // Allocate empty page
+                let (s, ev) = allocate_slot();
+                let entry = &mut PAGE_CACHE[s];
+                entry.device = device;
+                entry.inode = inode;
+                entry.page_index = page_index;
+                entry.valid_len = 0;
+                entry.data.fill(0);
+                entry.flags = PAGE_FLAG_VALID;
+                (s, ev)
+            }
+        };
+
+        let entry = &mut PAGE_CACHE[slot];
+        let available = PAGE_SIZE - offset_in_page;
+        let to_write = src.len().min(available);
+
+        entry.data[offset_in_page..offset_in_page + to_write].copy_from_slice(&src[..to_write]);
+        let new_len = offset_in_page + to_write;
+        if new_len > entry.valid_len {
+            entry.valid_len = new_len;
+        }
+
+        entry.flags |= PAGE_FLAG_DIRTY | PAGE_FLAG_REFERENCED;
+        entry.last_access = PAGE_CLOCK;
+
+        (to_write, evicted)
     };
 
-    let entry = &mut PAGE_CACHE[slot];
-    entry.device = device;
-    entry.inode = inode;
-    entry.page_index = page_index;
-    entry.last_access = PAGE_CLOCK;
-
-    let copy_len = src.len().min(PAGE_SIZE);
-    entry.data[..copy_len].copy_from_slice(&src[..copy_len]);
-    if copy_len < PAGE_SIZE {
-        entry.data[copy_len..].fill(0);
+    if let Some(ev) = evicted {
+        let _ = wb_fn(ev.inode, ev.page_index, &ev.data[..ev.valid_len]);
     }
-    entry.valid_len = copy_len;
 
-    let mut flags = PAGE_FLAG_VALID | PAGE_FLAG_REFERENCED;
-    if dirty {
-        flags |= PAGE_FLAG_DIRTY;
-    }
-    entry.flags = flags;
-
-    slot
+    Ok(to_write)
 }
 
 /// Writes data into a cached page, marking it dirty.
@@ -326,43 +439,14 @@ pub unsafe fn write_page(
     offset_in_page: usize,
     src: &[u8],
 ) -> Result<usize, &'static str> {
-    if offset_in_page >= PAGE_SIZE {
-        return Err("Page cache write offset exceeds 4096-byte page boundary");
-    }
-
-    let _guard = PAGE_CACHE_LOCK.lock();
-    PAGE_CLOCK = PAGE_CLOCK.wrapping_add(1);
-
-    let slot = match find_page_index_locked(device, inode, page_index) {
-        Some(s) => s,
-        None => {
-            // Allocate empty page
-            let s = allocate_slot();
-            let entry = &mut PAGE_CACHE[s];
-            entry.device = device;
-            entry.inode = inode;
-            entry.page_index = page_index;
-            entry.valid_len = 0;
-            entry.data.fill(0);
-            entry.flags = PAGE_FLAG_VALID;
-            s
-        }
-    };
-
-    let entry = &mut PAGE_CACHE[slot];
-    let available = PAGE_SIZE - offset_in_page;
-    let to_write = src.len().min(available);
-
-    entry.data[offset_in_page..offset_in_page + to_write].copy_from_slice(&src[..to_write]);
-    let new_len = offset_in_page + to_write;
-    if new_len > entry.valid_len {
-        entry.valid_len = new_len;
-    }
-
-    entry.flags |= PAGE_FLAG_DIRTY | PAGE_FLAG_REFERENCED;
-    entry.last_access = PAGE_CLOCK;
-
-    Ok(to_write)
+    write_page_with_wb(
+        device,
+        inode,
+        page_index,
+        offset_in_page,
+        src,
+        crate::ext4::writeback_page,
+    )
 }
 
 /// Flushes all dirty pages to permanent storage using a supplied callback closure.
@@ -382,7 +466,7 @@ where
             let _guard = PAGE_CACHE_LOCK.lock();
             let entry = &mut PAGE_CACHE[idx];
             if entry.is_valid() && entry.is_dirty() {
-                entry.flags |= PAGE_FLAG_LOCKED;
+                entry.flags = (entry.flags | PAGE_FLAG_LOCKED) & !PAGE_FLAG_DIRTY;
                 let mut buf = [0u8; PAGE_SIZE];
                 let vlen = entry.valid_len.min(PAGE_SIZE);
                 buf[..vlen].copy_from_slice(&entry.data[..vlen]);
@@ -398,9 +482,10 @@ where
             let entry = &mut PAGE_CACHE[idx];
             entry.flags &= !PAGE_FLAG_LOCKED;
             if res.is_ok() {
-                entry.flags &= !PAGE_FLAG_DIRTY;
                 flushed_count += 1;
                 PAGE_WRITEBACKS = PAGE_WRITEBACKS.wrapping_add(1);
+            } else if entry.is_valid() {
+                entry.flags |= PAGE_FLAG_DIRTY;
             }
         }
     }
