@@ -166,7 +166,11 @@ pub mod field {
         q = (t[4] + q) >> 51;
 
         t[0] += 19 * q;
-        fe_carry(&mut t);
+        for i in 0..4 {
+            t[i + 1] += t[i] >> 51;
+            t[i] &= (1u64 << 51) - 1;
+        }
+        t[4] &= (1u64 << 51) - 1;
 
         let mut out = [0u8; 32];
         let w0 = t[0] | (t[1] << 51);

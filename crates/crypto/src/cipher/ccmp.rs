@@ -74,11 +74,13 @@ pub fn aes128_ccmp_encrypt(
     plaintext: &[u8],
     aad: &[u8],
     out: &mut [u8],
-) -> [u8; 8] {
-    assert!(
-        out.len() >= plaintext.len(),
-        "CCMP output buffer smaller than plaintext"
-    );
+) -> Result<[u8; 8], &'static str> {
+    if out.len() < plaintext.len() {
+        return Err("CCMP output buffer smaller than plaintext");
+    }
+    if plaintext.len() > u16::MAX as usize || aad.len() >= 0xFF00 {
+        return Err("CCMP input exceeds RFC 3610 length bounds");
+    }
     let cipher = Aes128::new(key);
     let mut mic = ccm_cbc_mac(&cipher, nonce, aad, plaintext);
 
@@ -103,10 +105,14 @@ pub fn aes128_ccmp_encrypt(
             out[off + i] = plaintext[off + i] ^ ks[i];
         }
         off += chunk;
-        counter = counter.wrapping_add(1);
+        if off < plaintext.len() {
+            counter = counter
+                .checked_add(1)
+                .ok_or("CCMP 16-bit block counter overflow")?;
+        }
     }
 
-    mic
+    Ok(mic)
 }
 
 /// Decrypts `ciphertext` with AES-128-CCMP and verifies the 8-byte MIC in constant time.
@@ -118,7 +124,7 @@ pub fn aes128_ccmp_decrypt(
     mic: &[u8; 8],
     out: &mut [u8],
 ) -> bool {
-    if out.len() < ciphertext.len() {
+    if out.len() < ciphertext.len() || ciphertext.len() > u16::MAX as usize || aad.len() >= 0xFF00 {
         return false;
     }
     let cipher = Aes128::new(key);
@@ -139,7 +145,12 @@ pub fn aes128_ccmp_decrypt(
             out[off + i] = ciphertext[off + i] ^ ks[i];
         }
         off += chunk;
-        counter = counter.wrapping_add(1);
+        if off < ciphertext.len() {
+            let Some(next) = counter.checked_add(1) else {
+                return false;
+            };
+            counter = next;
+        }
     }
 
     let mut s0 = ctr0;
@@ -171,7 +182,7 @@ mod tests {
         let aad = b"802.11-MAC-AAD";
         let pt = b"Keira IEEE 802.11i CCMP payload";
         let mut ct = [0u8; 31];
-        let mic = aes128_ccmp_encrypt(&key, &nonce, pt, aad, &mut ct);
+        let mic = aes128_ccmp_encrypt(&key, &nonce, pt, aad, &mut ct).expect("ccmp encrypt");
 
         let mut dec = [0u8; 31];
         assert!(aes128_ccmp_decrypt(&key, &nonce, &ct, aad, &mic, &mut dec));

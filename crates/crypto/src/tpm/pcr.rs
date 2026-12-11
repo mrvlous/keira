@@ -199,6 +199,7 @@ pub fn quote_pcrs(pcr_mask: u32) -> [u8; 32] {
     }
 
     let mut hasher = Sha256::new();
+    hasher.update(&pcr_mask.to_le_bytes());
     // SAFETY: TPM bank is initialized above and read without concurrent PCR mutations.
     for (i, bank_entry) in unsafe { TPM_PCR_BANK.iter().enumerate() } {
         if (pcr_mask & (1 << i)) != 0 {

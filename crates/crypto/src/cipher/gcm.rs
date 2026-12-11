@@ -95,11 +95,10 @@ pub fn aes128_gcm_encrypt(
     plaintext: &[u8],
     aad: &[u8],
     out: &mut [u8],
-) -> [u8; 16] {
-    assert!(
-        out.len() >= plaintext.len(),
-        "GCM output buffer smaller than plaintext"
-    );
+) -> Result<[u8; 16], &'static str> {
+    if out.len() < plaintext.len() {
+        return Err("GCM output buffer smaller than plaintext");
+    }
     let cipher = Aes128::new(key);
 
     let mut h_block = [0u8; 16];
@@ -132,7 +131,7 @@ pub fn aes128_gcm_encrypt(
         tag[i] ^= e_j0[i];
     }
 
-    tag
+    Ok(tag)
 }
 
 /// Decrypt ciphertext using AES-128-GCM and verify the 16-byte authentication tag.
@@ -208,7 +207,8 @@ mod tests {
             plaintext,
             aad,
             &mut ciphertext[..plaintext.len()],
-        );
+        )
+        .expect("gcm encrypt");
 
         let mut decrypted = [0u8; 64];
         let ok = aes128_gcm_decrypt(

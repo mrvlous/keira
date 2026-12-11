@@ -66,28 +66,32 @@ pub fn seal_secret(secret: &[u8], pcr_mask: u32) -> Result<TpmSealedBlob, &'stat
     let key = derive_seal_key(&quote);
 
     let mut nonce = [0u8; 12];
+    static SEAL_NONCE_CTR: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(1);
+    let seq = SEAL_NONCE_CTR.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
     #[cfg(target_os = "none")]
-    {
+    let hw_tick = {
         let lo: u32;
         let hi: u32;
         // SAFETY: `rdtsc` executes on x86/x86_64 without memory or stack side effects.
         unsafe {
             core::arch::asm!("rdtsc", out("eax") lo, out("edx") hi);
         }
-        nonce[0..4].copy_from_slice(&lo.to_le_bytes());
-        nonce[4..8].copy_from_slice(&hi.to_le_bytes());
-        nonce[8..12].copy_from_slice(&(pcr_mask ^ 0xA5A5_5A5A).to_le_bytes());
-    }
+        ((hi as u64) << 32) | (lo as u64)
+    };
     #[cfg(not(target_os = "none"))]
-    {
-        nonce[0..4].copy_from_slice(&0x01020304u32.to_le_bytes());
-        nonce[4..8].copy_from_slice(&0x05060708u32.to_le_bytes());
-        nonce[8..12].copy_from_slice(&(pcr_mask ^ 0xA5A5_5A5A).to_le_bytes());
-    }
+    let hw_tick = u64::from_le_bytes([
+        quote[0], quote[1], quote[2], quote[3], quote[4], quote[5], quote[6], quote[7],
+    ]);
+    nonce[0..8].copy_from_slice(&((seq as u64) ^ hw_tick).to_le_bytes());
+    nonce[8..12].copy_from_slice(&(pcr_mask ^ seq).to_le_bytes());
 
     let mut ciphertext = [0u8; TPM_MAX_SECRET_LEN];
-    let aad = b"KEIRA_TPM2_SEALED_ENCLAVE";
-    let tag = aes128_gcm_encrypt(&key, &nonce, secret, aad, &mut ciphertext[..secret.len()]);
+    let mut aad = [0u8; 64];
+    aad[0..24].copy_from_slice(b"KEIRA_TPM2_SEALED_POLICY");
+    aad[24..28].copy_from_slice(&pcr_mask.to_le_bytes());
+    aad[28..32].copy_from_slice(&(secret.len() as u32).to_le_bytes());
+    aad[32..64].copy_from_slice(&quote);
+    let tag = aes128_gcm_encrypt(&key, &nonce, secret, &aad, &mut ciphertext[..secret.len()])?;
 
     // SAFETY: Callers serialize TPM event logging when sealing secrets.
     unsafe {
@@ -132,13 +136,17 @@ pub fn unseal_secret(blob: &TpmSealedBlob, out: &mut [u8]) -> Result<usize, &'st
     }
 
     let key = derive_seal_key(&blob.expected_quote);
-    let aad = b"KEIRA_TPM2_SEALED_ENCLAVE";
+    let mut aad = [0u8; 64];
+    aad[0..24].copy_from_slice(b"KEIRA_TPM2_SEALED_POLICY");
+    aad[24..28].copy_from_slice(&blob.pcr_mask.to_le_bytes());
+    aad[28..32].copy_from_slice(&(data_len as u32).to_le_bytes());
+    aad[32..64].copy_from_slice(&blob.expected_quote);
 
     let ok = aes128_gcm_decrypt(
         &key,
         &blob.nonce,
         &blob.ciphertext[..data_len],
-        aad,
+        &aad,
         &blob.auth_tag,
         &mut out[..data_len],
     );
