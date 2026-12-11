@@ -201,9 +201,11 @@ pub unsafe fn resolve_domain(domain: &str) -> Result<[u8; 4], &'static str> {
                             if idx + 10 > dns_data.len() {
                                 break;
                             }
+                            let mut aname_ptr = false;
                             while idx < dns_data.len() && dns_data[idx] != 0 {
                                 if (dns_data[idx] & 0xC0) == 0xC0 {
                                     idx = idx.saturating_add(2);
+                                    aname_ptr = true;
                                     break;
                                 }
                                 let step = 1usize + (dns_data[idx] as usize);
@@ -213,7 +215,7 @@ pub unsafe fn resolve_domain(domain: &str) -> Result<[u8; 4], &'static str> {
                                 }
                                 idx += step;
                             }
-                            if idx < dns_data.len() && dns_data[idx] == 0 {
+                            if !aname_ptr && idx < dns_data.len() && dns_data[idx] == 0 {
                                 idx += 1;
                             }
                             if idx + 10 <= dns_data.len() {
