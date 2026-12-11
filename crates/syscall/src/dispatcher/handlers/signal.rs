@@ -44,6 +44,9 @@ pub fn handle_kill(arg1: u64, arg2: u64) -> u64 {
         if caller.euid != 0 && caller.uid != target.uid && caller.euid != target.uid {
             return errno_to_ret(EPERM);
         }
+        if sig == 0 {
+            return 0;
+        }
         if send_signal(pid, sig).is_ok() {
             0
         } else {
