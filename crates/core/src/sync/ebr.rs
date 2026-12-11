@@ -14,7 +14,7 @@
 //! Epoch-Based Reclamation (EBR) synchronization framework.
 
 pub mod epoch {
-    use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use core::sync::atomic::{fence, AtomicBool, AtomicUsize, Ordering};
 
     pub const MAX_EBR_PARTICIPANTS: usize = 16;
 
@@ -23,6 +23,7 @@ pub mod epoch {
     #[derive(Debug)]
     pub struct Participant {
         active: AtomicBool,
+        pin_count: AtomicUsize,
         epoch: AtomicUsize,
     }
 
@@ -37,21 +38,47 @@ pub mod epoch {
         pub const fn new() -> Self {
             Self {
                 active: AtomicBool::new(false),
+                pin_count: AtomicUsize::new(0),
                 epoch: AtomicUsize::new(0),
             }
         }
 
-        /// Marks the participant as active in the current global epoch.
+        /// Marks the participant as active in the specified epoch (supports nesting).
         #[inline]
         pub fn pin(&self, current_epoch: usize) {
-            self.epoch.store(current_epoch, Ordering::Release);
-            self.active.store(true, Ordering::Release);
+            if self.pin_count.fetch_add(1, Ordering::AcqRel) == 0 {
+                self.epoch.store(current_epoch, Ordering::Release);
+                self.active.store(true, Ordering::Release);
+                fence(Ordering::SeqCst);
+            }
         }
 
-        /// Marks the participant as unpinned and inactive.
+        /// Pins the participant using a store-load `SeqCst` barrier before sampling `GLOBAL_EPOCH`.
+        #[inline]
+        pub fn pin_current(&self) -> usize {
+            let prev = self.pin_count.fetch_add(1, Ordering::AcqRel);
+            if prev == 0 {
+                let curr = GLOBAL_EPOCH.load(Ordering::Acquire);
+                self.epoch.store(curr, Ordering::Release);
+                self.active.store(true, Ordering::Release);
+                fence(Ordering::SeqCst);
+                let verified = GLOBAL_EPOCH.load(Ordering::Acquire);
+                if verified != curr {
+                    self.epoch.store(verified, Ordering::Release);
+                }
+                verified
+            } else {
+                self.epoch.load(Ordering::Acquire)
+            }
+        }
+
+        /// Decrements the participant pin depth and marks inactive when depth reaches zero.
         #[inline]
         pub fn unpin(&self) {
-            self.active.store(false, Ordering::Release);
+            let prev = self.pin_count.load(Ordering::Acquire);
+            if prev > 0 && self.pin_count.fetch_sub(1, Ordering::AcqRel) == 1 {
+                self.active.store(false, Ordering::Release);
+            }
         }
 
         /// Returns `true` if the participant is currently pinned.
@@ -237,7 +264,7 @@ pub mod bag {
 pub use self::bag::{GarbageBag, RetiredEntry, MAX_BAG_CAPACITY};
 
 pub mod guard {
-    use crate::sync::ebr::epoch::{current_epoch, MAX_EBR_PARTICIPANTS, PARTICIPANTS};
+    use crate::sync::ebr::epoch::{MAX_EBR_PARTICIPANTS, PARTICIPANTS};
     use crate::sync::spinlock::current_core_id;
 
     #[derive(Debug)]
@@ -277,8 +304,7 @@ pub mod guard {
         } else {
             0
         };
-        let curr_epoch = current_epoch();
-        PARTICIPANTS[core_id].pin(curr_epoch);
+        let curr_epoch = PARTICIPANTS[core_id].pin_current();
         EpochGuard {
             participant_id: core_id,
             epoch: curr_epoch,
@@ -288,8 +314,7 @@ pub mod guard {
     #[inline]
     pub fn pin_participant(id: usize) -> EpochGuard {
         let safe_id = id % MAX_EBR_PARTICIPANTS;
-        let curr_epoch = current_epoch();
-        PARTICIPANTS[safe_id].pin(curr_epoch);
+        let curr_epoch = PARTICIPANTS[safe_id].pin_current();
         EpochGuard {
             participant_id: safe_id,
             epoch: curr_epoch,

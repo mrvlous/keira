@@ -51,14 +51,27 @@ impl LockRank {
     }
 }
 
-static CURRENT_HELD_RANK: AtomicU8 = AtomicU8::new(0);
+const MAX_ORDERING_CORES: usize = 16;
+
+static CURRENT_HELD_RANK: [AtomicU8; MAX_ORDERING_CORES] =
+    [const { AtomicU8::new(0) }; MAX_ORDERING_CORES];
+
+#[inline]
+fn core_slot() -> usize {
+    let raw = crate::sync::spinlock::current_core_id();
+    if raw >= 0 {
+        (raw as usize) % MAX_ORDERING_CORES
+    } else {
+        0
+    }
+}
 
 /// Verifies that acquiring `rank` obeys the strict lock ordering hierarchy.
 ///
 /// Returns `Ok(())` if compliant or `Err(&'static str)` if an inversion is detected.
 #[inline]
 pub fn check_lock_order(rank: LockRank) -> Result<(), &'static str> {
-    let current = CURRENT_HELD_RANK.load(Ordering::Relaxed);
+    let current = CURRENT_HELD_RANK[core_slot()].load(Ordering::Relaxed);
     let target = rank as u8;
 
     // Strict hierarchy: a held lock cannot acquire a higher or equal numerical rank.
@@ -76,14 +89,14 @@ pub fn check_lock_order(rank: LockRank) -> Result<(), &'static str> {
 /// Returns the previously recorded rank to allow nested critical section restoration.
 #[inline]
 pub fn record_lock_acquire(rank: LockRank) -> LockRank {
-    let old = CURRENT_HELD_RANK.swap(rank as u8, Ordering::Relaxed);
+    let old = CURRENT_HELD_RANK[core_slot()].swap(rank as u8, Ordering::Relaxed);
     LockRank::from_u8(old)
 }
 
 /// Restores the recorded lock acquisition rank upon release.
 #[inline]
 pub fn record_lock_release(prior: LockRank) {
-    CURRENT_HELD_RANK.store(prior as u8, Ordering::Relaxed);
+    CURRENT_HELD_RANK[core_slot()].store(prior as u8, Ordering::Relaxed);
 }
 
 pub mod rank {
