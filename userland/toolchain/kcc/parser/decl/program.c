@@ -65,8 +65,17 @@ void compile_global_declarations(void) {
                     while (tok == TOK_CONST) {
                         match(TOK_CONST);
                     }
-                    if (tok == TOK_VOID && *(src_ptr) == ')') {
-                        match(TOK_VOID);
+                    if (tok == TOK_VOID) {
+                        const char *look = src_ptr;
+                        while (*look == ' ' || *look == '\t' || *look == '\n' || *look == '\r') {
+                            look++;
+                        }
+                        if (*look == ')') {
+                            match(TOK_VOID);
+                        }
+                    }
+                    if (tok == TOK_RPAREN) {
+                        /* Empty void parameter list: f(void) */
                     } else if (tok == TOK_ELLIPSIS) {
                         match(TOK_ELLIPSIS);
                     } else {
@@ -89,6 +98,8 @@ void compile_global_declarations(void) {
                             k_strcpy(p_name, token_string);
                             match(TOK_IDENT);
                             add_local(p_name, 8);
+                        } else {
+                            add_local("__unnamed_0", 8);
                         }
                         param_count++;
 
@@ -120,6 +131,8 @@ void compile_global_declarations(void) {
                                 k_strcpy(next_p_name, token_string);
                                 match(TOK_IDENT);
                                 add_local(next_p_name, 8);
+                            } else {
+                                add_local("__unnamed_p", 8);
                             }
                             param_count++;
                         }
@@ -160,7 +173,7 @@ void compile_global_declarations(void) {
                 int size = (int)token_num;
                 match(TOK_NUM);
                 match(TOK_RBRACKET);
-                add_global(name, size);
+                add_global_array(name, size);
                 match(TOK_SEMICOLON);
             } else if (tok == TOK_ASSIGN) {
                 /* Initialized Global Variable: int x = 42; */

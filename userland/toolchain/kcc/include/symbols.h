@@ -26,6 +26,7 @@
 extern char global_names[MAX_GLOBALS * 32];
 extern int global_offsets[MAX_GLOBALS];
 extern int global_sizes[MAX_GLOBALS];
+extern int global_is_array[MAX_GLOBALS];
 extern int global_count;
 
 extern char local_names[MAX_LOCALS * 32];
@@ -49,7 +50,9 @@ extern int val_patch_count;
 void init_symbols(void);
 
 int lookup_global(const char *name);
+int is_global_array(const char *name);
 int add_global(const char *name, int size);
+int add_global_array(const char *name, int size);
 
 int lookup_local(const char *name);
 int add_local(const char *name, int size);

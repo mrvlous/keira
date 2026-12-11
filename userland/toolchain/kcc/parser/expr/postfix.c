@@ -83,7 +83,11 @@ void postfix_expr(void) {
                     error_msg("Undefined variable in postfix expression");
                     sys_exit(1);
                 }
-                emit_load_global(glob, 8);
+                if (is_global_array(name)) {
+                    emit_addr_global(glob);
+                } else {
+                    emit_load_global(glob, 8);
+                }
             }
         }
     } else {

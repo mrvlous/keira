@@ -136,23 +136,47 @@ void bit_or_expr(void) {
 /* Logical AND: && */
 void log_and_expr(void) {
     bit_or_expr();
-    while (tok == TOK_AND) {
-        match(TOK_AND);
-        emit_push_rax();
-        bit_or_expr();
-        emit_pop_rcx();
-        emit_log_and();
+    if (tok == TOK_AND) {
+        int false_patches[16];
+        int patch_cnt = 0;
+        while (tok == TOK_AND) {
+            match(TOK_AND);
+            if (patch_cnt < 16)
+                false_patches[patch_cnt++] = emit_jz_forward();
+            bit_or_expr();
+        }
+        int true_jz = emit_jz_forward();
+        emit_load_imm(1);
+        int end_jmp = emit_jmp_forward();
+        int false_target = code_idx;
+        for (int i = 0; i < patch_cnt; i++)
+            patch_jump(false_patches[i], false_target);
+        patch_jump(true_jz, false_target);
+        emit_load_imm(0);
+        patch_jump(end_jmp, code_idx);
     }
 }
 
 /* Logical OR: || */
 void log_or_expr(void) {
     log_and_expr();
-    while (tok == TOK_OR) {
-        match(TOK_OR);
-        emit_push_rax();
-        log_and_expr();
-        emit_pop_rcx();
-        emit_log_or();
+    if (tok == TOK_OR) {
+        int true_patches[16];
+        int patch_cnt = 0;
+        while (tok == TOK_OR) {
+            match(TOK_OR);
+            if (patch_cnt < 16)
+                true_patches[patch_cnt++] = emit_jnz_forward();
+            log_and_expr();
+        }
+        int false_jnz = emit_jnz_forward();
+        emit_load_imm(0);
+        int end_jmp = emit_jmp_forward();
+        int true_target = code_idx;
+        for (int i = 0; i < patch_cnt; i++)
+            patch_jump(true_patches[i], true_target);
+        patch_jump(false_jnz, true_target);
+        emit_load_imm(1);
+        patch_jump(end_jmp, code_idx);
     }
 }

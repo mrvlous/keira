@@ -65,4 +65,5 @@ int add_local(const char *name, int size) {
 void clear_locals(void) {
     local_count = 0;
     current_local_offset = 0;
+    k_memset((char *)local_offsets, 0, sizeof(local_offsets));
 }

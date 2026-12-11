@@ -83,7 +83,9 @@ void unary_expr(void) {
             sys_exit(1);
         }
         unary_expr();
+        emit_push_rax();
         emit_load_imm(1);
+        emit_pop_rcx();
         if (is_dec)
             emit_sub();
         else
