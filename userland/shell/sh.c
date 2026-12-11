@@ -849,40 +849,43 @@ static int execute_single_command(int argc, char **argv, int is_background) {
     int out_append = 0;
     char *in_file = NULL;
     char *clean_argv[SH_MAX_ARGS];
+    int clean_quoted[SH_MAX_ARGS];
     int clean_argc = 0;
 
     for (int i = 0; i < argc; i++) {
-        if (strcmp(argv[i], ">") == 0) {
+        if (!sh_tok_quoted[i] && strcmp(argv[i], ">") == 0) {
             if (i + 1 < argc) {
                 out_file = argv[++i];
                 out_append = 0;
             }
-        } else if (strcmp(argv[i], ">>") == 0) {
+        } else if (!sh_tok_quoted[i] && strcmp(argv[i], ">>") == 0) {
             if (i + 1 < argc) {
                 out_file = argv[++i];
                 out_append = 1;
             }
-        } else if (strcmp(argv[i], "<") == 0) {
+        } else if (!sh_tok_quoted[i] && strcmp(argv[i], "<") == 0) {
             if (i + 1 < argc) {
                 in_file = argv[++i];
             }
-        } else if (strncmp(argv[i], ">>", 2) == 0 && argv[i][2] != '\0') {
+        } else if (!sh_tok_quoted[i] && strncmp(argv[i], ">>", 2) == 0 && argv[i][2] != '\0') {
             out_file = argv[i] + 2;
             out_append = 1;
-        } else if (argv[i][0] == '>' && argv[i][1] != '\0') {
+        } else if (!sh_tok_quoted[i] && argv[i][0] == '>' && argv[i][1] != '\0') {
             out_file = argv[i] + 1;
             out_append = 0;
-        } else if (argv[i][0] == '<' && argv[i][1] != '\0') {
+        } else if (!sh_tok_quoted[i] && argv[i][0] == '<' && argv[i][1] != '\0') {
             in_file = argv[i] + 1;
         } else {
             if (clean_argc < SH_MAX_ARGS - 1) {
+                clean_quoted[clean_argc] = sh_tok_quoted[i];
                 clean_argv[clean_argc++] = argv[i];
             }
         }
     }
     clean_argv[clean_argc] = NULL;
 
-    if (clean_argc > 0 && strcmp(clean_argv[clean_argc - 1], "&") == 0) {
+    if (clean_argc > 0 && strcmp(clean_argv[clean_argc - 1], "&") == 0 &&
+        !clean_quoted[clean_argc - 1]) {
         is_background = 1;
         clean_argv[clean_argc - 1] = NULL;
         clean_argc--;
