@@ -97,33 +97,70 @@ pub mod client {
             }
         }
 
+        /// Zero all fields of an existing session in place without allocating on the stack.
+        pub fn clear_in_place(&mut self) {
+            self.state = TlsState::Init;
+            self.client_random.fill(0);
+            self.legacy_session_id.fill(0);
+            self.client_private_key.fill(0);
+            self.client_public_key.fill(0);
+            self.traffic_key.fill(0);
+            self.traffic_iv.fill(0);
+            self.transcript_hash.fill(0);
+            self.transcript_hasher = Sha256::new();
+            self.handshake_secret.fill(0);
+            self.client_hs_secret.fill(0);
+            self.server_hs_secret.fill(0);
+            self.client_hs_key.fill(0);
+            self.client_hs_iv.fill(0);
+            self.client_hs_seq = 0;
+            self.server_hs_key.fill(0);
+            self.server_hs_iv.fill(0);
+            self.server_hs_seq = 0;
+            self.client_app_key.fill(0);
+            self.client_app_iv.fill(0);
+            self.client_app_seq = 0;
+            self.server_app_key.fill(0);
+            self.server_app_iv.fill(0);
+            self.server_app_seq = 0;
+            self.peer_finished_ok = false;
+            self.peer_eof = false;
+            self.peer_cn.fill(0);
+            self.peer_cn_len = 0;
+            self.raw_rx.fill(0);
+            self.raw_rx_len = 0;
+            self.app_rx.fill(0);
+            self.app_rx_len = 0;
+            self.scratch_plain.fill(0);
+            self.scratch_wire.fill(0);
+        }
+
         /// Reset active session state with fresh CSPRNG random bytes and ephemeral X25519 keypair.
         pub fn reset_keys(&mut self) {
-            let mut s = Self::empty();
+            self.clear_in_place();
             // SAFETY: `get_uptime_ms` reads monotonic kernel ticks without pointer arguments.
             let t = unsafe { get_uptime_ms() };
 
             for chunk_idx in 0..4 {
                 let w = get_entropy_u64() ^ t.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-                s.client_random[chunk_idx * 8..(chunk_idx + 1) * 8]
+                self.client_random[chunk_idx * 8..(chunk_idx + 1) * 8]
                     .copy_from_slice(&w.to_le_bytes());
 
                 let sid_w = get_entropy_u64() ^ (chunk_idx as u64).wrapping_add(0x55AA_33CC);
-                s.legacy_session_id[chunk_idx * 8..(chunk_idx + 1) * 8]
+                self.legacy_session_id[chunk_idx * 8..(chunk_idx + 1) * 8]
                     .copy_from_slice(&sid_w.to_le_bytes());
             }
 
             let mut key_seed = [0u8; 40];
-            key_seed[..32].copy_from_slice(&s.client_random);
+            key_seed[..32].copy_from_slice(&self.client_random);
             key_seed[32..40].copy_from_slice(&get_entropy_u64().to_le_bytes());
             let mut priv_key = sha256(&key_seed);
             priv_key[0] &= 248;
             priv_key[31] &= 127;
             priv_key[31] |= 64;
 
-            s.client_private_key = priv_key;
-            s.client_public_key = x25519(&priv_key, &X25519_BASEPOINT);
-            *self = s;
+            self.client_private_key = priv_key;
+            self.client_public_key = x25519(&priv_key, &X25519_BASEPOINT);
         }
 
         /// Allocate a new TLS 1.3 session with fresh client random and ephemeral X25519 keypair.
@@ -718,8 +755,7 @@ pub mod client {
             let key = session.server_hs_key;
             let iv = session.server_hs_iv;
             let mut seq = session.server_hs_seq;
-            let mut plain_buf = [0u8; 4128];
-            if r_len > plain_buf.len() {
+            if r_len > session.scratch_plain.len() {
                 return Err("TLS 1.3 single record exceeds 4 KiB scratch buffer");
             }
 
@@ -729,7 +765,7 @@ pub mod client {
                 &mut seq,
                 &r_hdr,
                 &session.raw_rx[5..5 + r_len],
-                &mut plain_buf,
+                &mut session.scratch_plain,
             )?;
             session.server_hs_seq = seq;
             consume_raw_rx(session, 5 + r_len);
@@ -746,7 +782,7 @@ pub mod client {
                 return Err("TLS 1.3 handshake staging buffer overflow");
             }
             session.app_rx[session.app_rx_len..session.app_rx_len + plain_len]
-                .copy_from_slice(&plain_buf[..plain_len]);
+                .copy_from_slice(&session.scratch_plain[..plain_len]);
             session.app_rx_len += plain_len;
 
             while hs_cursor + 4 <= session.app_rx_len {
@@ -888,8 +924,10 @@ pub mod client {
     }
 
     /// Global kernel TLS session pool linked to socket descriptors.
-    pub static mut TLS_SESSIONS: [Option<TlsSession>; MAX_TLS_SESSIONS] =
-        [None, None, None, None, None, None, None, None];
+    pub static mut TLS_SESSIONS: [TlsSession; MAX_TLS_SESSIONS] =
+        [const { TlsSession::empty() }; MAX_TLS_SESSIONS];
+
+    static mut TLS_SESSION_ACTIVE: [bool; MAX_TLS_SESSIONS] = [false; MAX_TLS_SESSIONS];
 
     /// Allocate a slot in `TLS_SESSIONS` and execute real TLS 1.3 handshake over an active TCP socket.
     ///
@@ -905,29 +943,30 @@ pub mod client {
         allow_insecure: bool,
     ) -> Result<usize, &'static str> {
         let mut target_idx = None;
-        for (idx, slot) in TLS_SESSIONS.iter().enumerate() {
-            if slot.is_none() {
+        for (idx, active) in TLS_SESSION_ACTIVE.iter().enumerate() {
+            if !*active {
                 target_idx = Some(idx);
                 break;
             }
         }
         let idx = target_idx.ok_or("TLS session table exhausted")?;
-        TLS_SESSIONS[idx] = Some(TlsSession::empty());
+        TLS_SESSION_ACTIVE[idx] = true;
+        TLS_SESSIONS[idx].clear_in_place();
 
-        if let Some(ref mut sess) = TLS_SESSIONS[idx] {
-            if let Err(e) = tls_handshake_tcp(
-                sess,
-                hostname,
-                remote_ip,
-                remote_port,
-                local_port,
-                local_seq,
-                remote_seq,
-                allow_insecure,
-            ) {
-                TLS_SESSIONS[idx] = None;
-                return Err(e);
-            }
+        let sess = &mut TLS_SESSIONS[idx];
+        if let Err(e) = tls_handshake_tcp(
+            sess,
+            hostname,
+            remote_ip,
+            remote_port,
+            local_port,
+            local_seq,
+            remote_seq,
+            allow_insecure,
+        ) {
+            TLS_SESSIONS[idx].clear_in_place();
+            TLS_SESSION_ACTIVE[idx] = false;
+            return Err(e);
         }
 
         Ok(idx)
@@ -946,10 +985,10 @@ pub mod client {
         remote_seq: u32,
         data: &[u8],
     ) -> Result<usize, &'static str> {
-        let sess = TLS_SESSIONS
-            .get_mut(slot_idx)
-            .and_then(|s| s.as_mut())
-            .ok_or("Invalid TLS session slot")?;
+        if !TLS_SESSION_ACTIVE.get(slot_idx).copied().unwrap_or(false) {
+            return Err("Invalid TLS session slot");
+        }
+        let sess = &mut TLS_SESSIONS[slot_idx];
 
         if sess.state != TlsState::Connected {
             return Err("TLS session is not connected");
@@ -993,10 +1032,10 @@ pub mod client {
         remote_seq: &mut u32,
         out: &mut [u8],
     ) -> Result<usize, &'static str> {
-        let sess = TLS_SESSIONS
-            .get_mut(slot_idx)
-            .and_then(|s| s.as_mut())
-            .ok_or("Invalid TLS session slot")?;
+        if !TLS_SESSION_ACTIVE.get(slot_idx).copied().unwrap_or(false) {
+            return Err("Invalid TLS session slot");
+        }
+        let sess = &mut TLS_SESSIONS[slot_idx];
 
         // Drain previously decrypted application data first
         if sess.app_rx_len > 0 {
@@ -1141,7 +1180,8 @@ pub mod client {
         local_seq: &mut u32,
         remote_seq: u32,
     ) {
-        if let Some(Some(ref mut sess)) = TLS_SESSIONS.get_mut(slot_idx) {
+        if TLS_SESSION_ACTIVE.get(slot_idx).copied().unwrap_or(false) {
+            let sess = &mut TLS_SESSIONS[slot_idx];
             if sess.state == TlsState::Connected && e1000::E1000_FOUND {
                 let close_alert = [1u8, 0u8];
                 if let Ok(wl) = encrypt_tls13_record(
@@ -1163,9 +1203,8 @@ pub mod client {
                     );
                 }
             }
-            if let Some(entry) = TLS_SESSIONS.get_mut(slot_idx) {
-                *entry = None;
-            }
+            sess.clear_in_place();
+            TLS_SESSION_ACTIVE[slot_idx] = false;
         }
     }
 
