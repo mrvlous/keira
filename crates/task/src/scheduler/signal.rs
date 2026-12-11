@@ -63,6 +63,10 @@ pub mod delivery {
         if pid >= MAX_TASKS {
             return Err("Target PID out of scheduler table range");
         }
+        if sig == 0 || sig >= 32 {
+            return Err("Signal number out of valid range");
+        }
+        let killed_parent;
         if let Some(ref mut task) = TASKS[pid] {
             let is_unblockable = sig == 9 || sig == 19;
             if !is_unblockable && (task.signal_mask & (1 << sig)) != 0 {
@@ -95,23 +99,41 @@ pub mod delivery {
             match sig {
                 1..=15 => {
                     task.state = TaskState::Zombie(-(sig as i32));
-                    Ok(())
+                    killed_parent = Some(task.parent_id);
                 }
                 18 => {
                     if task.state == TaskState::Blocked {
                         task.state = TaskState::Ready;
                     }
-                    Ok(())
+                    return Ok(());
                 }
                 19 => {
                     task.state = TaskState::Blocked;
-                    Ok(())
+                    return Ok(());
                 }
-                _ => Ok(()),
+                _ => return Ok(()),
             }
         } else {
-            Err("Process with specified PID does not exist")
+            return Err("Process with specified PID does not exist");
         }
+        if let Some(parent_id) = killed_parent {
+            crate::scheduler::work_stealing::mark_task_dequeued(pid);
+            for child in TASKS.iter_mut().take(MAX_TASKS).skip(1).flatten() {
+                if child.parent_id == pid {
+                    child.parent_id = 0;
+                    child.is_orphan = true;
+                }
+            }
+            let _ = crate::wait::CHILD_EXIT_WQ.wake_up_all();
+            if parent_id < MAX_TASKS {
+                if let Some(ref mut parent) = TASKS[parent_id] {
+                    if parent.state == TaskState::Blocked {
+                        parent.state = TaskState::Ready;
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Returns the blocked signal bitmask of the currently active task.

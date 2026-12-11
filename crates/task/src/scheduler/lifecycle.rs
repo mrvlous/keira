@@ -176,6 +176,7 @@ pub mod reap {
                         } else if child.pml4_phys != 0 && is_last_pml4_user {
                             vmm::cleanup_vmas_for_pml4(child.pml4_phys);
                         }
+                        crate::signal::reset_signal_handlers(reaped_id);
                         *child_slot = None;
                     }
                 }
