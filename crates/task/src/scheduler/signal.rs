@@ -220,3 +220,18 @@ pub mod delivery {
 
 pub use self::context::*;
 pub use self::delivery::*;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_send_signal_rejects_out_of_range_signals() {
+        // SAFETY: Unit test exercises early range validation before dereferencing `TASKS`.
+        unsafe {
+            assert!(send_signal(1, 0).is_err());
+            assert!(send_signal(1, 32).is_err());
+            assert!(send_signal(1, 99).is_err());
+        }
+    }
+}

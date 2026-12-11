@@ -96,3 +96,16 @@ pub mod requeue {
 }
 
 pub use self::requeue::*;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_futex_wake_count_zero_returns_zero() {
+        let mut woken = [0u32; 4];
+        // SAFETY: Unit test runs single-threaded with `--test-threads=1` and `count == 0`.
+        let res = unsafe { futex_wake_pids(0x1000, 0, u32::MAX, &mut woken) };
+        assert_eq!(res, Ok(0));
+    }
+}

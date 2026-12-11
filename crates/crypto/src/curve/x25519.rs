@@ -305,4 +305,11 @@ mod tests {
         ];
         assert_eq!(shared_alice, expected_shared);
     }
+
+    #[test]
+    fn test_x25519_zero_point_returns_zero() {
+        let priv_key = [0x42u8; 32];
+        let zero_point = [0u8; 32];
+        assert_eq!(x25519(&priv_key, &zero_point), [0u8; 32]);
+    }
 }
