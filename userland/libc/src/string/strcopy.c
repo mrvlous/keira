@@ -32,10 +32,12 @@ char *strcpy(char *dest, const char *src) {
 
 char *strncpy(char *dest, const char *src, size_t n) {
     char *ret = dest;
-    while (n && (*dest++ = *src++))
+    while (n > 0 && (*dest++ = *src++))
         n--;
-    while (n--)
+    while (n > 0) {
         *dest++ = '\0';
+        n--;
+    }
     return ret;
 }
 

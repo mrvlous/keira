@@ -14,9 +14,29 @@
 
 #include "heap.h"
 
+#include <stdint.h>
+#include <sys/syscall.h>
+
 BlockHeader *free_list_head = NULL;
 void *heap_base = NULL;
 void *heap_break = NULL;
+static int heap_spinlock = 0;
+
+void heap_lock(void) {
+    while (1) {
+        int expected = 0;
+        if (__atomic_compare_exchange_n(&heap_spinlock, &expected, 1, 0, __ATOMIC_ACQUIRE,
+                                        __ATOMIC_RELAXED)) {
+            return;
+        }
+        syscall4(SYS_FUTEX, (uint64_t)(uintptr_t)&heap_spinlock, 0, 1, 0);
+    }
+}
+
+void heap_unlock(void) {
+    __atomic_store_n(&heap_spinlock, 0, __ATOMIC_RELEASE);
+    syscall4(SYS_FUTEX, (uint64_t)(uintptr_t)&heap_spinlock, 1, 1, 0);
+}
 
 void remove_from_free_list(BlockHeader *block) {
     if (!block)

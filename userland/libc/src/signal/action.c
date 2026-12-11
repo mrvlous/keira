@@ -14,6 +14,8 @@
 
 #include <errno.h>
 #include <signal.h>
+#include <stdint.h>
+#include <sys/syscall.h>
 #include <syscall.h>
 
 static sighandler_t sig_table[32] = {0};
@@ -25,6 +27,7 @@ sighandler_t signal(int signum, sighandler_t handler) {
     }
     sighandler_t old = sig_table[signum];
     sig_table[signum] = handler;
+    syscall3(SYS_SIGACTION, (uint64_t)signum, (uint64_t)(uintptr_t)handler, 0);
     return old;
 }
 
@@ -40,7 +43,7 @@ int raise(int sig) {
 }
 
 int kill(pid_t pid, int sig) {
-    if (sig < 1 || sig >= 32) {
+    if (sig < 0 || sig >= 32) {
         errno = EINVAL;
         return -1;
     }

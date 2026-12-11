@@ -22,13 +22,21 @@ void free(void *ptr) {
         return;
 
     BlockHeader *block = (BlockHeader *)ptr - 1;
-    if (block->magic != HEAP_MAGIC || block->is_free)
+    if (block->magic != HEAP_MAGIC)
         return;
 
     /* Release mmap tier allocation immediately */
     if (block->is_mmap) {
+        if (block->is_free)
+            return;
         size_t total_size = block->size + BLOCK_HEADER_SIZE;
         sys_munmap((void *)block, total_size);
+        return;
+    }
+
+    heap_lock();
+    if (block->magic != HEAP_MAGIC || block->is_free) {
+        heap_unlock();
         return;
     }
 
@@ -73,4 +81,5 @@ void free(void *ptr) {
     if ((uintptr_t)after < (uintptr_t)heap_break && after->magic == HEAP_MAGIC && !after->is_mmap) {
         after->prev_size = block->size;
     }
+    heap_unlock();
 }

@@ -44,5 +44,7 @@ extern void *heap_break;
 
 void remove_from_free_list(BlockHeader *block);
 void insert_into_free_list(BlockHeader *block);
+void heap_lock(void);
+void heap_unlock(void);
 
 #endif /* _KEIRA_HEAP_H */

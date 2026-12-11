@@ -34,13 +34,14 @@ typedef struct {
     int lock;
     int owner;
     int type;
+    int depth;
 } pthread_mutex_t;
 
 typedef struct {
     int type;
 } pthread_mutexattr_t;
 
-#define PTHREAD_MUTEX_INITIALIZER {0, 0, 0}
+#define PTHREAD_MUTEX_INITIALIZER {0, 0, 0, 0}
 #define PTHREAD_MUTEX_NORMAL 0
 #define PTHREAD_MUTEX_RECURSIVE 1
 

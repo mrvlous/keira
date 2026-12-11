@@ -33,12 +33,54 @@ struct pthread_internal {
     size_t stack_size;
 };
 
+#define MAX_PTHREAD_SLOTS 64
+
+struct pthread_tid_slot {
+    int tid;
+    struct pthread_internal *ptr;
+};
+
+static struct pthread_tid_slot pthread_slots[MAX_PTHREAD_SLOTS];
+
+static void pthread_register_tid(int tid, struct pthread_internal *t) {
+    for (int i = 0; i < MAX_PTHREAD_SLOTS; i++) {
+        int expected = 0;
+        if (__atomic_compare_exchange_n(&pthread_slots[i].tid, &expected, tid, 0, __ATOMIC_ACQUIRE,
+                                        __ATOMIC_RELAXED)) {
+            __atomic_store_n(&pthread_slots[i].ptr, t, __ATOMIC_RELEASE);
+            return;
+        }
+    }
+}
+
+static struct pthread_internal *pthread_lookup_tid(int tid) {
+    for (int i = 0; i < MAX_PTHREAD_SLOTS; i++) {
+        if (__atomic_load_n(&pthread_slots[i].tid, __ATOMIC_ACQUIRE) == tid) {
+            return __atomic_load_n(&pthread_slots[i].ptr, __ATOMIC_ACQUIRE);
+        }
+    }
+    return NULL;
+}
+
+static void pthread_unregister_tid(int tid) {
+    for (int i = 0; i < MAX_PTHREAD_SLOTS; i++) {
+        if (__atomic_load_n(&pthread_slots[i].tid, __ATOMIC_ACQUIRE) == tid) {
+            __atomic_store_n(&pthread_slots[i].ptr, NULL, __ATOMIC_RELEASE);
+            __atomic_store_n(&pthread_slots[i].tid, 0, __ATOMIC_RELEASE);
+            return;
+        }
+    }
+}
+
 static int pthread_trampoline(void *arg_struct) {
     struct pthread_internal *t = (struct pthread_internal *)arg_struct;
-    if (t && t->routine) {
-        t->retval = t->routine(t->arg);
-    }
+    int tid = sys_getpid();
     if (t) {
+        pthread_register_tid(tid, t);
+        if (t->routine) {
+            t->retval = t->routine(t->arg);
+        }
+        pthread_unregister_tid(tid);
         __atomic_store_n(&t->exited, 1, __ATOMIC_RELEASE);
     }
     return 0;
@@ -119,11 +161,21 @@ int pthread_join(pthread_t thread, void **retval) {
 }
 
 void pthread_exit(void *retval) {
-    (void)retval;
+    int tid = sys_getpid();
+    struct pthread_internal *t = pthread_lookup_tid(tid);
+    if (t) {
+        t->retval = retval;
+        pthread_unregister_tid(tid);
+        __atomic_store_n(&t->exited, 1, __ATOMIC_RELEASE);
+    }
     sys_exit(0);
 }
 
 pthread_t pthread_self(void) {
+    struct pthread_internal *t = pthread_lookup_tid(sys_getpid());
+    if (t) {
+        return t->id;
+    }
     return (pthread_t)sys_getpid();
 }
 
@@ -134,6 +186,7 @@ int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr) 
     mutex->lock = 0;
     mutex->owner = 0;
     mutex->type = attr ? attr->type : PTHREAD_MUTEX_NORMAL;
+    mutex->depth = 0;
     return 0;
 }
 
@@ -143,6 +196,7 @@ int pthread_mutex_destroy(pthread_mutex_t *mutex) {
     }
     mutex->lock = 0;
     mutex->owner = 0;
+    mutex->depth = 0;
     return 0;
 }
 
@@ -150,10 +204,16 @@ int pthread_mutex_trylock(pthread_mutex_t *mutex) {
     if (!mutex) {
         return EINVAL;
     }
+    int pid = sys_getpid();
+    if (mutex->type == PTHREAD_MUTEX_RECURSIVE && mutex->owner == pid) {
+        mutex->depth++;
+        return 0;
+    }
     int expected = 0;
     if (__atomic_compare_exchange_n(&mutex->lock, &expected, 1, 0, __ATOMIC_ACQUIRE,
                                     __ATOMIC_RELAXED)) {
-        mutex->owner = sys_getpid();
+        mutex->owner = pid;
+        mutex->depth = 1;
         return 0;
     }
     return EBUSY;
@@ -165,7 +225,7 @@ int pthread_mutex_lock(pthread_mutex_t *mutex) {
     }
     int pid = sys_getpid();
     if (mutex->type == PTHREAD_MUTEX_RECURSIVE && mutex->owner == pid) {
-        mutex->lock++;
+        mutex->depth++;
         return 0;
     }
 
@@ -174,6 +234,7 @@ int pthread_mutex_lock(pthread_mutex_t *mutex) {
         if (__atomic_compare_exchange_n(&mutex->lock, &expected, 1, 0, __ATOMIC_ACQUIRE,
                                         __ATOMIC_RELAXED)) {
             mutex->owner = pid;
+            mutex->depth = 1;
             return 0;
         }
         syscall4(SYS_FUTEX, (uint64_t)(uintptr_t)&mutex->lock, 0, 1, 0);
@@ -185,11 +246,11 @@ int pthread_mutex_unlock(pthread_mutex_t *mutex) {
         return EINVAL;
     }
     if (mutex->type == PTHREAD_MUTEX_RECURSIVE && mutex->owner == sys_getpid()) {
-        mutex->lock--;
-        if (mutex->lock > 0) {
+        if (--mutex->depth > 0) {
             return 0;
         }
     }
+    mutex->depth = 0;
     mutex->owner = 0;
     __atomic_store_n(&mutex->lock, 0, __ATOMIC_RELEASE);
     syscall4(SYS_FUTEX, (uint64_t)(uintptr_t)&mutex->lock, 1, 1, 0);

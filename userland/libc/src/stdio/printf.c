@@ -94,10 +94,10 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap) {
                                          : (long long)va_arg(ap, int);
             char num_buf[32];
             int nidx = 0;
+            int neg = 0;
             if (val == 0) {
                 num_buf[nidx++] = '0';
             } else {
-                int neg = 0;
                 unsigned long long uval;
                 if (val < 0) {
                     neg = 1;
@@ -109,14 +109,20 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap) {
                     num_buf[nidx++] = '0' + (int)(uval % 10);
                     uval /= 10;
                 }
-                if (neg)
-                    num_buf[nidx++] = '-';
             }
-            int pad_len = (width > nidx) ? (width - nidx) : 0;
-            if (!left_align && pad_len > 0) {
-                char pad_ch = zero_pad ? '0' : ' ';
+            int total_len = nidx + (neg ? 1 : 0);
+            int pad_len = (width > total_len) ? (width - total_len) : 0;
+            if (!left_align && !zero_pad && pad_len > 0) {
                 for (int p = 0; p < pad_len && idx + 1 < size; p++) {
-                    str[idx++] = pad_ch;
+                    str[idx++] = ' ';
+                }
+            }
+            if (neg && idx + 1 < size) {
+                str[idx++] = '-';
+            }
+            if (!left_align && zero_pad && pad_len > 0) {
+                for (int p = 0; p < pad_len && idx + 1 < size; p++) {
+                    str[idx++] = '0';
                 }
             }
             while (nidx > 0 && idx + 1 < size) {
@@ -140,6 +146,36 @@ int vsnprintf(char *str, size_t size, const char *format, va_list ap) {
                 while (val > 0 && nidx < 30) {
                     num_buf[nidx++] = '0' + (val % 10);
                     val /= 10;
+                }
+            }
+            int pad_len = (width > nidx) ? (width - nidx) : 0;
+            if (!left_align && pad_len > 0) {
+                char pad_ch = zero_pad ? '0' : ' ';
+                for (int p = 0; p < pad_len && idx + 1 < size; p++) {
+                    str[idx++] = pad_ch;
+                }
+            }
+            while (nidx > 0 && idx + 1 < size) {
+                str[idx++] = num_buf[--nidx];
+            }
+            if (left_align && pad_len > 0) {
+                for (int p = 0; p < pad_len && idx + 1 < size; p++) {
+                    str[idx++] = ' ';
+                }
+            }
+            format++;
+        } else if (*format == 'o') {
+            unsigned long long val = is_long_long ? va_arg(ap, unsigned long long)
+                                     : is_long    ? (unsigned long long)va_arg(ap, unsigned long)
+                                                  : (unsigned long long)va_arg(ap, unsigned int);
+            char num_buf[32];
+            int nidx = 0;
+            if (val == 0) {
+                num_buf[nidx++] = '0';
+            } else {
+                while (val > 0 && nidx < 30) {
+                    num_buf[nidx++] = '0' + (int)(val & 7);
+                    val >>= 3;
                 }
             }
             int pad_len = (width > nidx) ? (width - nidx) : 0;

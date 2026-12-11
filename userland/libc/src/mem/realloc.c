@@ -44,12 +44,17 @@ void *realloc(void *ptr, size_t size) {
         return NULL;
 
     size = ALIGN16(size);
+    heap_lock();
     BlockHeader *block = (BlockHeader *)ptr - 1;
-    if (block->magic != HEAP_MAGIC)
+    if (block->magic != HEAP_MAGIC || block->is_free) {
+        heap_unlock();
         return NULL;
+    }
 
-    if (block->size >= size)
+    if (block->size >= size) {
+        heap_unlock();
         return ptr;
+    }
 
     /* If not mmap, attempt in-place forward expansion */
     if (!block->is_mmap) {
@@ -90,14 +95,17 @@ void *realloc(void *ptr, size_t size) {
                     }
                     next->magic = 0;
                 }
+                heap_unlock();
                 return ptr;
             }
         }
     }
 
+    size_t copy_size = block->size;
+    heap_unlock();
     void *new_ptr = malloc(size);
     if (new_ptr) {
-        memcpy(new_ptr, ptr, block->size);
+        memcpy(new_ptr, ptr, copy_size);
         free(ptr);
     }
     return new_ptr;

@@ -44,6 +44,7 @@ void *malloc(size_t size) {
     }
 
     /* Tier 2: Small/Medium allocation from process heap */
+    heap_lock();
     BlockHeader *curr = free_list_head;
     while (curr) {
         if (curr->magic == HEAP_MAGIC && curr->is_free && curr->size >= size) {
@@ -74,6 +75,7 @@ void *malloc(size_t size) {
             }
 
             curr->is_free = 0;
+            heap_unlock();
             return (void *)(curr + 1);
         }
         curr = curr->next_free;
@@ -85,8 +87,10 @@ void *malloc(size_t size) {
     alloc_bytes = ALIGN4K(alloc_bytes);
 
     void *p = sbrk((intptr_t)alloc_bytes);
-    if (!p || p == (void *)-1)
+    if (!p || p == (void *)-1) {
+        heap_unlock();
         return NULL;
+    }
 
     if (!heap_base)
         heap_base = p;
@@ -119,5 +123,6 @@ void *malloc(size_t size) {
         block->size = size;
     }
 
+    heap_unlock();
     return (void *)(block + 1);
 }
