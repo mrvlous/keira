@@ -25,7 +25,7 @@
 #include <unistd.h>
 
 #define FETCH_CHUNK_SIZE 1024
-#define FETCH_HEADER_MAX 2048
+#define FETCH_HEADER_MAX 16384
 #define FETCH_MAX_REDIRECTS 4
 
 static void print_usage(const char *prog) {
@@ -438,15 +438,19 @@ static int perform_fetch(const char *prog, const char *initial_url, const char *
                     }
 
                     if (verbose && !silent) {
-                        char *line_p = header_buf;
+                        const char *line_p = header_buf;
                         while (line_p && *line_p) {
-                            char *nl = strchr(line_p, '\n');
+                            const char *nl = strchr(line_p, '\n');
                             if (nl) {
-                                *nl = '\0';
-                                if (nl > line_p && *(nl - 1) == '\r') {
-                                    *(nl - 1) = '\0';
+                                size_t line_len = (size_t)(nl - line_p);
+                                if (line_len > 0 && line_p[line_len - 1] == '\r') {
+                                    line_len--;
                                 }
-                                fprintf(stderr, "< %s\n", line_p);
+                                fwrite("< ", 1, 2, stderr);
+                                if (line_len > 0) {
+                                    fwrite(line_p, 1, line_len, stderr);
+                                }
+                                fputc('\n', stderr);
                                 line_p = nl + 1;
                             } else {
                                 fprintf(stderr, "< %s\n", line_p);
