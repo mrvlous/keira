@@ -240,3 +240,8 @@ isr_reschedule:
 .resched_kernel:
     popad
     iretd
+
+; Vector 0xFF: LAPIC Spurious Interrupt (must NOT issue EOI)
+global isr_spurious
+isr_spurious:
+    iretd

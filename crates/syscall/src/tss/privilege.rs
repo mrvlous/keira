@@ -15,14 +15,14 @@
 
 use keira_mem::pmm;
 
-use crate::tss::segment::{TaskStateSegment, BOOT_KERNEL_STACK_TOP, TSS};
+use crate::tss::segment::{TaskStateSegment, BOOT_KERNEL_STACK_TOP, MAX_TSS_CORES, TSS_ARRAY};
 
 #[cfg(not(test))]
 extern "C" {
     #[cfg(target_arch = "x86_64")]
-    static mut tss_descriptor: [u8; 16];
+    static mut tss_descriptor: [u8; 16 * 16];
     #[cfg(target_arch = "x86")]
-    static mut tss_descriptor: [u8; 8];
+    static mut tss_descriptor: [u8; 16 * 8];
 
     fn reload_gdt();
     fn load_tss();
@@ -30,10 +30,10 @@ extern "C" {
 
 #[cfg(test)]
 #[repr(align(16))]
-struct TestTssDescriptor([u8; 16]);
+struct TestTssDescriptor([u8; 16 * 16]);
 
 #[cfg(test)]
-static mut TEST_TSS_DESCRIPTOR: TestTssDescriptor = TestTssDescriptor([0; 16]);
+static mut TEST_TSS_DESCRIPTOR: TestTssDescriptor = TestTssDescriptor([0; 16 * 16]);
 
 /// Host test stub matching the bare-metal `reload_gdt` assembly routine.
 ///
@@ -54,27 +54,32 @@ unsafe fn load_tss() {}
 /// # Safety
 /// Modifies low-level Global Descriptor Table descriptor entries and executes segment reload instructions.
 pub unsafe fn configure_gdt_tss() {
-    let tss_addr = &raw const TSS as usize;
     let tss_size = core::mem::size_of::<TaskStateSegment>() - 1;
 
     #[cfg(not(test))]
-    let desc = (&raw mut tss_descriptor) as *mut u8;
+    let base_desc = (&raw mut tss_descriptor) as *mut u8;
     #[cfg(test)]
-    let desc = core::ptr::addr_of_mut!(TEST_TSS_DESCRIPTOR.0).cast::<u8>();
+    let base_desc = core::ptr::addr_of_mut!(TEST_TSS_DESCRIPTOR.0).cast::<u8>();
+
+    let tss_arr = &raw const TSS_ARRAY;
 
     #[cfg(target_arch = "x86_64")]
     {
-        core::ptr::write_unaligned(desc.cast::<u16>(), tss_size as u16);
-        core::ptr::write_unaligned((desc.add(2)).cast::<u16>(), (tss_addr & 0xFFFF) as u16);
-        core::ptr::write_unaligned(desc.add(4), ((tss_addr >> 16) & 0xFF) as u8);
-        core::ptr::write_unaligned(desc.add(5), 0x89);
-        core::ptr::write_unaligned(desc.add(6), 0x00);
-        core::ptr::write_unaligned(desc.add(7), ((tss_addr >> 24) & 0xFF) as u8);
-        core::ptr::write_unaligned(
-            (desc.add(8)).cast::<u32>(),
-            ((tss_addr >> 32) & 0xFFFFFFFF) as u32,
-        );
-        core::ptr::write_unaligned((desc.add(12)).cast::<u32>(), 0);
+        for (core_id, tss) in (*tss_arr).iter().enumerate() {
+            let tss_addr = core::ptr::from_ref(tss) as usize;
+            let desc = base_desc.add(core_id * 16);
+            core::ptr::write_unaligned(desc.cast::<u16>(), tss_size as u16);
+            core::ptr::write_unaligned((desc.add(2)).cast::<u16>(), (tss_addr & 0xFFFF) as u16);
+            core::ptr::write_unaligned(desc.add(4), ((tss_addr >> 16) & 0xFF) as u8);
+            core::ptr::write_unaligned(desc.add(5), 0x89);
+            core::ptr::write_unaligned(desc.add(6), 0x00);
+            core::ptr::write_unaligned(desc.add(7), ((tss_addr >> 24) & 0xFF) as u8);
+            core::ptr::write_unaligned(
+                (desc.add(8)).cast::<u32>(),
+                ((tss_addr >> 32) & 0xFFFFFFFF) as u32,
+            );
+            core::ptr::write_unaligned((desc.add(12)).cast::<u32>(), 0);
+        }
 
         reload_gdt();
         load_tss();
@@ -82,12 +87,16 @@ pub unsafe fn configure_gdt_tss() {
 
     #[cfg(target_arch = "x86")]
     {
-        core::ptr::write_unaligned(desc.cast::<u16>(), tss_size as u16);
-        core::ptr::write_unaligned((desc.add(2)).cast::<u16>(), (tss_addr & 0xFFFF) as u16);
-        core::ptr::write_unaligned(desc.add(4), ((tss_addr >> 16) & 0xFF) as u8);
-        core::ptr::write_unaligned(desc.add(5), 0x89);
-        core::ptr::write_unaligned(desc.add(6), 0x00);
-        core::ptr::write_unaligned(desc.add(7), ((tss_addr >> 24) & 0xFF) as u8);
+        for (core_id, tss) in (*tss_arr).iter().enumerate() {
+            let tss_addr = core::ptr::from_ref(tss) as usize;
+            let desc = base_desc.add(core_id * 8);
+            core::ptr::write_unaligned(desc.cast::<u16>(), tss_size as u16);
+            core::ptr::write_unaligned((desc.add(2)).cast::<u16>(), (tss_addr & 0xFFFF) as u16);
+            core::ptr::write_unaligned(desc.add(4), ((tss_addr >> 16) & 0xFF) as u8);
+            core::ptr::write_unaligned(desc.add(5), 0x89);
+            core::ptr::write_unaligned(desc.add(6), 0x00);
+            core::ptr::write_unaligned(desc.add(7), ((tss_addr >> 24) & 0xFF) as u8);
+        }
 
         reload_gdt();
         load_tss();
@@ -143,15 +152,16 @@ pub unsafe fn init_user_mode() {
     let stack_frame = pmm::alloc_contiguous_frames(stack_pages).unwrap_or(0x1000_0000);
     BOOT_KERNEL_STACK_TOP = (stack_frame + (stack_pages as u64) * pmm::PAGE_SIZE) as usize;
 
+    let tss_ptr = &raw mut TSS_ARRAY;
     #[cfg(target_arch = "x86_64")]
-    {
-        TSS.rsp0 = BOOT_KERNEL_STACK_TOP as u64;
+    for core_id in 0..MAX_TSS_CORES {
+        (*tss_ptr)[core_id].rsp0 = BOOT_KERNEL_STACK_TOP as u64;
     }
 
     #[cfg(target_arch = "x86")]
-    {
-        TSS.esp0 = BOOT_KERNEL_STACK_TOP as u32;
-        TSS.ss0 = 0x10;
+    for core_id in 0..MAX_TSS_CORES {
+        (*tss_ptr)[core_id].esp0 = BOOT_KERNEL_STACK_TOP as u32;
+        (*tss_ptr)[core_id].ss0 = 0x10;
     }
 
     configure_gdt_tss();

@@ -254,3 +254,8 @@ isr_reschedule:
     swapgs
 .resched_exit_kernel:
     iretq
+
+; Vector 0xFF: LAPIC Spurious Interrupt (must NOT issue EOI)
+global isr_spurious
+isr_spurious:
+    iretq

@@ -162,9 +162,7 @@ syscall_handler_asm:
 
     ; Check per-CPU kernel flag if task requested synchronous user-mode unwind
     push rax
-    sub rsp, 8                  ; Align RSP to 16 bytes before C-ABI call
     call check_and_clear_user_exit
-    add rsp, 8
     mov r10d, eax
     pop rax
     test r10d, r10d
@@ -204,15 +202,9 @@ syscall_handler_asm:
     o64 sysret
 
 .sysret_iretq_fallback:
-    pop qword [gs:0x08]         ; Stash User RSP in per-CPU scratch before building iretq frame
-    push qword 0x23             ; User SS (Selector 0x20 | RPL 3)
-    push qword [gs:0x08]        ; User RSP
-    or r11, 0x202               ; Ensure IF=1 and reserved bit 1
-    push r11                    ; User RFLAGS
-    push qword 0x2B             ; User CS (Selector 0x28 | RPL 3)
-    push rcx                    ; User RIP
-    swapgs
-    iretq
+    ; Non-canonical RIP cannot execute in Ring 3; abort safely while still on kernel GS/stack.
+    pop qword [gs:0x08]
+    jmp abort_user_mode
 
 ; abort_user_mode: Terminate userland execution and return to kernel caller
 .exit_user_mode:

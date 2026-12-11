@@ -97,12 +97,7 @@ gdt_start:
     ; Populated dynamically at runtime with linear base address of the TSS.
 global tss_descriptor
 tss_descriptor:
-    dw 0x0000                   ; TSS Limit (bits 0-15) - configured at runtime
-    dw 0x0000                   ; TSS Base  (bits 0-15)
-    db 0x00                     ; TSS Base  (bits 16-23)
-    db 10001001b                ; Access (P=1, DPL=00, S=0, Type=1001b: 32-bit TSS Available)
-    db 0x00                     ; Flags & Limit (bits 16-19)
-    db 0x00                     ; TSS Base  (bits 24-31)
+    times 16 * 8 db 0           ; 16 per-core 8-byte TSS descriptors (0x28 + core*8)
 
 gdt_end:
 
@@ -144,6 +139,15 @@ reload_gdt:
 ;   transitions (interrupts and system calls).
 global load_tss
 load_tss:
-    mov ax, 0x28                ; TSS Segment Selector (Index 5, RPL 0)
+    mov ax, 0x28                ; BSP TSS Segment Selector (Index 5, RPL 0)
     ltr ax                      ; Load Task Register
+    ret
+
+; load_tss_core: Load per-core Task Register selector (0x28 + core_id * 8)
+global load_tss_core
+load_tss_core:
+    mov eax, [esp + 4]
+    shl eax, 3
+    add eax, 0x28
+    ltr ax
     ret

@@ -20,4 +20,6 @@ pub mod segment;
 mod tests;
 
 pub use privilege::init_user_mode;
-pub use segment::{get_boot_kernel_stack, set_kernel_stack, TaskStateSegment, TSS};
+pub use segment::{
+    get_boot_kernel_stack, set_kernel_stack, TaskStateSegment, MAX_TSS_CORES, TSS_ARRAY,
+};

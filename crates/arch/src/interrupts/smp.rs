@@ -30,7 +30,8 @@ pub const VECTOR_TLB_SHOOTDOWN: u8 = 0xFD;
 pub const VECTOR_RESCHEDULE: u8 = 0xFE;
 
 static TLB_TARGET_ADDR: AtomicUsize = AtomicUsize::new(0);
-static TLB_ACK_COUNTER: AtomicUsize = AtomicUsize::new(0);
+static TLB_SHOOTDOWN_GEN: AtomicUsize = AtomicUsize::new(0);
+static TLB_ACK_GEN: [AtomicUsize; MAX_CORES] = [const { AtomicUsize::new(0) }; MAX_CORES];
 static TLB_SHOOTDOWN_LOCK: AtomicBool = AtomicBool::new(false);
 
 struct TlbShootdownGuard;
@@ -69,8 +70,8 @@ extern "C" {
     static mut ap_entry_val: usize;
     static mut ap_core_id: usize;
     static mut ap_status_flag: usize;
-    #[cfg(target_arch = "x86_64")]
     fn reload_gdt();
+    fn load_tss_core(core_id: usize);
     #[cfg(target_arch = "x86_64")]
     fn init_syscall_msrs();
 }
@@ -245,8 +246,11 @@ pub fn tlb_shootdown(vaddr: u64) {
 
     // SMP Synchronous Multi-Core Rendezvous
     let _guard = TlbShootdownGuard::lock();
+    let self_core = crate::cpu::get_current_core_id();
+    let gen = TLB_SHOOTDOWN_GEN
+        .fetch_add(1, Ordering::AcqRel)
+        .wrapping_add(1);
     TLB_TARGET_ADDR.store(vaddr as usize, Ordering::Release);
-    TLB_ACK_COUNTER.store(0, Ordering::Release);
 
     let remote_cores = online_cores.saturating_sub(1);
     if remote_cores > 0 {
@@ -261,9 +265,28 @@ pub fn tlb_shootdown(vaddr: u64) {
         reload_cr3();
     }
 
-    // Spin-wait until all remote active cores acknowledge completion
+    // Spin-wait until all online remote cores acknowledge this shootdown generation
     let mut spins = 0usize;
-    while TLB_ACK_COUNTER.load(Ordering::Acquire) < remote_cores {
+    loop {
+        let mut all_acked = true;
+        for core_idx in 0..MAX_CORES {
+            if core_idx == self_core {
+                continue;
+            }
+            // SAFETY: `SMP_CORES` entries are initialized before cores are marked Online.
+            let is_online = unsafe {
+                SMP_CORES[core_idx]
+                    .as_ref()
+                    .is_some_and(|c| c.status == CoreStatus::Online)
+            };
+            if is_online && TLB_ACK_GEN[core_idx].load(Ordering::Acquire) != gen {
+                all_acked = false;
+                break;
+            }
+        }
+        if all_acked {
+            break;
+        }
         core::hint::spin_loop();
         spins += 1;
         if spins > 10_000_000 {
@@ -277,6 +300,7 @@ pub fn tlb_shootdown(vaddr: u64) {
 #[no_mangle]
 pub extern "C" fn tlb_shootdown_handler() {
     let target = TLB_TARGET_ADDR.load(Ordering::Acquire);
+    let gen = TLB_SHOOTDOWN_GEN.load(Ordering::Acquire);
     if target != 0 {
         invlpg(target);
     } else {
@@ -288,7 +312,8 @@ pub extern "C" fn tlb_shootdown_handler() {
         apic::eoi();
     }
 
-    TLB_ACK_COUNTER.fetch_add(1, Ordering::Release);
+    let core_id = crate::cpu::get_current_core_id() % MAX_CORES;
+    TLB_ACK_GEN[core_id].store(gen, Ordering::Release);
 }
 
 /// Retrieves TLB shootdown metrics: (total shootdowns initiated, total remote IPIs sent).
@@ -362,12 +387,11 @@ pub unsafe extern "C" fn ap_main(core_id: usize) -> ! {
         // 2. Load the global Interrupt Descriptor Table into IDTR
         crate::interrupts::idt::load_current_idt();
 
+        // 3. Reload kernel GDT, load this core's TSS selector and configure SYSCALL MSRs
+        reload_gdt();
+        load_tss_core(core_id % MAX_CORES);
         #[cfg(target_arch = "x86_64")]
-        {
-            // 3. Reload full 64-bit kernel GDT and initialize SYSCALL/SYSRET MSRs on this core
-            reload_gdt();
-            init_syscall_msrs();
-        }
+        init_syscall_msrs();
 
         // 4. Configure Per-CPU GS Base MSR and CPU security mitigations for this core
         crate::cpu::percpu::init_percpu(core_id);

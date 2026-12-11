@@ -88,6 +88,7 @@ pub mod descriptor {
         fn isr44();
         fn isr_tlb_shootdown();
         fn isr_reschedule();
+        fn isr_spurious();
 
         #[cfg(target_arch = "x86")]
         fn isr128();
@@ -231,6 +232,9 @@ pub mod descriptor {
                 0x8E,
                 0,
             );
+
+            // LAPIC Spurious Interrupt Vector 0xFF
+            set_gate(0xFF, isr_spurious as *const () as usize, 0x08, 0x8E, 0);
 
             #[cfg(target_arch = "x86")]
             set_gate(128, isr128 as *const () as usize, 0x08, 0xEE, 0);

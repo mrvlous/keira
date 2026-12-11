@@ -276,8 +276,12 @@ pub fn get_elapsed_nanos() -> u64 {
         return 0;
     }
     let current_ticks = read_counter();
-    // SAFETY: `HPET_START_TICKS` is written once during boot `init_at` before elapsed reads.
-    let delta_ticks = current_ticks.wrapping_sub(unsafe { HPET_START_TICKS });
+    let raw_delta = current_ticks.wrapping_sub(unsafe { HPET_START_TICKS });
+    let delta_ticks = if get_info().is_some_and(|i| !i.is_64bit) {
+        raw_delta & 0xFFFF_FFFF
+    } else {
+        raw_delta
+    };
     ticks_to_nanos(delta_ticks)
 }
 
@@ -301,9 +305,15 @@ pub fn delay_nanos(nanos: u64) {
 
     let required_ticks =
         ((nanos as u128 * FEMTOSECONDS_PER_NANOSECOND as u128) / (period_fs as u128)) as u64;
+    let is_32bit = get_info().is_some_and(|i| !i.is_64bit);
     let start = read_counter();
 
-    while read_counter().wrapping_sub(start) < required_ticks {
+    loop {
+        let raw = read_counter().wrapping_sub(start);
+        let elapsed = if is_32bit { raw & 0xFFFF_FFFF } else { raw };
+        if elapsed >= required_ticks {
+            break;
+        }
         core::hint::spin_loop();
     }
 }

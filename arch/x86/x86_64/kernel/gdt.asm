@@ -103,14 +103,7 @@ gdt_start:
     ; Populated dynamically at runtime by Rust GDT setup routine.
 global tss_descriptor
 tss_descriptor:
-    dw 0x0000                   ; TSS Limit (0-15)
-    dw 0x0000                   ; TSS Base  (0-15)
-    db 0x00                     ; TSS Base  (16-23)
-    db 10001001b                ; Access byte (P=1, DPL=00, S=0, Type=1001b)
-    db 0x00                     ; Flags & Limit (16-19)
-    db 0x00                     ; TSS Base  (24-31)
-    dd 0x00000000               ; TSS Base  (32-63, upper 32 bits)
-    dd 0x00000000               ; Reserved (Must be 0)
+    times 16 * 16 db 0          ; 16 per-core 16-byte TSS descriptors (0x30 + core*16)
 
 gdt_end:
 
@@ -135,6 +128,15 @@ reload_gdt:
 ; Enables hardware privilege level 0 stack switching (TSS.RSP0) upon interrupts.
 global load_tss
 load_tss:
-    mov ax, 0x30                ; TSS Segment Selector (Index 6, RPL 0)
+    mov ax, 0x30                ; BSP TSS Segment Selector (Index 6, RPL 0)
     ltr ax                      ; Load Task Register
+    ret
+
+; load_tss_core: Load per-core Task Register selector (0x30 + core_id * 16)
+global load_tss_core
+load_tss_core:
+    mov eax, edi
+    shl eax, 4
+    add eax, 0x30
+    ltr ax
     ret

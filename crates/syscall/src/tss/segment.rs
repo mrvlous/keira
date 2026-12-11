@@ -65,8 +65,10 @@ pub struct TaskStateSegment {
     pub iomap_base: u16,
 }
 
+pub const MAX_TSS_CORES: usize = 16;
+
 #[cfg(target_arch = "x86_64")]
-pub static mut TSS: TaskStateSegment = TaskStateSegment {
+const EMPTY_TSS: TaskStateSegment = TaskStateSegment {
     reserved0: 0,
     rsp0: 0,
     rsp1: 0,
@@ -85,7 +87,7 @@ pub static mut TSS: TaskStateSegment = TaskStateSegment {
 };
 
 #[cfg(target_arch = "x86")]
-pub static mut TSS: TaskStateSegment = TaskStateSegment {
+const EMPTY_TSS: TaskStateSegment = TaskStateSegment {
     prev_tss: 0,
     esp0: 0,
     ss0: 0x10,
@@ -115,6 +117,8 @@ pub static mut TSS: TaskStateSegment = TaskStateSegment {
     iomap_base: 104,
 };
 
+pub static mut TSS_ARRAY: [TaskStateSegment; MAX_TSS_CORES] = [EMPTY_TSS; MAX_TSS_CORES];
+
 pub static mut BOOT_KERNEL_STACK_TOP: usize = 0;
 
 /// Dynamically updates the TSS RSP0/ESP0 stack pointer and Per-CPU kernel stack
@@ -124,14 +128,15 @@ pub static mut BOOT_KERNEL_STACK_TOP: usize = 0;
 /// Caller must ensure `sp0` points to a valid, mapped and aligned kernel stack memory region.
 #[no_mangle]
 pub unsafe extern "C" fn set_kernel_stack(sp0: usize) {
+    let core_id = keira_arch::cpu::get_current_core_id() % MAX_TSS_CORES;
     #[cfg(target_arch = "x86_64")]
     {
-        TSS.rsp0 = sp0 as u64;
+        TSS_ARRAY[core_id].rsp0 = sp0 as u64;
         keira_arch::cpu::percpu::set_current_kernel_stack(sp0 as u64);
     }
     #[cfg(target_arch = "x86")]
     {
-        TSS.esp0 = sp0 as u32;
+        TSS_ARRAY[core_id].esp0 = sp0 as u32;
     }
 }
 

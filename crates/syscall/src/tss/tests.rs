@@ -33,12 +33,12 @@ pub mod test {
             set_kernel_stack(test_stack);
             #[cfg(target_arch = "x86_64")]
             {
-                let rsp0 = TSS.rsp0;
+                let rsp0 = TSS_ARRAY[0].rsp0;
                 assert_eq!(rsp0, test_stack as u64);
             }
             #[cfg(target_arch = "x86")]
             {
-                let esp0 = TSS.esp0;
+                let esp0 = TSS_ARRAY[0].esp0;
                 assert_eq!(esp0, test_stack as u32);
             }
         }

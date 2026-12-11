@@ -30,7 +30,10 @@ pub use exception::{
     exception_dispatcher, get_cpu_exception_count, ExceptionStackFrame, TOTAL_CPU_EXCEPTIONS,
 };
 pub use table::*;
-pub use tss::{get_boot_kernel_stack, init_user_mode, set_kernel_stack, TaskStateSegment, TSS};
+pub use tss::{
+    get_boot_kernel_stack, init_user_mode, set_kernel_stack, TaskStateSegment, MAX_TSS_CORES,
+    TSS_ARRAY,
+};
 pub use user_copy::{
     copy_from_user, copy_to_user, copy_val_from_user, copy_val_to_user, errno_to_ret,
     read_user_string, read_user_string_bounded, ret_to_errno, validate_user_ptr, EACCES, EAGAIN,
