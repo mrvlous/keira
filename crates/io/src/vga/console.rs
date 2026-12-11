@@ -555,14 +555,10 @@ pub mod print {
             if fb_active() {
                 hide_mouse_graphics();
                 draw_cursor(false);
-                CURSOR_Y = row as u32;
-                CURSOR_X = col as u32;
-
-                let max_rows = FRAMEBUFFER_HEIGHT / 16;
-                while CURSOR_Y >= max_rows {
-                    scroll_up();
-                    CURSOR_Y -= 1;
-                }
+                let max_rows = (FRAMEBUFFER_HEIGHT / 16).max(1);
+                let max_cols = (FRAMEBUFFER_WIDTH / 8).max(1);
+                CURSOR_Y = (row as u32).min(max_rows - 1);
+                CURSOR_X = (col as u32).min(max_cols - 1);
 
                 draw_cursor(true);
                 show_mouse_graphics();
@@ -832,16 +828,13 @@ pub mod print {
             return;
         }
         let mut buf = [0u8; 20];
-        let mut i = 19;
-        while n > 0 {
+        let mut i = buf.len();
+        while n > 0 && i > 0 {
+            i -= 1;
             buf[i] = b'0' + (n % 10) as u8;
             n /= 10;
-            if i == 0 {
-                break;
-            }
-            i -= 1;
         }
-        print(&buf[(i + 1)..=19]);
+        print(&buf[i..]);
     }
 
     pub fn print_hex(mut n: u64) {
@@ -851,17 +844,14 @@ pub mod print {
         }
         print_str("0x");
         let mut buf = [0u8; 16];
-        let mut i = 15;
+        let mut i = buf.len();
         let hex_chars = b"0123456789ABCDEF";
-        while n > 0 {
+        while n > 0 && i > 0 {
+            i -= 1;
             buf[i] = hex_chars[(n & 0xF) as usize];
             n >>= 4;
-            if i == 0 {
-                break;
-            }
-            i -= 1;
         }
-        print(&buf[(i + 1)..=15]);
+        print(&buf[i..]);
     }
 
     pub fn set_color(fg: Color, bg: Color) {

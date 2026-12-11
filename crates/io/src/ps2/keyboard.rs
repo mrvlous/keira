@@ -38,6 +38,7 @@ pub mod driver {
     pub extern "C" fn shell_handle_keypress(_c: u8) {}
 
     pub const KBD_QUEUE_SIZE: usize = 128;
+    static KBD_LOCK: keira_core::sync::IrqSpinLock = keira_core::sync::IrqSpinLock::new();
     static mut KBD_QUEUE: [u8; KBD_QUEUE_SIZE] = [0u8; KBD_QUEUE_SIZE];
     static mut KBD_HEAD: usize = 0;
     static mut KBD_TAIL: usize = 0;
@@ -149,6 +150,7 @@ pub mod driver {
     /// Callers must synchronize access to `KBD_QUEUE`, `KBD_HEAD` and `KBD_TAIL` so mutations
     /// do not race with interrupt handlers or other threads.
     pub unsafe fn push_input_char(c: u8) {
+        let _guard = KBD_LOCK.lock();
         let next_head = (KBD_HEAD + 1) % KBD_QUEUE_SIZE;
         if next_head != KBD_TAIL {
             KBD_QUEUE[KBD_HEAD] = c;
@@ -162,6 +164,7 @@ pub mod driver {
     /// Callers must synchronize access to `KBD_QUEUE`, `KBD_HEAD` and `KBD_TAIL` so reads and
     /// tail updates do not race with interrupt handlers or other threads.
     pub unsafe fn pop_input_char() -> Option<u8> {
+        let _guard = KBD_LOCK.lock();
         if KBD_HEAD == KBD_TAIL {
             None
         } else {
@@ -176,6 +179,7 @@ pub mod driver {
     /// # Safety
     /// Callers must synchronize access to `KBD_HEAD` and `KBD_TAIL` against concurrent updates.
     pub unsafe fn input_queue_len() -> usize {
+        let _guard = KBD_LOCK.lock();
         if KBD_HEAD >= KBD_TAIL {
             KBD_HEAD - KBD_TAIL
         } else {
@@ -189,6 +193,7 @@ pub mod driver {
     /// Callers must ensure exclusive synchronized access to `KBD_HEAD` and `KBD_TAIL` without
     /// concurrent IRQ handler or consumer activity.
     pub unsafe fn flush_input_queue() {
+        let _guard = KBD_LOCK.lock();
         KBD_HEAD = 0;
         KBD_TAIL = 0;
     }

@@ -117,8 +117,9 @@ pub mod engine {
             for &cmd in COMMANDS_LIST {
                 if cmd.starts_with(word) {
                     if match_count == 0 {
-                        first_match_len = cmd.len();
-                        first_match[..first_match_len].copy_from_slice(cmd.as_bytes());
+                        first_match_len = cmd.len().min(first_match.len());
+                        first_match[..first_match_len]
+                            .copy_from_slice(&cmd.as_bytes()[..first_match_len]);
                     }
                     match_count += 1;
                 }
@@ -127,8 +128,9 @@ pub mod engine {
             for &path in STANDARD_PATHS {
                 if path.starts_with(word) {
                     if match_count == 0 {
-                        first_match_len = path.len();
-                        first_match[..first_match_len].copy_from_slice(path.as_bytes());
+                        first_match_len = path.len().min(first_match.len());
+                        first_match[..first_match_len]
+                            .copy_from_slice(&path.as_bytes()[..first_match_len]);
                     }
                     match_count += 1;
                 }
@@ -136,8 +138,9 @@ pub mod engine {
 
             keira_fs::fat::find_matches(word, |filename| {
                 if match_count == 0 {
-                    first_match_len = filename.len();
-                    first_match[..first_match_len].copy_from_slice(filename.as_bytes());
+                    first_match_len = filename.len().min(first_match.len());
+                    first_match[..first_match_len]
+                        .copy_from_slice(&filename.as_bytes()[..first_match_len]);
                 }
                 match_count += 1;
             });
@@ -164,6 +167,9 @@ pub mod engine {
 
             BUFFER_LEN = prefix_start;
             for &ch in completed.1.iter().take(completed.0) {
+                if BUFFER_LEN >= INPUT_BUFFER.len() - 1 {
+                    break;
+                }
                 INPUT_BUFFER[BUFFER_LEN] = ch;
                 BUFFER_LEN += 1;
             }

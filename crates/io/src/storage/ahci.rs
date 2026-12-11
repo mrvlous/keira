@@ -30,6 +30,9 @@ pub mod device {
 
     impl BlockDevice for AhciBlockDevice {
         fn read_sector(&self, sector: u32, buffer: &mut [u8; 512]) -> Result<(), &'static str> {
+            if sector >= self.size_sectors {
+                return Err("AHCI: Read sector out of device bounds");
+            }
             let _guard = AHCI_IO_LOCK.lock();
             // SAFETY: `AHCI_IO_LOCK` serializes slot I/O and `sbuf` is a mapped 4 KiB DMA page.
             unsafe {
@@ -42,6 +45,9 @@ pub mod device {
         }
 
         fn write_sector(&self, sector: u32, buffer: &[u8; 512]) -> Result<(), &'static str> {
+            if sector >= self.size_sectors {
+                return Err("AHCI: Write sector out of device bounds");
+            }
             let _guard = AHCI_IO_LOCK.lock();
             // SAFETY: `AHCI_IO_LOCK` serializes slot I/O and `sbuf` is a mapped 4 KiB DMA page.
             unsafe {
@@ -105,8 +111,8 @@ pub mod driver {
         }
     }
 
-    pub(crate) static AHCI_IO_LOCK: keira_core::sync::SpinMutex<()> =
-        keira_core::sync::SpinMutex::new(());
+    pub(crate) static AHCI_IO_LOCK: keira_core::sync::IrqMutex<()> =
+        keira_core::sync::IrqMutex::new(());
     pub(crate) static mut ABAR_VIRTUAL: u64 = 0;
     pub(crate) static mut PORT_DMA: [AhciPortDma; 2] = [AhciPortDma::empty(), AhciPortDma::empty()];
 
@@ -425,11 +431,12 @@ pub mod driver {
                 return Err("AHCI: BAR5 is null");
             }
 
-            vmm::map_page(abar_phys as u64, abar_phys as u64, vmm::PAGE_WRITABLE)?;
+            let mmio_flags = vmm::PAGE_WRITABLE | vmm::PAGE_NO_CACHE | vmm::PAGE_WRITE_THROUGH;
+            vmm::map_page(abar_phys as u64, abar_phys as u64, mmio_flags)?;
             vmm::map_page(
                 (abar_phys + 0x1000) as u64,
                 (abar_phys + 0x1000) as u64,
-                vmm::PAGE_WRITABLE,
+                mmio_flags,
             )?;
             ABAR_VIRTUAL = abar_phys as u64;
 

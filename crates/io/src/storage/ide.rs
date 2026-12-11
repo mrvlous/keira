@@ -14,8 +14,11 @@
 //! Integrated Drive Electronics (IDE / Parallel ATA) storage driver.
 
 pub mod device {
-    use super::driver::{read_sector, write_sector};
+    use super::driver::{ide_wait_ready, read_sector, write_sector, IDE_COMMAND};
     use crate::storage::block::BlockDevice;
+    use keira_arch::cpu::outb;
+
+    static IDE_IO_LOCK: keira_core::sync::IrqMutex<()> = keira_core::sync::IrqMutex::new(());
 
     pub struct IdeBlockDevice {
         /// Total capacity of the detected drive in 512-byte sectors.
@@ -24,13 +27,25 @@ pub mod device {
 
     impl BlockDevice for IdeBlockDevice {
         fn read_sector(&self, sector: u32, buffer: &mut [u8; 512]) -> Result<(), &'static str> {
-            // SAFETY: Ring 0 serialized block I/O has exclusive access to IDE ports 0x1F0..=0x1F7.
+            let _guard = IDE_IO_LOCK.lock();
+            // SAFETY: `IDE_IO_LOCK` serializes access to IDE ports 0x1F0..=0x1F7.
             unsafe { read_sector(sector, buffer) }
         }
 
         fn write_sector(&self, sector: u32, buffer: &[u8; 512]) -> Result<(), &'static str> {
-            // SAFETY: Ring 0 serialized block I/O has exclusive access to IDE ports 0x1F0..=0x1F7.
+            let _guard = IDE_IO_LOCK.lock();
+            // SAFETY: `IDE_IO_LOCK` serializes access to IDE ports 0x1F0..=0x1F7.
             unsafe { write_sector(sector, buffer) }
+        }
+
+        fn flush(&self) -> Result<(), &'static str> {
+            let _guard = IDE_IO_LOCK.lock();
+            // SAFETY: `IDE_IO_LOCK` serializes access to IDE ports; 0xE7 is ATA FLUSH CACHE.
+            unsafe {
+                ide_wait_ready()?;
+                outb(IDE_COMMAND, 0xE7);
+                ide_wait_ready()
+            }
         }
 
         fn get_size_sectors(&self) -> u32 {
