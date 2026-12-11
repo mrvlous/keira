@@ -66,6 +66,10 @@ pub unsafe fn try_fault_user_page(vaddr: u64, require_writable: bool) -> bool {
             let fault_page = vaddr & !(pmm::PAGE_SIZE - 1);
             if let Some(frame) = pmm::alloc_frame() {
                 core::ptr::write_bytes(frame as *mut u8, 0, pmm::PAGE_SIZE as usize);
+                #[cfg(target_arch = "x86_64")]
+                let flags =
+                    vmm::PAGE_PRESENT | vmm::PAGE_WRITABLE | vmm::PAGE_USER | vmm::PAGE_NO_EXECUTE;
+                #[cfg(not(target_arch = "x86_64"))]
                 let flags = vmm::PAGE_PRESENT | vmm::PAGE_WRITABLE | vmm::PAGE_USER;
                 if vmm::map_page(fault_page, frame, flags).is_ok() {
                     keira_arch::cpu::invlpg(fault_page as usize);

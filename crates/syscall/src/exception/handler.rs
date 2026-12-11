@@ -550,31 +550,33 @@ pub mod dispatch {
                     return;
                 }
 
-                // Demand Paging for task heap (program_break)
-                if let Some(ref t) = TASKS[CURRENT_TASK_IDX] {
-                    if cr2 >= t.program_break_start && cr2 < t.program_break {
-                        let fault_page = cr2 & !(keira_mem::pmm::PAGE_SIZE - 1);
-                        if let Some(frame) = keira_mem::pmm::alloc_frame() {
-                            core::ptr::write_bytes(
-                                frame as *mut u8,
-                                0,
-                                keira_mem::pmm::PAGE_SIZE as usize,
-                            );
-                            #[cfg(target_arch = "x86_64")]
-                            let flags = keira_mem::vmm::PAGE_PRESENT
-                                | keira_mem::vmm::PAGE_WRITABLE
-                                | keira_mem::vmm::PAGE_USER
-                                | keira_mem::vmm::PAGE_NO_EXECUTE;
-                            #[cfg(not(target_arch = "x86_64"))]
-                            let flags = keira_mem::vmm::PAGE_PRESENT
-                                | keira_mem::vmm::PAGE_WRITABLE
-                                | keira_mem::vmm::PAGE_USER;
-                            if keira_mem::vmm::map_page(fault_page, frame, flags).is_ok() {
-                                #[cfg(not(test))]
-                                keira_arch::cpu::invlpg(fault_page as usize);
-                                return;
-                            } else {
-                                keira_mem::pmm::free_frame(frame);
+                // Demand Paging for task heap (program_break) on not-present data access
+                if (error_code & 1) == 0 && (error_code & 16) == 0 {
+                    if let Some(ref t) = TASKS[CURRENT_TASK_IDX] {
+                        if cr2 >= t.program_break_start && cr2 < t.program_break {
+                            let fault_page = cr2 & !(keira_mem::pmm::PAGE_SIZE - 1);
+                            if let Some(frame) = keira_mem::pmm::alloc_frame() {
+                                core::ptr::write_bytes(
+                                    frame as *mut u8,
+                                    0,
+                                    keira_mem::pmm::PAGE_SIZE as usize,
+                                );
+                                #[cfg(target_arch = "x86_64")]
+                                let flags = keira_mem::vmm::PAGE_PRESENT
+                                    | keira_mem::vmm::PAGE_WRITABLE
+                                    | keira_mem::vmm::PAGE_USER
+                                    | keira_mem::vmm::PAGE_NO_EXECUTE;
+                                #[cfg(not(target_arch = "x86_64"))]
+                                let flags = keira_mem::vmm::PAGE_PRESENT
+                                    | keira_mem::vmm::PAGE_WRITABLE
+                                    | keira_mem::vmm::PAGE_USER;
+                                if keira_mem::vmm::map_page(fault_page, frame, flags).is_ok() {
+                                    #[cfg(not(test))]
+                                    keira_arch::cpu::invlpg(fault_page as usize);
+                                    return;
+                                } else {
+                                    keira_mem::pmm::free_frame(frame);
+                                }
                             }
                         }
                     }
