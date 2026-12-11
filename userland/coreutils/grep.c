@@ -81,7 +81,7 @@ static int grep_fd(int fd, const char *display_name, const char *pattern, int pr
     ssize_t bytes_read;
 
     while ((bytes_read = read(fd, buf, sizeof(buf))) > 0) {
-        if (bytes_read == 1 && (buf[0] == 0x04 || buf[0] == 0x03)) {
+        if (isatty(fd) && bytes_read == 1 && (buf[0] == 0x04 || buf[0] == 0x03)) {
             break;
         }
         for (ssize_t i = 0; i < bytes_read; i++) {

@@ -59,7 +59,7 @@ static int tail_fd(int fd, long max_lines) {
     ssize_t n;
 
     while ((n = read(fd, buf, sizeof(buf))) > 0) {
-        if (n == 1 && (buf[0] == 0x04 || buf[0] == 0x03)) {
+        if (isatty(fd) && n == 1 && (buf[0] == 0x04 || buf[0] == 0x03)) {
             break;
         }
         for (ssize_t i = 0; i < n; i++) {

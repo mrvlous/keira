@@ -73,7 +73,7 @@ static int wc_fd(int fd, const char *display_name, long *out_lines, long *out_wo
     ssize_t n;
 
     while ((n = read(fd, buf, sizeof(buf))) > 0) {
-        if (n == 1 && (buf[0] == 0x04 || buf[0] == 0x03)) {
+        if (isatty(fd) && n == 1 && (buf[0] == 0x04 || buf[0] == 0x03)) {
             break;
         }
         bytes += n;

@@ -33,7 +33,7 @@ static int cat_fd(int fd, const char *name) {
         if (n == 0) {
             break;
         }
-        if (n == 1 && (buf[0] == 0x04 || buf[0] == 0x03)) {
+        if (isatty(fd) && n == 1 && (buf[0] == 0x04 || buf[0] == 0x03)) {
             break;
         }
 

@@ -41,7 +41,7 @@ static int head_fd(int fd, long max_lines) {
     ssize_t bytes_read;
 
     while (lines_printed < max_lines && (bytes_read = read(fd, buf, sizeof(buf))) > 0) {
-        if (bytes_read == 1 && (buf[0] == 0x04 || buf[0] == 0x03)) {
+        if (isatty(fd) && bytes_read == 1 && (buf[0] == 0x04 || buf[0] == 0x03)) {
             return 0;
         }
         ssize_t chunk_start = 0;
