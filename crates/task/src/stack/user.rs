@@ -32,11 +32,7 @@ pub mod amd64 {
     ) -> u64 {
         let mut offset = 4096usize - 16;
         let mut arg_vaddrs = [0u64; 16];
-        let argc = if args.is_empty() {
-            1
-        } else {
-            args.len().min(16)
-        };
+        let argc = args.len().min(16);
 
         for (i, &arg) in args[..argc].iter().enumerate() {
             let bytes = arg.as_bytes();
@@ -139,11 +135,7 @@ pub mod i386 {
     ) -> u64 {
         let mut offset = 4096usize - 16;
         let mut arg_vaddrs = [0u32; 16];
-        let argc = if args.is_empty() {
-            1
-        } else {
-            args.len().min(16)
-        };
+        let argc = args.len().min(16);
 
         for (i, &arg) in args[..argc].iter().enumerate() {
             let bytes = arg.as_bytes();

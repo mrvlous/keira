@@ -997,7 +997,23 @@ pub mod info {
                 vga::print_str(" IRQ events\n");
 
                 let mut temp_c: Option<u32> = None;
-                if vendor_str == "GenuineIntel" {
+                let has_dts = if cpuid_res.eax >= 6 {
+                    #[cfg(target_arch = "x86_64")]
+                    let leaf6 = core::arch::x86_64::__cpuid(6);
+                    #[cfg(target_arch = "x86")]
+                    let leaf6 = core::arch::x86::__cpuid(6);
+                    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+                    let leaf6 = core::arch::x86_64::CpuidResult {
+                        eax: 0,
+                        ebx: 0,
+                        ecx: 0,
+                        edx: 0,
+                    };
+                    (leaf6.eax & 1) != 0
+                } else {
+                    false
+                };
+                if vendor_str == "GenuineIntel" && has_dts {
                     let status =
                         keira_arch::cpu::msr::rdmsr(keira_arch::cpu::msr::IA32_THERM_STATUS_MSR);
                     if (status & (1 << 31)) != 0 {
