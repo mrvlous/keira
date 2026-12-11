@@ -227,6 +227,9 @@ pub fn handle_exec(arg1: u64, arg2: u64) -> u64 {
         }
 
         let exec_args = if is_shebang {
+            if !keira_fs::vfs::exists(target_binary) {
+                return errno_to_ret(ENOENT);
+            }
             &shebang_arg_slices[..argc]
         } else {
             &arg_slices[..argc]
@@ -280,18 +283,24 @@ pub fn handle_exec(arg1: u64, arg2: u64) -> u64 {
 
             for p in 0..stack_pages {
                 let page_vaddr = stack_bottom + (p * pmm::PAGE_SIZE);
-                if let Some(frame) = pmm::alloc_frame() {
-                    #[cfg(target_arch = "x86_64")]
-                    let stack_flags = vmm::PAGE_USER
-                        | vmm::PAGE_WRITABLE
-                        | vmm::PAGE_PRESENT
-                        | vmm::PAGE_NO_EXECUTE;
-                    #[cfg(not(target_arch = "x86_64"))]
-                    let stack_flags = vmm::PAGE_USER | vmm::PAGE_WRITABLE | vmm::PAGE_PRESENT;
-                    let _ = vmm::map_page(page_vaddr, frame, stack_flags);
-                    let ptr = page_vaddr as *mut u8;
-                    core::ptr::write_bytes(ptr, 0, pmm::PAGE_SIZE as usize);
+                let Some(frame) = pmm::alloc_frame() else {
+                    vmm::switch_address_space(parent_pml4);
+                    vmm::free_user_pages(child_pml4, top_stack_page + pmm::PAGE_SIZE);
+                    return errno_to_ret(ENOMEM);
+                };
+                #[cfg(target_arch = "x86_64")]
+                let stack_flags =
+                    vmm::PAGE_USER | vmm::PAGE_WRITABLE | vmm::PAGE_PRESENT | vmm::PAGE_NO_EXECUTE;
+                #[cfg(not(target_arch = "x86_64"))]
+                let stack_flags = vmm::PAGE_USER | vmm::PAGE_WRITABLE | vmm::PAGE_PRESENT;
+                if vmm::map_page(page_vaddr, frame, stack_flags).is_err() {
+                    pmm::free_frame(frame);
+                    vmm::switch_address_space(parent_pml4);
+                    vmm::free_user_pages(child_pml4, top_stack_page + pmm::PAGE_SIZE);
+                    return errno_to_ret(ENOMEM);
                 }
+                let ptr = page_vaddr as *mut u8;
+                core::ptr::write_bytes(ptr, 0, pmm::PAGE_SIZE as usize);
             }
 
             let ptr = top_stack_page as *mut u8;
@@ -329,7 +338,10 @@ pub fn handle_exec(arg1: u64, arg2: u64) -> u64 {
                     }
                     pid as u64
                 }
-                Err(_) => errno_to_ret(ENOMEM),
+                Err(_) => {
+                    vmm::free_user_pages(child_pml4, top_stack_page + pmm::PAGE_SIZE);
+                    errno_to_ret(ENOMEM)
+                }
             }
         }
     } else {
@@ -540,7 +552,23 @@ pub fn handle_clone_thread(arg1: u64, arg2: u64, arg3: u64, arg4: u64, arg5: u64
     // SAFETY: `ptid` and `ctid` were validated above; `SCHEDULER_LOCK` is not held here.
     unsafe {
         match keira_task::clone_current_task(flags, child_stack, ptid, ctid, newtls) {
-            Ok(child_pid) => child_pid as u64,
+            Ok(child_pid) => {
+                if let Some(ref task) = keira_task::scheduler::TASKS[child_pid] {
+                    for fd_entry in &task.fds {
+                        if fd_entry.is_open {
+                            if fd_entry.is_socket {
+                                keira_net::socket::dup_socket(fd_entry.socket_id as u64);
+                            } else if fd_entry.is_pipe {
+                                keira_ipc::pipe::dup_pipe_endpoint(
+                                    fd_entry.pipe_id,
+                                    fd_entry.pipe_write,
+                                );
+                            }
+                        }
+                    }
+                }
+                child_pid as u64
+            }
             Err(_) => errno_to_ret(ENOMEM),
         }
     }

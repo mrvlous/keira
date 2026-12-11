@@ -13,18 +13,37 @@
 
 //! Signal delivery and signal mask control system call handlers.
 
-use keira_task::scheduler::{send_signal, take_saved_sigcontext, CURRENT_TASK_IDX};
+use keira_task::scheduler::{
+    send_signal, take_saved_sigcontext, CURRENT_TASK_IDX, MAX_TASKS, TASKS,
+};
 
 use crate::user_copy::{
-    copy_from_user, copy_to_user, errno_to_ret, validate_user_ptr, EFAULT, EINVAL,
+    copy_from_user, copy_to_user, errno_to_ret, validate_user_ptr, EFAULT, EINVAL, EPERM, ESRCH,
 };
 
 /// Syscall 22: Send a signal to a process.
 pub fn handle_kill(arg1: u64, arg2: u64) -> u64 {
     let pid = arg1 as usize;
     let sig = arg2 as u32;
+    if pid >= MAX_TASKS {
+        return errno_to_ret(EINVAL);
+    }
     // SAFETY: Syscall runs with interrupts masked so `TASKS` and `SIGNAL_HANDLERS` do not race.
     unsafe {
+        let caller = match TASKS[CURRENT_TASK_IDX].as_ref() {
+            Some(t) => t,
+            None => return errno_to_ret(ESRCH),
+        };
+        let target = match TASKS[pid].as_ref() {
+            Some(t) => t,
+            None => return errno_to_ret(ESRCH),
+        };
+        if !target.is_user {
+            return errno_to_ret(EPERM);
+        }
+        if caller.euid != 0 && caller.uid != target.uid && caller.euid != target.uid {
+            return errno_to_ret(EPERM);
+        }
         if send_signal(pid, sig).is_ok() {
             0
         } else {

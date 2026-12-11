@@ -239,7 +239,7 @@ pub fn handle_futex(arg1: u64, arg2: u64, arg3: u64) -> u64 {
                 #[cfg(not(test))]
                 // SAFETY: `SCHEDULER_LOCK` is released and task is `Blocked` before enabling IRQs.
                 unsafe {
-                    core::arch::asm!("sti; int 32");
+                    core::arch::asm!("sti; int 32; cli");
                 }
             }
             // SAFETY: Interrupts are masked after wakeup so `FUTEX_TABLE` access is exclusive.

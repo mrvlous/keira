@@ -699,7 +699,24 @@ pub fn handle_lseek(arg1: u64, arg2: u64, arg3: u64) -> u64 {
             if t.fds[fd].is_open {
                 match whence {
                     0 => t.fds[fd].offset = offset,
-                    1 => t.fds[fd].offset = t.fds[fd].offset.saturating_add(offset),
+                    1 => {
+                        let signed = offset as i64;
+                        match t.fds[fd].offset.checked_add_signed(signed) {
+                            Some(new_off) => t.fds[fd].offset = new_off,
+                            None => return errno_to_ret(EINVAL),
+                        }
+                    }
+                    2 => {
+                        let file_size = core::str::from_utf8(&t.fds[fd].path[..t.fds[fd].path_len])
+                            .ok()
+                            .and_then(|p| keira_fs::vfs::get_file_size(p).ok())
+                            .unwrap_or(0) as u64;
+                        let signed = offset as i64;
+                        match file_size.checked_add_signed(signed) {
+                            Some(new_off) => t.fds[fd].offset = new_off,
+                            None => return errno_to_ret(EINVAL),
+                        }
+                    }
                     _ => return errno_to_ret(EINVAL),
                 }
                 return t.fds[fd].offset;

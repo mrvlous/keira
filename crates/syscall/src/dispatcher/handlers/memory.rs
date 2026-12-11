@@ -44,7 +44,7 @@ pub fn handle_brk(arg1: u64) -> u64 {
                     None => return errno_to_ret(ENOMEM),
                 }
             } else {
-                old_brk.saturating_sub((-increment) as u64)
+                old_brk.saturating_sub(increment.unsigned_abs())
             };
 
             if new_brk < t.program_break_start || new_brk > HEAP_MAX_VADDR {

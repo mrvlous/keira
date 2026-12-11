@@ -588,7 +588,7 @@ pub mod dispatch {
             let sig = exception_vector_to_signal(vector);
 
             let handler = keira_task::signal::get_signal_handler(CURRENT_TASK_IDX, sig);
-            if (0x10000..0x0000_8000_0000_0000).contains(&handler) {
+            if (0x10000..=crate::user_copy::USER_MAX_ADDR).contains(&handler) {
                 let already_in_handler = if let Some(ref t) = TASKS[CURRENT_TASK_IDX] {
                     t.saved_sigcontext.is_some()
                 } else {
@@ -629,10 +629,13 @@ pub mod dispatch {
                     let mut_frame = frame_ptr as *mut ExceptionStackFrame;
                     #[cfg(target_arch = "x86_64")]
                     {
-                        (*mut_frame).rip = handler;
-                        (*mut_frame).rdi = sig as u64;
                         let new_rsp = (rsp.saturating_sub(128)) & !0xF;
-                        (*mut_frame).rsp = new_rsp;
+                        if crate::user_copy::validate_user_ptr(new_rsp, 16, true).is_ok() {
+                            (*mut_frame).rip = handler;
+                            (*mut_frame).rdi = sig as u64;
+                            (*mut_frame).rsp = new_rsp;
+                            return;
+                        }
                     }
                     #[cfg(target_arch = "x86")]
                     {
