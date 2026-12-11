@@ -224,12 +224,13 @@ pub mod device {
         }
         if E1000_MEM_BASE != 0 {
             let tail = TX_RING.tail;
+            let status_ptr = &raw const TX_RING.descriptors[tail].status;
             let mut wait_dd = 1_000_000usize;
-            while (TX_RING.descriptors[tail].status & 0x01) == 0 && wait_dd > 0 {
+            while (core::ptr::read_volatile(status_ptr) & 0x01) == 0 && wait_dd > 0 {
                 core::hint::spin_loop();
                 wait_dd -= 1;
             }
-            if (TX_RING.descriptors[tail].status & 0x01) == 0 {
+            if (core::ptr::read_volatile(status_ptr) & 0x01) == 0 {
                 return Err("TX descriptor ring busy");
             }
 
@@ -243,9 +244,10 @@ pub mod device {
 
             let to_copy = core::cmp::min(send_len, 2048);
             TX_RING.buffers[tail][..to_copy].copy_from_slice(&send_buf[..to_copy]);
-            TX_RING.descriptors[tail].length = to_copy as u16;
-            TX_RING.descriptors[tail].cmd = 0x0B;
-            TX_RING.descriptors[tail].status = 0;
+            core::ptr::write_volatile(&raw mut TX_RING.descriptors[tail].length, to_copy as u16);
+            core::ptr::write_volatile(&raw mut TX_RING.descriptors[tail].cmd, 0x0B);
+            core::ptr::write_volatile(&raw mut TX_RING.descriptors[tail].status, 0);
+            core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
 
             let next_tail = (tail + 1) % 16;
             TX_RING.tail = next_tail;
@@ -270,13 +272,15 @@ pub mod device {
         }
 
         let cur = RX_RING.cur;
-        let desc = &mut RX_RING.descriptors[cur];
-        if (desc.status & 0x01) != 0 {
-            let len = (desc.length as usize).min(2048);
+        let desc_ptr = &raw mut RX_RING.descriptors[cur];
+        if (core::ptr::read_volatile(&raw const (*desc_ptr).status) & 0x01) != 0 {
+            core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
+            let len = (core::ptr::read_volatile(&raw const (*desc_ptr).length) as usize).min(2048);
             let copy_len = core::cmp::min(len, buf.len());
             buf[..copy_len].copy_from_slice(&RX_RING.buffers[cur][..copy_len]);
 
-            desc.status = 0;
+            core::ptr::write_volatile(&raw mut (*desc_ptr).status, 0);
+            core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
             core::ptr::write_volatile((E1000_MEM_BASE + 0x2818) as *mut u32, cur as u32);
             RX_RING.cur = (cur + 1) % 16;
             PACKETS_RECEIVED += 1;

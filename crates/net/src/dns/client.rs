@@ -173,12 +173,16 @@ pub unsafe fn resolve_domain(domain: &str) -> Result<[u8; 4], &'static str> {
                 let dns_data = &rx_buf[42..bytes];
                 if dns_data.len() >= 12 {
                     let tx_id = u16::from_be_bytes([dns_data[0], dns_data[1]]);
+                    let is_response = (dns_data[2] & 0x80) != 0;
+                    let rcode = dns_data[3] & 0x0F;
                     let ancount = u16::from_be_bytes([dns_data[6], dns_data[7]]);
-                    if tx_id == req_tx_id && ancount > 0 {
+                    if tx_id == req_tx_id && is_response && rcode == 0 && ancount > 0 {
                         let mut idx = 12usize;
+                        let mut qname_ptr = false;
                         while idx < dns_data.len() && dns_data[idx] != 0 {
                             if (dns_data[idx] & 0xC0) == 0xC0 {
                                 idx = idx.saturating_add(2);
+                                qname_ptr = true;
                                 break;
                             }
                             let step = 1usize + (dns_data[idx] as usize);
@@ -188,24 +192,28 @@ pub unsafe fn resolve_domain(domain: &str) -> Result<[u8; 4], &'static str> {
                             }
                             idx += step;
                         }
-                        if idx < dns_data.len() && dns_data[idx] == 0 {
-                            idx += 5;
+                        if !qname_ptr && idx < dns_data.len() && dns_data[idx] == 0 {
+                            idx += 1;
                         }
-                        while idx + 10 <= dns_data.len() {
-                            if (dns_data[idx] & 0xC0) == 0xC0 {
-                                idx += 2;
-                            } else {
-                                while idx < dns_data.len() && dns_data[idx] != 0 {
-                                    let step = 1usize + (dns_data[idx] as usize);
-                                    if idx + step > dns_data.len() {
-                                        idx = dns_data.len();
-                                        break;
-                                    }
-                                    idx += step;
-                                }
-                                if idx >= dns_data.len() {
+                        idx = idx.saturating_add(4);
+
+                        for _ in 0..ancount {
+                            if idx + 10 > dns_data.len() {
+                                break;
+                            }
+                            while idx < dns_data.len() && dns_data[idx] != 0 {
+                                if (dns_data[idx] & 0xC0) == 0xC0 {
+                                    idx = idx.saturating_add(2);
                                     break;
                                 }
+                                let step = 1usize + (dns_data[idx] as usize);
+                                if idx + step > dns_data.len() {
+                                    idx = dns_data.len();
+                                    break;
+                                }
+                                idx += step;
+                            }
+                            if idx < dns_data.len() && dns_data[idx] == 0 {
                                 idx += 1;
                             }
                             if idx + 10 <= dns_data.len() {

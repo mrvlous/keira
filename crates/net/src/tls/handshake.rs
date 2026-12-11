@@ -457,7 +457,7 @@ pub mod client {
             &plain_scratch[..inner_len],
             &hdr,
             &mut out_wire[5..5 + inner_len],
-        );
+        )?;
         out_wire[5 + inner_len..5 + wire_payload_len].copy_from_slice(&tag);
         *seq += 1;
         Ok(5 + wire_payload_len)
@@ -514,7 +514,8 @@ pub mod client {
     impl TlsSession {
         /// Encrypt a record payload using active traffic keys and return authentication tag.
         pub fn encrypt_record(&self, plaintext: &[u8], out: &mut [u8]) -> (usize, [u8; 16]) {
-            let tag = aes128_gcm_encrypt(&self.traffic_key, &self.traffic_iv, plaintext, &[], out);
+            let tag = aes128_gcm_encrypt(&self.traffic_key, &self.traffic_iv, plaintext, &[], out)
+                .unwrap_or([0u8; 16]);
             (plaintext.len(), tag)
         }
 
@@ -654,7 +655,7 @@ pub mod client {
 
         // 1. Read plaintext ServerHello record (skipping optional ChangeCipherSpec records)
         loop {
-            fill_raw_rx(
+            if !fill_raw_rx(
                 session,
                 remote_ip,
                 remote_port,
@@ -663,13 +664,15 @@ pub mod client {
                 remote_seq,
                 5,
                 5000,
-            )?;
+            )? {
+                return Err("TLS 1.3 unexpected EOF before ServerHello");
+            }
             let r_type = session.raw_rx[0];
             let r_len = u16::from_be_bytes([session.raw_rx[3], session.raw_rx[4]]) as usize;
             if r_len > 16384 - 5 {
                 return Err("TLS 1.3 ServerHello record exceeds buffer");
             }
-            fill_raw_rx(
+            if !fill_raw_rx(
                 session,
                 remote_ip,
                 remote_port,
@@ -678,7 +681,9 @@ pub mod client {
                 remote_seq,
                 5 + r_len,
                 5000,
-            )?;
+            )? {
+                return Err("TLS 1.3 truncated ServerHello record");
+            }
 
             if r_type == TLS_CONTENT_CHANGE_CIPHER_SPEC {
                 consume_raw_rx(session, 5 + r_len);
@@ -708,7 +713,7 @@ pub mod client {
         let mut cert_verify_seen = false;
 
         while !session.peer_finished_ok {
-            fill_raw_rx(
+            if !fill_raw_rx(
                 session,
                 remote_ip,
                 remote_port,
@@ -717,7 +722,9 @@ pub mod client {
                 remote_seq,
                 5,
                 5000,
-            )?;
+            )? {
+                return Err("TLS 1.3 unexpected EOF during handshake");
+            }
             let r_type = session.raw_rx[0];
             let r_hdr = [
                 session.raw_rx[0],
@@ -831,8 +838,8 @@ pub mod client {
                             .update(&session.app_rx[msg_start..msg_end]);
                     }
                     TLS_HS_FINISHED => {
-                        if cert_seen && !cert_verify_seen && !allow_insecure {
-                            return Err("TLS 1.3 missing CertificateVerify before Finished");
+                        if !allow_insecure && (!cert_seen || !cert_verify_seen) {
+                            return Err("TLS 1.3 missing Certificate or CertificateVerify");
                         }
                         if msg_len != 32 {
                             return Err("TLS 1.3 invalid server Finished length");

@@ -375,7 +375,10 @@ pub mod verifier {
             if class == BPF_JMP {
                 let op = insn.code & 0xf0;
                 if op == BPF_JA {
-                    let target = idx + 1 + (insn.k as usize);
+                    let target = idx
+                        .checked_add(1)
+                        .and_then(|v| v.checked_add(insn.k as usize))
+                        .ok_or("Verifier Error: Jump target overflow")?;
                     if target >= len {
                         return Err("Verifier Error: Unconditional jump target out of bounds");
                     }
@@ -521,9 +524,13 @@ pub mod vm {
                         let k = insn.k as usize;
                         reg_a = if size == BPF_B && k < packet.len() {
                             packet[k] as u32
-                        } else if size == BPF_H && k + 1 < packet.len() {
+                        } else if size == BPF_H
+                            && k.checked_add(1).is_some_and(|e| e < packet.len())
+                        {
                             ((packet[k] as u32) << 8) | (packet[k + 1] as u32)
-                        } else if size == BPF_W && k + 3 < packet.len() {
+                        } else if size == BPF_W
+                            && k.checked_add(3).is_some_and(|e| e < packet.len())
+                        {
                             ((packet[k] as u32) << 24)
                                 | ((packet[k + 1] as u32) << 16)
                                 | ((packet[k + 2] as u32) << 8)
@@ -589,7 +596,7 @@ pub mod vm {
                     let v = if src == BPF_X { reg_x } else { insn.k };
 
                     if op == BPF_JA {
-                        pc += 1 + (insn.k as usize);
+                        pc = pc.saturating_add(1).saturating_add(insn.k as usize);
                     } else {
                         let cond = match op {
                             BPF_JEQ => reg_a == v,

@@ -140,7 +140,6 @@ pub fn verify_certificate_payload(
     *cn_len_out = 0;
     let mut san_matched = false;
     let mut first_san_saved = false;
-    let mut ip_san_seen = false;
     let target_ip = parse_ipv4_octets(expected_host);
 
     // Scan DER byte slice for SubjectAltName OID (2.5.29.17) and CommonName OID (2.5.4.3)
@@ -183,7 +182,6 @@ pub fn verify_certificate_payload(
                                             }
                                         }
                                     } else if tag == 0x87 && val_end - val_pos == 4 {
-                                        ip_san_seen = true;
                                         if let Some(expected_ip) = target_ip {
                                             if leaf_der[val_pos..val_end] == expected_ip {
                                                 san_matched = true;
@@ -222,11 +220,7 @@ pub fn verify_certificate_payload(
         idx += 1;
     }
 
-    if !allow_insecure
-        && !expected_host.is_empty()
-        && (!is_ipv4_literal(expected_host) || ip_san_seen)
-        && !san_matched
-    {
+    if !allow_insecure && !expected_host.is_empty() && !san_matched {
         return Err("TLS 1.3 certificate SAN/CN does not match target host");
     }
 

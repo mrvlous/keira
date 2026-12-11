@@ -185,99 +185,87 @@ pub unsafe fn connect_socket(
     len: u64,
 ) -> Result<(), &'static str> {
     let id = sockfd as u32;
-    for slot in SOCKET_TABLE.iter_mut() {
-        if slot.in_use && slot.id == id {
-            if slot.domain == crate::socket::family::domains::AF_UNIX {
-                if !addr_ptr.is_null() && len >= 2 {
-                    let mut target_path = [0u8; crate::socket::handle::UNIX_PATH_MAX];
-                    let path_len = (len as usize)
-                        .saturating_sub(2)
-                        .min(crate::socket::handle::UNIX_PATH_MAX);
-                    if path_len > 0 {
-                        core::ptr::copy_nonoverlapping(
-                            addr_ptr.add(2),
-                            target_path.as_mut_ptr(),
-                            path_len,
-                        );
-                    }
-                    let mut target_id = None;
-                    for other in SOCKET_TABLE.iter() {
-                        if other.in_use
-                            && other.id != id
-                            && other.domain == crate::socket::family::domains::AF_UNIX
-                            && other.path_len > 0
-                            && other.path_len == path_len
-                            && other.path[..path_len] == target_path[..path_len]
-                        {
-                            target_id = Some(other.id);
-                            break;
-                        }
-                    }
-                    if let Some(peer_id) = target_id {
-                        slot.peer_id = peer_id;
-                        slot.is_connected = true;
-                        slot.state = TcpState::Established;
-                        for other in SOCKET_TABLE.iter_mut() {
-                            if other.in_use && other.id == peer_id {
-                                other.peer_id = id;
-                                other.is_connected = true;
-                                other.state = TcpState::Established;
-                                break;
-                            }
-                        }
-                        return Ok(());
-                    } else {
-                        return Err("Connection refused");
-                    }
-                }
-                return Err("Invalid address");
-            }
+    let slot_idx = SOCKET_TABLE
+        .iter()
+        .position(|s| s.in_use && s.id == id)
+        .ok_or("Invalid socket descriptor")?;
 
-            if !addr_ptr.is_null() && len >= 8 {
-                let port_bytes = [*(addr_ptr.add(2)), *(addr_ptr.add(3))];
-                let port = u16::from_be_bytes(port_bytes);
-                let ip = [
-                    *(addr_ptr.add(4)),
-                    *(addr_ptr.add(5)),
-                    *(addr_ptr.add(6)),
-                    *(addr_ptr.add(7)),
-                ];
-                slot.remote_ip = ip;
-                slot.remote_port = port;
-                slot.local_port = get_next_src_port();
-                slot.local_seq = crate::tcp::stream::client::get_next_client_seq();
-                slot.remote_seq = 0;
-                slot.fin_received = false;
-                if crate::driver::loopback::is_loopback_addr(&ip) {
-                    slot.local_ip = crate::driver::loopback::LOOPBACK_IP;
-                } else {
-                    slot.local_ip = [10, 0, 2, 15];
-                    if crate::driver::e1000::E1000_FOUND && slot.socket_type == SOCK_STREAM {
-                        match crate::tcp::stream::client::tcp_connect(
-                            ip,
-                            port,
-                            slot.local_port,
-                            slot.local_seq,
-                        ) {
-                            Ok(ack_seq) => {
-                                slot.remote_seq = ack_seq;
-                                slot.local_seq = slot.local_seq.wrapping_add(1);
-                            }
-                            Err(e) => {
-                                slot.state = TcpState::Closed;
-                                slot.is_connected = false;
-                                return Err(e);
-                            }
-                        }
+    if SOCKET_TABLE[slot_idx].domain == crate::socket::family::domains::AF_UNIX {
+        if !addr_ptr.is_null() && len >= 2 {
+            let mut target_path = [0u8; crate::socket::handle::UNIX_PATH_MAX];
+            let path_len = (len as usize)
+                .saturating_sub(2)
+                .min(crate::socket::handle::UNIX_PATH_MAX);
+            if path_len > 0 {
+                core::ptr::copy_nonoverlapping(addr_ptr.add(2), target_path.as_mut_ptr(), path_len);
+            }
+            let target_idx = SOCKET_TABLE.iter().position(|other| {
+                other.in_use
+                    && other.id != id
+                    && other.domain == crate::socket::family::domains::AF_UNIX
+                    && other.path_len > 0
+                    && other.path_len == path_len
+                    && other.path[..path_len] == target_path[..path_len]
+            });
+            if let Some(peer_idx) = target_idx {
+                let peer_id = SOCKET_TABLE[peer_idx].id;
+                SOCKET_TABLE[slot_idx].peer_id = peer_id;
+                SOCKET_TABLE[slot_idx].is_connected = true;
+                SOCKET_TABLE[slot_idx].state = TcpState::Established;
+                SOCKET_TABLE[peer_idx].peer_id = id;
+                SOCKET_TABLE[peer_idx].is_connected = true;
+                SOCKET_TABLE[peer_idx].state = TcpState::Established;
+                return Ok(());
+            } else {
+                return Err("Connection refused");
+            }
+        }
+        return Err("Invalid address");
+    }
+
+    let slot = &mut SOCKET_TABLE[slot_idx];
+    if !addr_ptr.is_null() && len >= 8 {
+        let port_bytes = [*(addr_ptr.add(2)), *(addr_ptr.add(3))];
+        let port = u16::from_be_bytes(port_bytes);
+        let ip = [
+            *(addr_ptr.add(4)),
+            *(addr_ptr.add(5)),
+            *(addr_ptr.add(6)),
+            *(addr_ptr.add(7)),
+        ];
+        slot.remote_ip = ip;
+        slot.remote_port = port;
+        slot.local_port = get_next_src_port();
+        slot.local_seq = crate::tcp::stream::client::get_next_client_seq();
+        slot.remote_seq = 0;
+        slot.fin_received = false;
+        if crate::driver::loopback::is_loopback_addr(&ip) {
+            slot.local_ip = crate::driver::loopback::LOOPBACK_IP;
+        } else {
+            slot.local_ip = [10, 0, 2, 15];
+            if crate::driver::e1000::E1000_FOUND && slot.socket_type == SOCK_STREAM {
+                match crate::tcp::stream::client::tcp_connect(
+                    ip,
+                    port,
+                    slot.local_port,
+                    slot.local_seq,
+                ) {
+                    Ok(ack_seq) => {
+                        slot.remote_seq = ack_seq;
+                        slot.local_seq = slot.local_seq.wrapping_add(1);
+                    }
+                    Err(e) => {
+                        slot.state = TcpState::Closed;
+                        slot.is_connected = false;
+                        return Err(e);
                     }
                 }
             }
-            slot.state = TcpState::Established;
-            slot.is_connected = true;
-            return Ok(());
         }
     }
-    Err("Invalid socket descriptor")
+    slot.state = TcpState::Established;
+    slot.is_connected = true;
+    Ok(())
 }
 
 /// Upgrade an established TCP socket to encrypted TLS 1.3 transport.
@@ -363,68 +351,73 @@ pub unsafe fn send_socket(sockfd: u64, buf: *const u8, len: usize) -> Result<usi
         return Err("Broken pipe");
     }
 
-    for slot in SOCKET_TABLE.iter_mut() {
-        if slot.in_use && slot.id == id {
-            if !slot.is_connected {
-                return Err("Socket is not connected");
-            }
+    let slot_idx = SOCKET_TABLE
+        .iter()
+        .position(|s| s.in_use && s.id == id)
+        .ok_or("Invalid socket descriptor")?;
 
-            let slice = core::slice::from_raw_parts(buf, len);
-            if let Some(tls_idx) = slot.tls_slot {
-                let sent = crate::tls::tls_send_slot(
-                    tls_idx,
-                    slot.remote_ip,
-                    slot.remote_port,
-                    slot.local_port,
-                    &mut slot.local_seq,
-                    slot.remote_seq,
-                    slice,
-                )?;
-                return Ok(sent);
-            }
+    if !SOCKET_TABLE[slot_idx].is_connected {
+        return Err("Socket is not connected");
+    }
 
-            if crate::driver::loopback::is_loopback_addr(&slot.remote_ip) {
-                let avail = SOCKET_TX_BUF_SIZE.saturating_sub(slot.tx_len);
-                let mut to_write = core::cmp::min(len, avail);
-                if to_write > 0 {
-                    let target_port = slot.remote_port;
-                    let sender_id = slot.id;
-                    let mut delivered = false;
-                    for peer in SOCKET_TABLE.iter_mut() {
-                        if peer.in_use && peer.id != sender_id && peer.local_port == target_port {
-                            let rx_avail = SOCKET_BUF_SIZE.saturating_sub(peer.rx_len);
-                            if rx_avail == 0 {
-                                return Err("Socket buffer full");
-                            }
-                            to_write = core::cmp::min(to_write, rx_avail);
-                            let rx_dst = peer.rx_buf.as_mut_ptr().add(peer.rx_len);
-                            core::ptr::copy_nonoverlapping(buf, rx_dst, to_write);
-                            peer.rx_len += to_write;
-                            delivered = true;
-                            break;
-                        }
-                    }
-                    if !delivered && slot.remote_port == slot.local_port {
-                        let rx_avail = SOCKET_BUF_SIZE.saturating_sub(slot.rx_len);
-                        if rx_avail == 0 {
-                            return Err("Socket buffer full");
-                        }
-                        to_write = core::cmp::min(to_write, rx_avail);
-                        let rx_dst = slot.rx_buf.as_mut_ptr().add(slot.rx_len);
-                        core::ptr::copy_nonoverlapping(buf, rx_dst, to_write);
-                        slot.rx_len += to_write;
-                    }
-                    let dst = slot.tx_buf.as_mut_ptr().add(slot.tx_len);
-                    core::ptr::copy_nonoverlapping(buf, dst, to_write);
-                    slot.tx_len += to_write;
-                    let lo_slice = core::slice::from_raw_parts(buf, to_write);
-                    let _ = crate::driver::loopback::transmit_loopback_packet(lo_slice);
+    let slice = core::slice::from_raw_parts(buf, len);
+    if let Some(tls_idx) = SOCKET_TABLE[slot_idx].tls_slot {
+        let remote_ip = SOCKET_TABLE[slot_idx].remote_ip;
+        let remote_port = SOCKET_TABLE[slot_idx].remote_port;
+        let local_port = SOCKET_TABLE[slot_idx].local_port;
+        let remote_seq = SOCKET_TABLE[slot_idx].remote_seq;
+        let sent = crate::tls::tls_send_slot(
+            tls_idx,
+            remote_ip,
+            remote_port,
+            local_port,
+            &mut SOCKET_TABLE[slot_idx].local_seq,
+            remote_seq,
+            slice,
+        )?;
+        return Ok(sent);
+    }
+
+    if crate::driver::loopback::is_loopback_addr(&SOCKET_TABLE[slot_idx].remote_ip) {
+        let mut to_write = core::cmp::min(len, SOCKET_TX_BUF_SIZE);
+        if to_write > 0 {
+            let target_port = SOCKET_TABLE[slot_idx].remote_port;
+            let local_port = SOCKET_TABLE[slot_idx].local_port;
+            let sender_id = SOCKET_TABLE[slot_idx].id;
+            let peer_idx = SOCKET_TABLE
+                .iter()
+                .position(|p| p.in_use && p.id != sender_id && p.local_port == target_port);
+            if let Some(pidx) = peer_idx {
+                let peer = &mut SOCKET_TABLE[pidx];
+                let rx_avail = SOCKET_BUF_SIZE.saturating_sub(peer.rx_len);
+                if rx_avail == 0 {
+                    return Err("Socket buffer full");
                 }
-                return Ok(to_write);
+                to_write = core::cmp::min(to_write, rx_avail);
+                let rx_dst = peer.rx_buf.as_mut_ptr().add(peer.rx_len);
+                core::ptr::copy_nonoverlapping(buf, rx_dst, to_write);
+                peer.rx_len += to_write;
+            } else if target_port == local_port {
+                let slot = &mut SOCKET_TABLE[slot_idx];
+                let rx_avail = SOCKET_BUF_SIZE.saturating_sub(slot.rx_len);
+                if rx_avail == 0 {
+                    return Err("Socket buffer full");
+                }
+                to_write = core::cmp::min(to_write, rx_avail);
+                let rx_dst = slot.rx_buf.as_mut_ptr().add(slot.rx_len);
+                core::ptr::copy_nonoverlapping(buf, rx_dst, to_write);
+                slot.rx_len += to_write;
             }
+            let lo_slice = core::slice::from_raw_parts(buf, to_write);
+            let _ = crate::driver::loopback::transmit_loopback_packet(lo_slice);
+        }
+        return Ok(to_write);
+    }
 
+    for slot in SOCKET_TABLE.iter_mut().skip(slot_idx).take(1) {
+        if slot.in_use && slot.id == id {
             if crate::driver::e1000::E1000_FOUND && len > 0 && slot.socket_type == SOCK_STREAM {
-                if slot.remote_seq == 0 {
+                if slot.state != TcpState::Established {
                     let _ = crate::tcp::stream::client::tcp_connect(
                         slot.remote_ip,
                         slot.remote_port,
@@ -567,52 +560,55 @@ pub unsafe fn dup_socket(sockfd: u64) {
 /// Mutates slot in static `SOCKET_TABLE`.
 pub unsafe fn close_socket(sockfd: u64) -> Result<(), &'static str> {
     let id = sockfd as u32;
-    for slot in SOCKET_TABLE.iter_mut() {
-        if slot.in_use && slot.id == id {
-            if slot.ref_count > 1 {
-                slot.ref_count -= 1;
-                return Ok(());
+    let slot_idx = SOCKET_TABLE
+        .iter()
+        .position(|s| s.in_use && s.id == id)
+        .ok_or("Invalid socket descriptor")?;
+    if SOCKET_TABLE[slot_idx].ref_count > 1 {
+        SOCKET_TABLE[slot_idx].ref_count -= 1;
+        return Ok(());
+    }
+    let peer_id = SOCKET_TABLE[slot_idx].peer_id;
+    if let Some(tls_idx) = SOCKET_TABLE[slot_idx].tls_slot {
+        let remote_ip = SOCKET_TABLE[slot_idx].remote_ip;
+        let remote_port = SOCKET_TABLE[slot_idx].remote_port;
+        let local_port = SOCKET_TABLE[slot_idx].local_port;
+        let remote_seq = SOCKET_TABLE[slot_idx].remote_seq;
+        crate::tls::tls_close_slot(
+            tls_idx,
+            remote_ip,
+            remote_port,
+            local_port,
+            &mut SOCKET_TABLE[slot_idx].local_seq,
+            remote_seq,
+        );
+        SOCKET_TABLE[slot_idx].tls_slot = None;
+    }
+    if !crate::driver::loopback::is_loopback_addr(&SOCKET_TABLE[slot_idx].remote_ip)
+        && SOCKET_TABLE[slot_idx].domain != crate::socket::family::domains::AF_UNIX
+        && SOCKET_TABLE[slot_idx].is_connected
+        && !SOCKET_TABLE[slot_idx].fin_received
+        && crate::driver::e1000::E1000_FOUND
+    {
+        let _ = crate::tcp::stream::client::tcp_send_fin(
+            SOCKET_TABLE[slot_idx].remote_ip,
+            SOCKET_TABLE[slot_idx].remote_port,
+            SOCKET_TABLE[slot_idx].local_port,
+            SOCKET_TABLE[slot_idx].local_seq,
+            SOCKET_TABLE[slot_idx].remote_seq,
+        );
+    }
+    SOCKET_TABLE[slot_idx] = SocketEntry::empty();
+    if peer_id != 0 {
+        for peer in SOCKET_TABLE.iter_mut() {
+            if peer.in_use && peer.id == peer_id {
+                peer.peer_id = 0;
+                peer.is_connected = false;
+                peer.state = TcpState::Closed;
             }
-            let peer_id = slot.peer_id;
-            if let Some(tls_idx) = slot.tls_slot {
-                crate::tls::tls_close_slot(
-                    tls_idx,
-                    slot.remote_ip,
-                    slot.remote_port,
-                    slot.local_port,
-                    &mut slot.local_seq,
-                    slot.remote_seq,
-                );
-                slot.tls_slot = None;
-            }
-            if !crate::driver::loopback::is_loopback_addr(&slot.remote_ip)
-                && slot.domain != crate::socket::family::domains::AF_UNIX
-                && slot.is_connected
-                && !slot.fin_received
-                && crate::driver::e1000::E1000_FOUND
-            {
-                let _ = crate::tcp::stream::client::tcp_send_fin(
-                    slot.remote_ip,
-                    slot.remote_port,
-                    slot.local_port,
-                    slot.local_seq,
-                    slot.remote_seq,
-                );
-            }
-            *slot = SocketEntry::empty();
-            if peer_id != 0 {
-                for peer in SOCKET_TABLE.iter_mut() {
-                    if peer.in_use && peer.id == peer_id {
-                        peer.peer_id = 0;
-                        peer.is_connected = false;
-                        peer.state = TcpState::Closed;
-                    }
-                }
-            }
-            return Ok(());
         }
     }
-    Err("Invalid socket descriptor")
+    Ok(())
 }
 
 /// Check whether the specified socket descriptor has incoming data available or has connected.
@@ -637,7 +633,7 @@ pub unsafe fn socket_is_writable(sockfd: u64) -> bool {
     let id = sockfd as u32;
     for slot in SOCKET_TABLE.iter() {
         if slot.in_use && slot.id == id {
-            return slot.is_connected && slot.tx_len < SOCKET_BUF_SIZE;
+            return slot.is_connected && slot.tx_len < SOCKET_TX_BUF_SIZE;
         }
     }
     false

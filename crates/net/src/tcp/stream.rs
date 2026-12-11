@@ -176,21 +176,39 @@ pub mod client {
                     && rx_buf[12] == 0x08
                     && rx_buf[13] == 0x00
                     && rx_buf[23] == 0x06
+                    && rx_buf[26..30] == target_ip
                     && rx_buf[30..34] == [10, 0, 2, 15]
-                    && rx_buf[36..38] == src_port.to_be_bytes()
                 {
-                    let tcp_flags = rx_buf[47];
+                    let ip_ihl = ((rx_buf[14] & 0x0F) as usize) * 4;
+                    let tcp_off = 14 + ip_ihl;
+                    if ip_ihl < 20 || bytes < tcp_off + 20 {
+                        continue;
+                    }
+                    if rx_buf[tcp_off..tcp_off + 2] != target_port.to_be_bytes()
+                        || rx_buf[tcp_off + 2..tcp_off + 4] != src_port.to_be_bytes()
+                    {
+                        continue;
+                    }
+                    let tcp_flags = rx_buf[tcp_off + 13];
                     if (tcp_flags & 0x04) != 0 {
                         return Err("Connection refused by peer");
                     }
                     if (tcp_flags & 0x12) == 0x12 {
-                        let ack_num =
-                            u32::from_be_bytes([rx_buf[42], rx_buf[43], rx_buf[44], rx_buf[45]]);
+                        let ack_num = u32::from_be_bytes([
+                            rx_buf[tcp_off + 8],
+                            rx_buf[tcp_off + 9],
+                            rx_buf[tcp_off + 10],
+                            rx_buf[tcp_off + 11],
+                        ]);
                         if ack_num != initial_seq.wrapping_add(1) {
                             continue;
                         }
-                        let server_seq =
-                            u32::from_be_bytes([rx_buf[38], rx_buf[39], rx_buf[40], rx_buf[41]]);
+                        let server_seq = u32::from_be_bytes([
+                            rx_buf[tcp_off + 4],
+                            rx_buf[tcp_off + 5],
+                            rx_buf[tcp_off + 6],
+                            rx_buf[tcp_off + 7],
+                        ]);
                         let ack_seq = server_seq.wrapping_add(1);
 
                         let ack_len = build_tcp_frame(
@@ -381,10 +399,18 @@ pub mod client {
                     && rx_buf[23] == 0x06
                     && rx_buf[26..30] == target_ip
                     && rx_buf[30..34] == [10, 0, 2, 15]
-                    && rx_buf[36..38] == src_port.to_be_bytes()
-                    && rx_buf[34..36] == target_port.to_be_bytes()
                 {
-                    let tcp_flags = rx_buf[47];
+                    let ip_ihl = ((rx_buf[14] & 0x0F) as usize) * 4;
+                    let tcp_off = 14 + ip_ihl;
+                    if ip_ihl < 20 || bytes < tcp_off + 20 {
+                        continue;
+                    }
+                    if rx_buf[tcp_off..tcp_off + 2] != target_port.to_be_bytes()
+                        || rx_buf[tcp_off + 2..tcp_off + 4] != src_port.to_be_bytes()
+                    {
+                        continue;
+                    }
+                    let tcp_flags = rx_buf[tcp_off + 13];
                     if (tcp_flags & 0x04) != 0 {
                         if total_read > 0 {
                             return Ok((total_read, true));
@@ -393,8 +419,12 @@ pub mod client {
                     }
 
                     let is_fin = (tcp_flags & 0x01) != 0;
-                    let pkt_seq =
-                        u32::from_be_bytes([rx_buf[38], rx_buf[39], rx_buf[40], rx_buf[41]]);
+                    let pkt_seq = u32::from_be_bytes([
+                        rx_buf[tcp_off + 4],
+                        rx_buf[tcp_off + 5],
+                        rx_buf[tcp_off + 6],
+                        rx_buf[tcp_off + 7],
+                    ]);
                     if !seq_initialized {
                         *expected_seq = pkt_seq;
                         seq_initialized = true;
