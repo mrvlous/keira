@@ -148,37 +148,39 @@ pub fn handle_io_uring_enter(arg1: u64, arg2: u64, arg3: u64, arg4: u64) -> u64 
     }
 }
 
-/// Wakes up to `count` tasks waiting on futex `uaddr` and returns the woken count.
-pub fn wake_futex_tasks(uaddr: usize, count: u32) -> u32 {
+/// Wakes up to `count` tasks waiting on futex `uaddr` while `SCHEDULER_LOCK` is already held.
+///
+/// # Safety
+/// Caller must hold `keira_task::scheduler::SCHEDULER_LOCK`.
+pub unsafe fn wake_futex_tasks_locked(uaddr: usize, count: u32) -> u32 {
     let mut pids = [0u32; 16];
-    // SAFETY: Interrupts are masked in Ring 0 so `FUTEX_TABLE` access is exclusive.
-    let woken = unsafe {
-        keira_ipc::futex::futex_wake_pids(uaddr, count, 0xFFFF_FFFF, &mut pids).unwrap_or(0)
-    };
+    let woken =
+        keira_ipc::futex::futex_wake_pids(uaddr, count, 0xFFFF_FFFF, &mut pids).unwrap_or(0);
     let n = (woken as usize).min(pids.len());
-    if n > 0 {
-        let _guard = keira_task::scheduler::SCHEDULER_LOCK.lock();
-        for &pid_u32 in &pids[..n] {
-            let pid = pid_u32 as usize;
-            if pid > 0 && pid < keira_task::scheduler::MAX_TASKS {
-                let mut should_enqueue = false;
-                // SAFETY: Caller holds `SCHEDULER_LOCK` and verified `0 < pid < MAX_TASKS`.
-                unsafe {
-                    if let Some(ref mut t) = keira_task::scheduler::TASKS[pid] {
-                        if t.state == keira_task::types::TaskState::Blocked {
-                            t.state = keira_task::types::TaskState::Ready;
-                            should_enqueue = true;
-                        }
-                    }
-                    if should_enqueue {
-                        let core_id = keira_arch::cpu::get_current_core_id();
-                        keira_task::scheduler::work_stealing::push_local(core_id, pid);
-                    }
+    for &pid_u32 in &pids[..n] {
+        let pid = pid_u32 as usize;
+        if pid > 0 && pid < keira_task::scheduler::MAX_TASKS {
+            let mut should_enqueue = false;
+            if let Some(ref mut t) = keira_task::scheduler::TASKS[pid] {
+                if t.state == keira_task::types::TaskState::Blocked {
+                    t.state = keira_task::types::TaskState::Ready;
+                    should_enqueue = true;
                 }
+            }
+            if should_enqueue {
+                let core_id = keira_arch::cpu::get_current_core_id();
+                keira_task::scheduler::work_stealing::push_local(core_id, pid);
             }
         }
     }
     woken
+}
+
+/// Wakes up to `count` tasks waiting on futex `uaddr` and returns the woken count.
+pub fn wake_futex_tasks(uaddr: usize, count: u32) -> u32 {
+    let _guard = keira_task::scheduler::SCHEDULER_LOCK.lock();
+    // SAFETY: `SCHEDULER_LOCK` is held across futex wakeup and task re-enqueuing.
+    unsafe { wake_futex_tasks_locked(uaddr, count) }
 }
 
 /// Syscall 40: Fast user-space locking primitive.

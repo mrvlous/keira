@@ -22,9 +22,13 @@ pub fn syscall_task_cleanup_hook(pid: usize) {
             if task.clear_child_tid != 0 {
                 let ctid = task.clear_child_tid;
                 task.clear_child_tid = 0;
-                let zero: u32 = 0;
-                let _ = crate::user_copy::copy_to_user(ctid, &zero.to_ne_bytes());
-                let _ = crate::dispatcher::handlers::ipc::wake_futex_tasks(ctid as usize, 1);
+                if pid == keira_task::scheduler::CURRENT_TASK_IDX
+                    && task.pml4_phys == keira_mem::vmm::active_pml4()
+                {
+                    let zero: u32 = 0;
+                    let _ = crate::user_copy::copy_to_user(ctid, &zero.to_ne_bytes());
+                }
+                let _ = crate::dispatcher::handlers::ipc::wake_futex_tasks_locked(ctid as usize, 1);
             }
             for fd_entry in &task.fds {
                 if fd_entry.is_open {

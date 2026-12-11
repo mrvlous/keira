@@ -177,7 +177,9 @@ pub fn handle_select(
         if timeout_ms > 0 {
             #[cfg(not(test))]
             if keira_arch::timers::hpet::is_initialized() {
-                keira_arch::timers::hpet::delay_nanos((timeout_ms as u64) * 1_000_000);
+                keira_arch::timers::hpet::delay_nanos(
+                    (timeout_ms as u64).saturating_mul(1_000_000),
+                );
             }
         }
         return 0;
@@ -375,8 +377,17 @@ pub fn handle_select(
         }
 
         #[cfg(not(test))]
-        if keira_arch::timers::hpet::is_initialized() {
-            keira_arch::timers::hpet::delay_nanos(1_000_000);
+        {
+            if keira_arch::timers::hpet::is_initialized() {
+                keira_arch::timers::hpet::delay_nanos(1_000_000);
+            }
+            if timeout_ms < 0 {
+                // SAFETY: Unmask interrupts briefly and yield via timer vector 32 so
+                // pending NIC/TTY IRQs and other tasks can run while waiting indefinitely.
+                unsafe {
+                    core::arch::asm!("sti; int 32; cli", options(nomem, nostack));
+                }
+            }
         }
     }
 

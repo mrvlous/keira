@@ -52,8 +52,10 @@ pub fn handle_init_module(arg1: u64, arg2: u64) -> u64 {
         // SAFETY: `copy_from_user` validates `arg1` user bounds and readable pages into `magic`.
         if unsafe { copy_from_user(&mut magic, arg1) }.is_ok() && magic == [0x7F, b'E', b'L', b'F']
         {
+            static INIT_MOD_BUF: keira_core::sync::IrqMutex<[u8; 16384]> =
+                keira_core::sync::IrqMutex::new([0u8; 16384]);
             let elf_len = core::cmp::min(size, 16384);
-            let mut elf_buf = [0u8; 16384];
+            let mut elf_buf = INIT_MOD_BUF.lock();
             // SAFETY: `copy_from_user` validates `arg1` readable pages; `elf_len <= 16384`.
             if unsafe { copy_from_user(&mut elf_buf[..elf_len], arg1) }.is_ok() {
                 match keira_core::module::sys_init_module_elf("user_ko", &elf_buf[..elf_len]) {

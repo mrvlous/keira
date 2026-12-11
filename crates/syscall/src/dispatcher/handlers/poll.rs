@@ -266,10 +266,19 @@ pub fn handle_poll(fds_ptr: u64, nfds: u64, timeout: u64) -> u64 {
         }
 
         #[cfg(not(test))]
-        if keira_arch::timers::hpet::is_initialized() {
-            keira_arch::timers::hpet::delay_nanos(1_000_000);
-        } else {
-            core::hint::spin_loop();
+        {
+            if keira_arch::timers::hpet::is_initialized() {
+                keira_arch::timers::hpet::delay_nanos(1_000_000);
+            } else {
+                core::hint::spin_loop();
+            }
+            if timeout_ms < 0 {
+                // SAFETY: Unmask interrupts briefly and yield via timer vector 32 so
+                // pending NIC/TTY IRQs and other tasks can run while polling indefinitely.
+                unsafe {
+                    core::arch::asm!("sti; int 32; cli", options(nomem, nostack));
+                }
+            }
         }
     }
 
