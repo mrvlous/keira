@@ -17,7 +17,7 @@
 #define _KEIRA_SYS_VERSION_H
 
 #ifndef KEIRA_VERSION
-#define KEIRA_VERSION "0.10.0"
+#define KEIRA_VERSION "0.11.0"
 #endif
 
 #endif /* _KEIRA_SYS_VERSION_H */

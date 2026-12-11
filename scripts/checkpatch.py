@@ -295,7 +295,7 @@ def run_self_tests():
 
         def test_valid_release_and_body(self):
             msg = (
-                "Keira 0.10.0\n\n"
+                "Keira 0.11.0\n\n"
                 "Stabilize buddy allocator, workqueues and shell pipelines.\n"
             )
             self.assertEqual(check_commit_message(msg), [])

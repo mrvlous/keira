@@ -39,7 +39,7 @@ class _MockApiHandler(http.server.SimpleHTTPRequestHandler):
                 "application/json",
             ),
             "/api/version": (
-                b'{"kernel":"keira-monolithic","version":"0.10.0","abi":41}\n',
+                b'{"kernel":"keira-monolithic","version":"0.11.0","abi":41}\n',
                 "application/json",
             ),
             "/download/sample.txt": (

@@ -284,8 +284,8 @@ Users can invoke ``sh`` or ``sh`` directly from the supervisor prompt without ty
 .. code-block:: bash
 
    # Direct binary execution:
-   ring0@keira:/# sh -c 'echo "Keira Standalone Userspace Shell (sh v0.10.0)"'
-   Keira Standalone Userspace Shell (sh v0.10.0)
+   ring0@keira:/# sh -c 'echo "Keira Standalone Userspace Shell (sh v0.11.0)"'
+   Keira Standalone Userspace Shell (sh v0.11.0)
 
    # Direct shebang script execution:
    keira:/$ /etc/init.sh

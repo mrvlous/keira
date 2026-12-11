@@ -81,7 +81,7 @@ def verify_bare_iso(arch, screenshots_dir):
     time.sleep(0.8)
     vga = mon.get_vga_text()
     mon.capture_screenshot("bare_ring0", arch)
-    if "Unknown command" in vga or "Keira Kernel 0.10.0" not in vga:
+    if "Unknown command" in vga or "Keira Kernel 0.11.0" not in vga:
         print(f"[FAIL] Bare console verification failed ({arch}):\n{vga}")
         proc.kill()
         mon.close()
@@ -96,9 +96,9 @@ def verify_bare_iso(arch, screenshots_dir):
 def _verify_x86_64_coreutils(proc, mon):
     """Verifies x86_64 coreutils, credentials, file pipelines and procfs."""
     print("  [STEP 1] Coreutils, credentials and procfs utilities...")
-    ok_un, vga_un = mon.send_cmd_wait(proc, "uname -a", marker="0.10.0", timeout=6.0, delay=0.4)
+    ok_un, vga_un = mon.send_cmd_wait(proc, "uname -a", marker="0.11.0", timeout=6.0, delay=0.4)
     if not ok_un:
-        print(f"  [FAIL] uname -a 0.10.0 check failed:\n{vga_un}")
+        print(f"  [FAIL] uname -a 0.11.0 check failed:\n{vga_un}")
         return False
     for cmd in ("hostname", "id", "whoami", "su 1000"):
         mon.send_cmd_wait(proc, cmd, prompt_prefix="keira:/", timeout=6.0, delay=0.4)
@@ -292,9 +292,9 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
         return False
 
     print("  [STEP 3] Testing native KCC C compiler...")
-    ok_kv, vga_kv = mon.send_cmd_wait(proc, "kcc -v", marker="0.10.0", timeout=6.0)
+    ok_kv, vga_kv = mon.send_cmd_wait(proc, "kcc -v", marker="0.11.0", timeout=6.0)
     if not ok_kv:
-        print(f"  [FAIL] kcc -v 0.10.0 check failed:\n{vga_kv}")
+        print(f"  [FAIL] kcc -v 0.11.0 check failed:\n{vga_kv}")
         proc.kill()
         mon.close()
         return False
@@ -338,7 +338,7 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
             ok_t, vga_t = mon.send_cmd_wait(
                 proc,
                 tc,
-                marker="Keira Kernel v0.10.0 Production Stability Criteria: 100% MET [OK]",
+                marker="Keira Kernel v0.11.0 Production Stability Criteria: 100% MET [OK]",
                 timeout=240.0,
                 delay=2.0,
             )
@@ -356,12 +356,12 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
     ok_scr, vga_scr = mon.send_cmd_wait(
         proc,
         "/bin/sh /etc/test_scripting.sh arg_one",
-        marker="version=0.10.0",
+        marker="version=0.11.0",
         timeout=10.0,
         delay=0.7,
     )
     if not ok_scr:
-        print(f"  [FAIL] test_scripting.sh version=0.10.0 check failed:\n{vga_scr}")
+        print(f"  [FAIL] test_scripting.sh version=0.11.0 check failed:\n{vga_scr}")
         proc.kill()
         mon.close()
         return False
@@ -441,7 +441,7 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         ok_u, vga_u = mon.send_cmd_wait(
             proc, uc, timeout=30.0, delay=0.75, prompt_prefix="ring0@keira:"
         )
-        if not ok_u or _test_failed(vga_u) or ("uname" in uc and "0.10.0" not in vga_u):
+        if not ok_u or _test_failed(vga_u) or ("uname" in uc and "0.11.0" not in vga_u):
             print(f"  [FAIL] Command failed on i686: {uc}\n{vga_u}")
             proc.kill()
             mon.close()
@@ -449,7 +449,7 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
     mon.capture_screenshot("user_tests", "i686")
 
     ok_kv32, vga_kv32 = mon.send_cmd_wait(
-        proc, "run /bin/kcc -v", marker="0.10.0", timeout=10.0, delay=0.6
+        proc, "run /bin/kcc -v", marker="0.11.0", timeout=10.0, delay=0.6
     )
     ok_kc32, _ = mon.send_cmd_wait(
         proc,
@@ -530,7 +530,7 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
     ok_scr32, vga_scr32 = mon.send_cmd_wait(
         proc,
         "run /bin/sh /etc/test_scripting.sh arg_one",
-        marker="version=0.10.0",
+        marker="version=0.11.0",
         timeout=10.0,
         delay=1.2,
     )
@@ -544,7 +544,7 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
     ok_fz32, vga_fz32 = mon.send_cmd_wait(
         proc,
         "run /bin/fuzz_abi",
-        marker="Keira Kernel v0.10.0 Production Stability Criteria: 100% MET [OK]",
+        marker="Keira Kernel v0.11.0 Production Stability Criteria: 100% MET [OK]",
         timeout=360.0,
         delay=2.0,
     )
