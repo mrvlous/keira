@@ -40,6 +40,8 @@ GRUB_MKRESCUE   := $(shell command -v grub-mkrescue 2>/dev/null || command -v gr
 KERNEL_NAME     := keira
 KERNEL_ELF_NAME := vmkeira
 VERSION         := $(shell grep -m 1 '^version = ' Cargo.toml | cut -d '"' -f 2)
+VERSION_ID      := $(subst .,_,$(VERSION))
+ARCH_UPPER      := $(shell echo $(ARCH) | tr a-z A-Z)
 
 # Architecture-isolated build directory hierarchy
 BUILD_ROOT      := build
@@ -60,12 +62,16 @@ endif
 export KEIRA_USERLAND := $(USERLAND)
 
 ifeq ($(USERLAND),0)
-    ISO_DIR     := $(STAGING_DIR)/isofiles-bare
-    KERNEL_ISO  := $(ISO_OUT_DIR)/$(KERNEL_NAME)-$(VERSION)-bare-$(ARCH).iso
+    ISO_DIR       := $(STAGING_DIR)/isofiles-bare
+    ISO_VOLUME_ID := KEIRA_$(VERSION_ID)_BARE_$(ARCH_UPPER)
+    KERNEL_ISO    := $(ISO_OUT_DIR)/$(KERNEL_NAME)-$(VERSION)-bare-$(ARCH).iso
 else
-    ISO_DIR     := $(STAGING_DIR)/isofiles
-    KERNEL_ISO  := $(ISO_OUT_DIR)/$(KERNEL_NAME)-$(VERSION)-$(ARCH).iso
+    ISO_DIR       := $(STAGING_DIR)/isofiles
+    ISO_VOLUME_ID := KEIRA_$(VERSION_ID)_$(ARCH_UPPER)
+    KERNEL_ISO    := $(ISO_OUT_DIR)/$(KERNEL_NAME)-$(VERSION)-$(ARCH).iso
 endif
+GRUB_ISO_FLAGS  := --product-name="Keira" --product-version="$(VERSION)" \
+                   -volid "$(ISO_VOLUME_ID)" -appid "Keira $(VERSION) ($(ARCH))"
 FS_ROOT         := $(STAGING_DIR)/fs_root
 FS_ROOT_STAMP   := $(STAGING_DIR)/.fs-root-stamp-$(USERLAND)
 
@@ -403,8 +409,8 @@ $(KERNEL_ISO): $(KERNEL_BIN) | dirs
 	$(Q)mkdir -p $(ISO_DIR)/boot/grub
 	$(Q)cp $(KERNEL_BIN) $(ISO_DIR)/boot/vmkeira-$(VERSION)-$(ARCH)
 	$(Q)cp $(SYSTEM_MAP) $(ISO_DIR)/boot/System.map-$(VERSION)-$(ARCH)
-	$(Q)printf 'set timeout=0\nset default=0\n\nmenuentry "Keira Kernel (Ring 0)" {\n\tmultiboot2 /boot/vmkeira-$(VERSION)-$(ARCH) console=ring0 quiet\n\tboot\n}\n' > $(ISO_DIR)/boot/grub/grub.cfg
-	$(Q)$(GRUB_MKRESCUE) -o $(KERNEL_ISO) $(ISO_DIR) 2>/dev/null
+	$(Q)printf 'set timeout=0\nset default=0\n\nmenuentry "Keira $(VERSION) ($(ARCH), Ring 0)" {\n\tmultiboot2 /boot/vmkeira-$(VERSION)-$(ARCH) console=ring0 quiet\n\tboot\n}\n' > $(ISO_DIR)/boot/grub/grub.cfg
+	$(Q)$(GRUB_MKRESCUE) $(GRUB_ISO_FLAGS) -o $(KERNEL_ISO) $(ISO_DIR) 2>/dev/null
 	@$(LOG_DONE) "$(KERNEL_ISO) ready"
 else
 $(KERNEL_ISO): $(KERNEL_BIN) $(INITRD_IMG) | dirs
@@ -414,8 +420,8 @@ $(KERNEL_ISO): $(KERNEL_BIN) $(INITRD_IMG) | dirs
 	$(Q)cp $(KERNEL_BIN) $(ISO_DIR)/boot/vmkeira-$(VERSION)-$(ARCH)
 	$(Q)cp $(SYSTEM_MAP) $(ISO_DIR)/boot/System.map-$(VERSION)-$(ARCH)
 	$(Q)cp $(INITRD_IMG) $(ISO_DIR)/boot/initramfs-$(VERSION)-$(ARCH).img
-	$(Q)printf 'set timeout=0\nset default=0\n\nmenuentry "Keira Kernel" {\n\tmultiboot2 /boot/vmkeira-$(VERSION)-$(ARCH) console=tty0 root=/dev/sda quiet\n\tmodule2 /boot/initramfs-$(VERSION)-$(ARCH).img initrd\n\tboot\n}\n' > $(ISO_DIR)/boot/grub/grub.cfg
-	$(Q)$(GRUB_MKRESCUE) -o $(KERNEL_ISO) $(ISO_DIR) 2>/dev/null
+	$(Q)printf 'set timeout=0\nset default=0\n\nmenuentry "Keira $(VERSION) ($(ARCH))" {\n\tmultiboot2 /boot/vmkeira-$(VERSION)-$(ARCH) console=tty0 root=/dev/sda quiet\n\tmodule2 /boot/initramfs-$(VERSION)-$(ARCH).img initrd\n\tboot\n}\n' > $(ISO_DIR)/boot/grub/grub.cfg
+	$(Q)$(GRUB_MKRESCUE) $(GRUB_ISO_FLAGS) -o $(KERNEL_ISO) $(ISO_DIR) 2>/dev/null
 	@$(LOG_DONE) "$(KERNEL_ISO) ready"
 endif
 
@@ -505,7 +511,7 @@ $(DISK_IMG): $(FS_ROOT_STAMP)
 	@rm -f $(DISK_IMG)
 	@$(LOG_DISK) "Creating $(DISK_SIZE)MB FAT16 disk image ($(ARCH))..."
 	$(Q)dd if=/dev/zero of=$(DISK_IMG) bs=1M count=$(DISK_SIZE) 2>/dev/null
-	$(Q)mkfs.fat -F 16 $(DISK_IMG) >/dev/null
+	$(Q)mkfs.fat -F 16 -n KEIRA_FAT16 $(DISK_IMG) >/dev/null
 	@$(LOG_DISK) "Creating nested Keira directory structure ($(ARCH))..."
 	$(Q)mmd -i $(DISK_IMG) ::/bin ::/dev ::/proc ::/sys ::/etc ::/include ::/include/sys ::/lib ::/mnt ::/mnt/ext4 ::/usr ::/usr/src ::/tmp ::/var ::/var/log ::/var/run 2>/dev/null || true
 	$(Q)for d in $$(cd $(FS_ROOT) && find . -mindepth 1 -type d | sed 's|^\./||' | sort); do \
