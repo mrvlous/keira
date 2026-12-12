@@ -528,17 +528,53 @@ pub mod shutdown {
     }
 
     pub fn reboot() -> ! {
-        // SAFETY: Ring 0 reset path disables interrupts and pulses 8042 and PCI `0xCF9` ports.
+        // SAFETY: Ring 0 reset path disables interrupts and pulses 8042, PCI `0xCF9`
+        // and a null IDT triple-fault fallback.
         unsafe {
             cli();
-            let mut timeout = 100000;
+            let mut timeout = 10000;
             while (inb(0x64) & 0x02) != 0 && timeout > 0 {
                 timeout -= 1;
             }
             outb(0x64, 0xFE);
+            for _ in 0..10000 {
+                core::hint::spin_loop();
+            }
             outb(0xCF9, 0x02);
+            for _ in 0..1000 {
+                core::hint::spin_loop();
+            }
             outb(0xCF9, 0x06);
+            for _ in 0..10000 {
+                core::hint::spin_loop();
+            }
+            outb(0xCF9, 0x0E);
+            for _ in 0..10000 {
+                core::hint::spin_loop();
+            }
 
+            #[cfg(all(target_os = "none", target_arch = "x86_64"))]
+            {
+                let null_idt: [u8; 10] = [0; 10];
+                core::arch::asm!(
+                    "lidt [{}]",
+                    "int3",
+                    in(reg) null_idt.as_ptr(),
+                    options(noreturn)
+                );
+            }
+            #[cfg(all(target_os = "none", target_arch = "x86"))]
+            {
+                let null_idt: [u8; 6] = [0; 6];
+                core::arch::asm!(
+                    "lidt [{}]",
+                    "int3",
+                    in(reg) null_idt.as_ptr(),
+                    options(noreturn)
+                );
+            }
+
+            #[cfg(not(target_os = "none"))]
             loop {
                 hlt();
             }

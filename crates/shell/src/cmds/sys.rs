@@ -141,26 +141,9 @@ pub mod control {
             }
 
             vga::set_color(vga::Color::White, vga::Color::Black);
-            vga::print_str("Rebooting Keira Kernel via PS/2 controller...\n");
+            vga::print_str("Rebooting Keira Kernel...\n");
             #[cfg(target_os = "none")]
-            // SAFETY: Ring 0 reset sequence pulses PS/2 reset line (port 0x64) and falls
-            // back to a null IDT triple fault (`noreturn`).
-            unsafe {
-                core::arch::asm!(
-                    "out dx, al",
-                    in("dx") 0x64u16,
-                    in("al") 0xFEu8,
-                    options(nomem, nostack, preserves_flags)
-                );
-
-                let null_idt: [u8; 6] = [0; 6];
-                core::arch::asm!(
-                    "lidt [{}]",
-                    "int3",
-                    in(reg) null_idt.as_ptr(),
-                    options(noreturn)
-                );
-            }
+            keira_arch::power::acpi::reboot();
         }
     }
     pub mod sync {
