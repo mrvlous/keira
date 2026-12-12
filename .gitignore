@@ -20,6 +20,8 @@ rust-project.json
 *.a
 *.bin
 !crates/io/src/vga/**/vga_font.bin
+vmkeira
+System.map*
 *.elf
 *.iso
 *.img
