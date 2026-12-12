@@ -197,6 +197,16 @@ Compilation artifacts are strictly isolated in ``build/`` by architecture:
            ├── System.map         # kernel symbol address map
            └── userland/          # libc.a, crt0.o and 54 userland ELF binaries
 
+Boot Media & Volume Labels
+==========================
+
+Hybrid BIOS/UEFI ISO images generated via ``grub-mkrescue`` use strict ECMA-119 (ISO 9660) uppercase volume identifiers (``A-Z``, ``0-9`` and ``_`` within the 32-byte limit) alongside matching disk labels:
+
+* **Standard ISO Volume ID**: ``KEIRA_<VER>_<ARCH>`` (e.g. ``KEIRA_0_11_0_X86_64``, ``KEIRA_0_11_0_I686``).
+* **Bare Ring 0 ISO Volume ID**: ``KEIRA_<VER>_BARE_<ARCH>`` (e.g. ``KEIRA_0_11_0_BARE_X86_64``, ``KEIRA_0_11_0_BARE_I686``).
+* **GRUB & PVD Metadata**: ``--product-name="Keira"``, ``--product-version="$(VERSION)"`` and ``-appid "Keira $(VERSION) ($(ARCH))"``.
+* **Disk Image Labels**: FAT16 root image uses ``KEIRA_FAT16`` and EXT4 image uses ``KEIRA_EXT4_ROOT``.
+
 Host Environment Compatibility
 ==============================
 
