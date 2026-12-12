@@ -314,7 +314,7 @@ pub mod daemon {
             let pressure = keira_mem::vmm::check_memory_pressure();
 
             vga::set_color(vga::Color::White, vga::Color::Black);
-            vga::print_str("=== Active Ring 0 Background Kernel Daemons ===\n\n");
+            vga::print_str("Active Ring 0 Background Kernel Daemons:\n\n");
 
             // SAFETY: Reads TASKS in supervisor context with no concurrent scheduler writes.
             let worker_count = unsafe {
@@ -1630,7 +1630,7 @@ pub mod info {
             let stats = keira_syscall::get_poll_telemetry();
 
             vga::set_color(vga::Color::LightGreen, vga::Color::Black);
-            vga::print_str("=== POSIX I/O Multiplexing Subsystem (SYS_POLL) ===\n\n");
+            vga::print_str("POSIX I/O Multiplexing Subsystem (SYS_POLL):\n\n");
             vga::set_color(vga::Color::White, vga::Color::Black);
 
             print_label_and_u64("Total sys_poll Invocations", stats.total_polls, "calls");
@@ -2312,7 +2312,7 @@ pub mod info {
             let stats = keira_syscall::get_select_telemetry();
 
             vga::set_color(vga::Color::LightGreen, vga::Color::Black);
-            vga::print_str("=== POSIX I/O Multiplexing Subsystem (SYS_SELECT) ===\n\n");
+            vga::print_str("POSIX I/O Multiplexing Subsystem (SYS_SELECT):\n\n");
             vga::set_color(vga::Color::White, vga::Color::Black);
 
             print_label_and_u64("Total sys_select Invocations", stats.total_selects, "calls");
@@ -2998,7 +2998,7 @@ pub mod info {
             let is_verbose = args.has_flag('v', "verbose");
 
             vga::set_color(vga::Color::LightGreen, vga::Color::Black);
-            vga::print_str("=== Active UNIX Domain Sockets (AF_UNIX IPC Table) ===\n\n");
+            vga::print_str("Active UNIX Domain Sockets (AF_UNIX IPC Table):\n\n");
             vga::set_color(vga::Color::White, vga::Color::Black);
 
             if is_verbose {
