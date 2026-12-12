@@ -29,8 +29,14 @@ pub fn enter_main_loop() -> ! {
     vga::print_str(" (i686)\n\n");
 
     #[cfg(target_os = "none")]
-    // SAFETY: IDT, PIC, PIT and Ring 3 setup completed before enabling maskable IRQs.
+    // SAFETY: Drain stale i8042 scancodes from bootloader and enable maskable IRQs.
     unsafe {
+        for _ in 0..64 {
+            if (keira_arch::cpu::inb(0x64) & 0x01) == 0 {
+                break;
+            }
+            let _ = keira_arch::cpu::inb(0x60);
+        }
         core::arch::asm!("sti");
     }
 

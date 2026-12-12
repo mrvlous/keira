@@ -40,7 +40,10 @@ pub mod tick {
     /// and a canonical `tls` base when non-zero on `x86_64`.
     #[no_mangle]
     pub unsafe extern "C" fn schedule_tick(current_rsp: u64) -> u64 {
-        vga::handle_timer_tick();
+        let core_id = keira_arch::cpu::get_current_core_id();
+        if core_id == 0 {
+            vga::handle_timer_tick();
+        }
         keira_arch::power::acpi::record_cpu_heartbeat();
 
         if !SCHEDULER_INITIALIZED {
@@ -53,14 +56,15 @@ pub mod tick {
             return current_rsp;
         };
 
-        let core_id = keira_arch::cpu::get_current_core_id();
         #[cfg(target_arch = "x86_64")]
         let current_idx = {
             let percpu_idx = keira_arch::cpu::get_current_percpu().current_task_id as usize;
             if percpu_idx < TASKS.len() {
                 percpu_idx
-            } else {
+            } else if core_id == 0 {
                 CURRENT_TASK_IDX
+            } else {
+                return current_rsp;
             }
         };
         #[cfg(not(target_arch = "x86_64"))]

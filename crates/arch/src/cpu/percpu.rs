@@ -125,7 +125,7 @@ pub unsafe fn init_percpu_data(core_id: usize) {
     (*percpu_ptr).user_r14 = 0;
     (*percpu_ptr).user_r15 = 0;
     (*percpu_ptr).user_rsp = 0;
-    (*percpu_ptr).current_task_id = 0;
+    (*percpu_ptr).current_task_id = if core_id == 0 { 0 } else { u64::MAX };
     (*percpu_ptr).reserved = [0; 1];
 }
 
