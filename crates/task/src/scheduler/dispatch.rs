@@ -68,7 +68,11 @@ pub mod tick {
             }
         };
         #[cfg(not(target_arch = "x86_64"))]
-        let current_idx = CURRENT_TASK_IDX;
+        let current_idx = if core_id == 0 {
+            CURRENT_TASK_IDX
+        } else {
+            return current_rsp;
+        };
 
         if let Some(ref mut task) = TASKS[current_idx] {
             task.cpu_ticks += 1;
