@@ -180,8 +180,8 @@ The configuration system maintains strict dual-architecture parity across
   protected mode, PAE paging, 2-core SMP, full userland and diagnostic tools.
 * **Pure Kernel Default** (``arch/x86/configs/pure_defconfig``): Configures a
   freestanding Ring 0 supervisor console image with all userspace staging
-  and ``initrd.tar`` disabled (``CONFIG_USERLAND=n``), producing standalone
-  ``keira-bare-<arch>-*.iso`` images propagated into Rust via ``crates/kernel/build.rs``.
+  and ``initramfs.img`` disabled (``CONFIG_USERLAND=n``), producing standalone
+  ``keira-<version>-bare-<arch>.iso`` images propagated into Rust via ``crates/kernel/build.rs``.
 
 All baseline defconfig profiles (``x86_64_defconfig``, ``i686_defconfig`` and ``pure_defconfig``) share identical section comment banners structured to match the root Kconfig menu layout.
 

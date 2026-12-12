@@ -20,10 +20,10 @@ Command Syntax
 .. code-block:: bash
 
    # Compare baseline and modified kernel binaries:
-   python3 scripts/bloat-o-meter build/x86/x86_64/bin/keira.old build/x86/x86_64/bin/keira.bin
+   python3 scripts/bloat-o-meter build/x86/x86_64/bin/vmkeira.old build/x86/x86_64/bin/vmkeira
 
    # Via Makefile integration:
-   make bloat PREV=build/x86/x86_64/bin/keira.old CURR=build/x86/x86_64/bin/keira.bin
+   make bloat PREV=build/x86/x86_64/bin/vmkeira.old CURR=build/x86/x86_64/bin/vmkeira
 
    # Print compact summary only:
    python3 scripts/bloat-o-meter -c prev.bin next.bin
@@ -43,10 +43,10 @@ Command Syntax
 .. code-block:: bash
 
    # Symbolize raw hex address:
-   python3 scripts/faddr2line build/x86/x86_64/bin/keira.bin 0x001014d7
+   python3 scripts/faddr2line build/x86/x86_64/bin/vmkeira 0x001014d7
 
    # Symbolize symbol relative offset:
-   python3 scripts/faddr2line build/x86/x86_64/bin/keira.bin ap_main+0x10/0x145
+   python3 scripts/faddr2line build/x86/x86_64/bin/vmkeira ap_main+0x10/0x145
 
    # Via Makefile integration:
    make faddr2line ADDR=0x001014d7

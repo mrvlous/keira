@@ -13,10 +13,10 @@ QEMU includes a built-in GDB stub allowing full remote kernel debugging:
 .. code-block:: bash
 
    # 1. Launch kernel in QEMU with GDB stub enabled (-s) and CPU halted at start (-S)
-   qemu-system-x86_64 -s -S -cdrom build/x86/x86_64/iso/keira-x86_64.iso -serial stdio
+   qemu-system-x86_64 -s -S -cdrom build/x86/x86_64/iso/keira-0.11.0-x86_64.iso -serial stdio
 
    # 2. In a separate terminal, launch GDB
-   gdb build/x86/x86_64/bin/keira.bin
+   gdb build/x86/x86_64/bin/vmkeira
 
 Inside GDB:
 
@@ -66,4 +66,4 @@ Use ``addr2line`` on host to locate the exact source file and line:
 
 .. code-block:: bash
 
-   addr2line -e build/x86/x86_64/bin/keira.bin 0x0010542A
+   addr2line -e build/x86/x86_64/bin/vmkeira 0x0010542A

@@ -79,7 +79,7 @@ Critical Tag Types Handled:
      - String identifying bootloader (e.g. ``GRUB 2.12``)
    * - ``3``
      - Modules
-     - Information about loaded modules (e.g. ``initrd.tar``)
+     - Information about loaded modules (e.g. ``initramfs.img``)
    * - ``4``
      - Basic Memory Info
      - Lower and upper conventional memory limits

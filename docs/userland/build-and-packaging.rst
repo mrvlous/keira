@@ -75,7 +75,7 @@ The ``userland/`` tree is partitioned into specialized domains to maximize maint
 3. Dynamic Configuration Auto-Generation
 ========================================
 
-System configuration files containing runtime network or host attributes are staged dynamically by the master ``Makefile`` when ``USERLAND=1``. Pure Ring 0 builds (``USERLAND=0``) omit all ``/etc`` files and ``initrd.tar`` completely:
+System configuration files containing runtime network or host attributes are staged dynamically by the master ``Makefile`` when ``USERLAND=1``. Pure Ring 0 builds (``USERLAND=0``) omit all ``/etc`` files and ``initramfs.img`` completely:
 
 - **``/etc/hostname``**: Initialized dynamically to ``keira\n`` (optional on pure Ring 0 boots).
 - **``/etc/hosts``**: Baseline loopback and local node resolution table.

@@ -32,14 +32,15 @@ Complete Compilation Pipeline
 
        ASM_OBJ --> LINKER["GNU ld Linker (-T linker.ld)"]
        KERNEL_LIB --> LINKER
-       LINKER --> KERNEL_ELF["build/x86/<arch>/bin/keira.bin"]
+       LINKER --> KERNEL_ELF["build/x86/<arch>/bin/vmkeira"]
+       KERNEL_ELF --> SYSMAP["build/x86/<arch>/System.map"]
 
        USER_ELFS --> TAR["tar (USTAR format)"]
-       TAR --> INITRD["build/x86/<arch>/disk/initrd.tar"]
+       TAR --> INITRD["build/x86/<arch>/disk/initramfs.img"]
 
        KERNEL_ELF --> GRUB["grub-mkrescue / xorriso"]
        INITRD --> GRUB
-       GRUB --> ISO["build/x86/<arch>/iso/keira-<arch>.iso"]
+       GRUB --> ISO["build/x86/<arch>/iso/keira-<version>-<arch>.iso"]
 
 Multi-Architecture Compilation Matrix
 =====================================
@@ -139,7 +140,7 @@ The ``Makefile`` defines a complete developer interface for compilation, emulati
      - Exports Ring 3 system call and POSIX headers to ``include/uapi/``.
      - None
    * - ``make kernel``
-     - Compiles only the Ring 0 ELF kernel binary (``keira.bin``) without packaging.
+     - Compiles only the Ring 0 ELF kernel binary (``vmkeira``) and ``System.map`` without packaging.
      - ``preflight``
    * - ``make kernel-iso``
      - Builds pure kernel bootable ISO without compiling userland binaries (``USERLAND=0``).
@@ -227,16 +228,18 @@ Compilation artifacts are strictly isolated in ``build/`` by architecture:
    build/
    └── x86/
        ├── i686/
-       │   ├── bin/               # keira.bin kernel ELF binary
-       │   ├── disk/              # initrd.tar and disk.img (FAT16 rootfs)
-       │   ├── iso/               # keira-i686-<date>.iso and keira-bare-i686-<date>.iso
+       │   ├── bin/               # vmkeira kernel ELF binary
+       │   ├── disk/              # initramfs.img, ext4.img and disk.img
+       │   ├── iso/               # keira-<version>-i686.iso and keira-<version>-bare-i686.iso
        │   ├── obj/               # compiled *.asm.o object files
+       │   ├── System.map         # kernel symbol address map
        │   └── userland/          # libc.a, crt0.o and 54 userland ELF binaries
        └── x86_64/
-           ├── bin/               # keira.bin kernel ELF binary
-           ├── disk/              # initrd.tar and disk.img (FAT16 rootfs)
-           ├── iso/               # keira-x86_64-<date>.iso and keira-bare-x86_64-<date>.iso
+           ├── bin/               # vmkeira kernel ELF binary
+           ├── disk/              # initramfs.img, ext4.img and disk.img
+           ├── iso/               # keira-<version>-x86_64.iso and keira-<version>-bare-x86_64.iso
            ├── obj/               # compiled *.asm.o object files
+           ├── System.map         # kernel symbol address map
            └── userland/          # libc.a, crt0.o and 54 userland ELF binaries
 
 Host Environment Compatibility
