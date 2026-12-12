@@ -32,13 +32,14 @@ endif
 ASM             := nasm
 CC              := gcc
 LD              := ld
+NM              := nm
 CARGO           := cargo
 GRUB_MKRESCUE   := $(shell command -v grub-mkrescue 2>/dev/null || command -v grub2-mkrescue 2>/dev/null || echo grub-mkrescue)
 
 # Project naming & version metadata
 KERNEL_NAME     := keira
+KERNEL_ELF_NAME := vmkeira
 VERSION         := $(shell grep -m 1 '^version = ' Cargo.toml | cut -d '"' -f 2)
-DATE_SUFFIX     := $(shell date +%Y-%m-%d)
 
 # Architecture-isolated build directory hierarchy
 BUILD_ROOT      := build
@@ -60,18 +61,19 @@ export KEIRA_USERLAND := $(USERLAND)
 
 ifeq ($(USERLAND),0)
     ISO_DIR     := $(STAGING_DIR)/isofiles-bare
-    KERNEL_ISO  := $(ISO_OUT_DIR)/$(KERNEL_NAME)-bare-$(ARCH)-$(DATE_SUFFIX).iso
+    KERNEL_ISO  := $(ISO_OUT_DIR)/$(KERNEL_NAME)-$(VERSION)-bare-$(ARCH).iso
 else
     ISO_DIR     := $(STAGING_DIR)/isofiles
-    KERNEL_ISO  := $(ISO_OUT_DIR)/$(KERNEL_NAME)-$(ARCH)-$(DATE_SUFFIX).iso
+    KERNEL_ISO  := $(ISO_OUT_DIR)/$(KERNEL_NAME)-$(VERSION)-$(ARCH).iso
 endif
 FS_ROOT         := $(STAGING_DIR)/fs_root
 FS_ROOT_STAMP   := $(STAGING_DIR)/.fs-root-stamp-$(USERLAND)
 
-KERNEL_BIN      := $(BIN_DIR)/$(KERNEL_NAME).bin
+KERNEL_BIN      := $(BIN_DIR)/$(KERNEL_ELF_NAME)
+SYSTEM_MAP      := $(BUILD_DIR)/System.map
 DISK_IMG        := $(DISK_DIR)/disk.img
 EXT4_IMG        := $(DISK_DIR)/ext4.img
-INITRD_TAR      := $(DISK_DIR)/initrd.tar
+INITRD_IMG      := $(DISK_DIR)/initramfs.img
 
 ifeq ($(CONFIG_SMP),y)
     ifdef CONFIG_QEMU_CPUS
@@ -181,7 +183,7 @@ SHELL_CMDS      := system cpu smp memory buddyinfo slabinfo devices drivers \
 
 # Phony targets declaration
 .PHONY: all full fll run run-64 run-32 run-x86_64 run-i686 run-bare debug clean mrproper distclean rust kernel kernel-iso iso dirs \
-        format lint user libc docs htmldocs docs-clean docs-lint docs-check docs-linkcheck docs-info pdfdocs disk initrd help info check \
+        format lint user libc docs htmldocs docs-clean docs-lint docs-check docs-linkcheck docs-info pdfdocs disk initrd initramfs help info check \
         size objdump bloat faddr2line qemu-net test test-all test-e2e test-unit test-kbuild fs-root user-format user-lint user-size user-test user-info \
         preflight preflight-qemu preflight-format preflight-lint menuconfig defconfig full_defconfig pure_defconfig kernel_defconfig savedefconfig oldconfig headers_install test-smoke
 
@@ -322,7 +324,7 @@ iso: preflight $(KERNEL_ISO) ## Package GRUB Multiboot2 bootable ISO image
 
 disk: preflight $(DISK_IMG) $(EXT4_IMG) ## Create and populate FAT16 and EXT4 hard disk images
 
-initrd: preflight $(INITRD_TAR) ## Build RAM Disk USTAR archive
+initrd initramfs: preflight $(INITRD_IMG) ## Build RAM Disk USTAR initramfs archive
 
 user: preflight ## Build user-space C runtime, standard library and binaries
 	@$(LOG_INFO) "Delegating userland build to $(USER_DIR)/Makefile ($(ARCH))..."
@@ -399,18 +401,20 @@ $(KERNEL_ISO): $(KERNEL_BIN) | dirs
 	@$(LOG_ISO) "Creating standalone pure-kernel bootable ISO ($(ARCH))..."
 	$(Q)rm -rf $(ISO_DIR)
 	$(Q)mkdir -p $(ISO_DIR)/boot/grub
-	$(Q)cp $(KERNEL_BIN) $(ISO_DIR)/boot/$(KERNEL_NAME).bin
-	$(Q)printf 'set timeout=0\nset default=0\n\nmenuentry "Keira Kernel (Ring 0)" {\n\tmultiboot2 /boot/keira.bin console=ring0 quiet\n\tboot\n}\n' > $(ISO_DIR)/boot/grub/grub.cfg
+	$(Q)cp $(KERNEL_BIN) $(ISO_DIR)/boot/vmkeira-$(VERSION)-$(ARCH)
+	$(Q)cp $(SYSTEM_MAP) $(ISO_DIR)/boot/System.map-$(VERSION)-$(ARCH)
+	$(Q)printf 'set timeout=0\nset default=0\n\nmenuentry "Keira Kernel (Ring 0)" {\n\tmultiboot2 /boot/vmkeira-$(VERSION)-$(ARCH) console=ring0 quiet\n\tboot\n}\n' > $(ISO_DIR)/boot/grub/grub.cfg
 	$(Q)$(GRUB_MKRESCUE) -o $(KERNEL_ISO) $(ISO_DIR) 2>/dev/null
 	@$(LOG_DONE) "$(KERNEL_ISO) ready"
 else
-$(KERNEL_ISO): $(KERNEL_BIN) $(INITRD_TAR) | dirs
+$(KERNEL_ISO): $(KERNEL_BIN) $(INITRD_IMG) | dirs
 	@$(LOG_ISO) "Creating bootable ISO ($(ARCH))..."
 	$(Q)rm -rf $(ISO_DIR)
 	$(Q)mkdir -p $(ISO_DIR)/boot/grub
-	$(Q)cp $(KERNEL_BIN) $(ISO_DIR)/boot/$(KERNEL_NAME).bin
-	$(Q)cp $(INITRD_TAR) $(ISO_DIR)/boot/initrd.tar
-	$(Q)printf 'set timeout=0\nset default=0\n\nmenuentry "Keira Kernel" {\n\tmultiboot2 /boot/keira.bin console=tty0 root=/dev/sda quiet\n\tmodule2 /boot/initrd.tar initrd\n\tboot\n}\n' > $(ISO_DIR)/boot/grub/grub.cfg
+	$(Q)cp $(KERNEL_BIN) $(ISO_DIR)/boot/vmkeira-$(VERSION)-$(ARCH)
+	$(Q)cp $(SYSTEM_MAP) $(ISO_DIR)/boot/System.map-$(VERSION)-$(ARCH)
+	$(Q)cp $(INITRD_IMG) $(ISO_DIR)/boot/initramfs-$(VERSION)-$(ARCH).img
+	$(Q)printf 'set timeout=0\nset default=0\n\nmenuentry "Keira Kernel" {\n\tmultiboot2 /boot/vmkeira-$(VERSION)-$(ARCH) console=tty0 root=/dev/sda quiet\n\tmodule2 /boot/initramfs-$(VERSION)-$(ARCH).img initrd\n\tboot\n}\n' > $(ISO_DIR)/boot/grub/grub.cfg
 	$(Q)$(GRUB_MKRESCUE) -o $(KERNEL_ISO) $(ISO_DIR) 2>/dev/null
 	@$(LOG_DONE) "$(KERNEL_ISO) ready"
 endif
@@ -418,6 +422,7 @@ endif
 $(KERNEL_BIN): $(ALL_OBJS) $(RUST_LIB) FORCE | dirs
 	@$(LOG_LD) "Linking kernel ($(ARCH))..."
 	$(Q)$(LD) $(LD_FLAGS) -o $(KERNEL_BIN) $(ALL_OBJS) $(RUST_LIB)
+	$(Q)$(NM) -n $(KERNEL_BIN) > $(SYSTEM_MAP)
 	@$(LOG_DONE) "$(KERNEL_BIN) ready"
 
 $(RUST_LIB): rust FORCE
@@ -519,10 +524,10 @@ $(EXT4_IMG): | dirs
 	$(Q)mkfs.ext4 -F -q -b 4096 -L KEIRA_EXT4_ROOT -O ^has_journal,extent,filetype,^metadata_csum,^64bit,^orphan_file $(EXT4_IMG)
 	@$(LOG_DONE) "$(EXT4_IMG) ready"
 
-$(INITRD_TAR): $(FS_ROOT_STAMP) | dirs
-	@$(LOG_INFO) "Building RAM Disk (Initrd) ($(ARCH))..."
-	$(Q)cd $(FS_ROOT) && tar -cf $(CURDIR)/$(INITRD_TAR) *
-	@$(LOG_DONE) "$(INITRD_TAR) ready"
+$(INITRD_IMG): $(FS_ROOT_STAMP) | dirs
+	@$(LOG_INFO) "Building RAM Disk (Initramfs) ($(ARCH))..."
+	$(Q)cd $(FS_ROOT) && tar -cf $(CURDIR)/$(INITRD_IMG) *
+	@$(LOG_DONE) "$(INITRD_IMG) ready"
 
 # QEMU execution & debugging targets
 run: preflight-qemu all ## Launch Keira in QEMU virtual machine for current ARCH
@@ -667,6 +672,8 @@ info: ## Display build configuration and toolchain versions
 	@printf "    Architecture : $(ARCH)\n"
 	@printf "    Name         : $(KERNEL_NAME)\n"
 	@printf "    Binary       : $(KERNEL_BIN)\n"
+	@printf "    Symbol Map   : $(SYSTEM_MAP)\n"
+	@printf "    Initramfs    : $(INITRD_IMG)\n"
 	@printf "    ISO          : $(KERNEL_ISO)\n"
 	@printf "    Disk Image   : $(DISK_IMG) ($(DISK_SIZE)MB FAT16)\n"
 	@printf "    EXT4 Image   : $(EXT4_IMG) (16MB EXT4)\n"
