@@ -15,6 +15,26 @@
 
 use keira_mem::vmm;
 
+/// Identity-maps physical ACPI table pages above the early 1 GiB huge-page region.
+///
+/// # Safety
+/// Caller guarantees VMM and PMM are initialized and no concurrent boot page-table edits occur.
+unsafe fn map_acpi_phys_range(phys_addr: u64, size: usize) {
+    if size == 0 {
+        return;
+    }
+    let start_page = phys_addr & !(keira_mem::pmm::PAGE_SIZE - 1);
+    let end_addr = phys_addr.saturating_add(size as u64).saturating_sub(1);
+    let end_page = end_addr & !(keira_mem::pmm::PAGE_SIZE - 1);
+    let mut page = start_page;
+    while page <= end_page {
+        if page >= 0x4000_0000 {
+            let _ = vmm::map_page(page, page, vmm::PAGE_PRESENT);
+        }
+        page = page.saturating_add(keira_mem::pmm::PAGE_SIZE);
+    }
+}
+
 /// Initialize ACPI tables, High-Precision Event Timer and symmetric multi-processing.
 ///
 /// # Safety
@@ -26,9 +46,12 @@ pub unsafe fn init_smp_and_timers(acpi_rsdp_ptr: u64) {
 
     // Initialize ACPI table parser and discover motherboard APIC topology
     if acpi_rsdp_ptr != 0 {
-        keira_arch::power::acpi::init_from_rsdp(acpi_rsdp_ptr);
+        keira_arch::power::acpi::init_from_rsdp_with_mapper(
+            acpi_rsdp_ptr,
+            Some(map_acpi_phys_range),
+        );
     } else {
-        keira_arch::power::acpi::init();
+        keira_arch::power::acpi::init_with_mapper(Some(map_acpi_phys_range));
     }
 
     // Map and initialize High-Precision Event Timer (HPET) MMIO registers
@@ -37,7 +60,9 @@ pub unsafe fn init_smp_and_timers(acpi_rsdp_ptr: u64) {
     } else {
         keira_arch::timers::DEFAULT_HPET_BASE
     };
-    let _ = vmm::map_page(hpet_phys, hpet_phys, vmm::PAGE_WRITABLE);
+    if hpet_phys >= 0x4000_0000 {
+        let _ = vmm::map_page(hpet_phys, hpet_phys, vmm::PAGE_WRITABLE);
+    }
     let hpet_ok = keira_arch::timers::hpet::init_at(hpet_phys).is_ok();
 
     keira_arch::smp::init_smp();

@@ -333,10 +333,26 @@ pub mod tables {
         None
     }
 
+    /// Callback invoked before reading physical ACPI tables so the VMM can identity-map them.
+    pub type AcpiPhysMapFn = unsafe fn(phys_addr: u64, size: usize);
+
+    #[cfg(not(test))]
+    #[inline]
+    unsafe fn ensure_acpi_mapped(mapper: Option<AcpiPhysMapFn>, phys_addr: u64, size: usize) {
+        if let Some(map_fn) = mapper {
+            map_fn(phys_addr, size);
+        }
+    }
+
     pub fn init_from_rsdp(rsdp_phys: u64) -> bool {
+        init_from_rsdp_with_mapper(rsdp_phys, None)
+    }
+
+    pub fn init_from_rsdp_with_mapper(rsdp_phys: u64, mapper: Option<AcpiPhysMapFn>) -> bool {
         #[cfg(not(test))]
-        // SAFETY: Caller supplies a valid mapped RSDP pointer during single-core boot init.
+        // SAFETY: Caller supplies a valid RSDP pointer and optional VMM mapper during boot init.
         unsafe {
+            ensure_acpi_mapped(mapper, rsdp_phys, 36);
             let rsdp_ptr = rsdp_phys as *const u8;
             let rsdp_header = core::slice::from_raw_parts(rsdp_ptr, 36);
 
@@ -358,11 +374,13 @@ pub mod tables {
 
             if xsdt_addr != 0 {
                 ACPI_TOPOLOGY.xsdt_used = true;
+                ensure_acpi_mapped(mapper, xsdt_addr, 36);
                 let xsdt_ptr = xsdt_addr as *const u8;
                 let sdt_hdr = core::slice::from_raw_parts(xsdt_ptr, 36);
                 let total_len =
                     u32::from_le_bytes([sdt_hdr[4], sdt_hdr[5], sdt_hdr[6], sdt_hdr[7]]) as usize;
                 if (36..=4096).contains(&total_len) {
+                    ensure_acpi_mapped(mapper, xsdt_addr, total_len);
                     let full_xsdt = core::slice::from_raw_parts(xsdt_ptr, total_len);
                     if validate_checksum(full_xsdt) {
                         let mut entry_off = 36;
@@ -377,7 +395,7 @@ pub mod tables {
                                 full_xsdt[entry_off + 6],
                                 full_xsdt[entry_off + 7],
                             ]);
-                            parse_table_by_address(table_phys);
+                            parse_table_by_address(table_phys, mapper);
                             entry_off += 8;
                         }
                         return true;
@@ -389,11 +407,13 @@ pub mod tables {
             rsdt_bytes.copy_from_slice(&rsdp_header[16..20]);
             let rsdt_addr = u32::from_le_bytes(rsdt_bytes) as u64;
             if rsdt_addr != 0 {
+                ensure_acpi_mapped(mapper, rsdt_addr, 36);
                 let rsdt_ptr = rsdt_addr as *const u8;
                 let sdt_hdr = core::slice::from_raw_parts(rsdt_ptr, 36);
                 let total_len =
                     u32::from_le_bytes([sdt_hdr[4], sdt_hdr[5], sdt_hdr[6], sdt_hdr[7]]) as usize;
                 if (36..=4096).contains(&total_len) {
+                    ensure_acpi_mapped(mapper, rsdt_addr, total_len);
                     let full_rsdt = core::slice::from_raw_parts(rsdt_ptr, total_len);
                     if validate_checksum(full_rsdt) {
                         let mut entry_off = 36;
@@ -404,7 +424,7 @@ pub mod tables {
                                 full_rsdt[entry_off + 2],
                                 full_rsdt[entry_off + 3],
                             ]) as u64;
-                            parse_table_by_address(table_phys);
+                            parse_table_by_address(table_phys, mapper);
                             entry_off += 4;
                         }
                         return true;
@@ -413,19 +433,20 @@ pub mod tables {
             }
         }
         #[cfg(test)]
-        let _ = rsdp_phys;
+        let _ = (rsdp_phys, mapper);
         false
     }
 
     /// Dispatches parsing for the ACPI table mapped at physical address `table_phys`.
     ///
     /// # Safety
-    /// Caller guarantees `table_phys` points to a valid mapped ACPI SDT header.
+    /// Caller guarantees `table_phys` points to a valid ACPI SDT header when mapped.
     #[cfg(not(test))]
-    unsafe fn parse_table_by_address(table_phys: u64) {
+    unsafe fn parse_table_by_address(table_phys: u64, mapper: Option<AcpiPhysMapFn>) {
         if table_phys == 0 {
             return;
         }
+        ensure_acpi_mapped(mapper, table_phys, 36);
         let table_ptr = table_phys as *const u8;
         let sdt_hdr = core::slice::from_raw_parts(table_ptr, 36);
         let total_len =
@@ -433,6 +454,7 @@ pub mod tables {
         if !(36..=16384).contains(&total_len) {
             return;
         }
+        ensure_acpi_mapped(mapper, table_phys, total_len);
         let full_table = core::slice::from_raw_parts(table_ptr, total_len);
         if !validate_checksum(full_table) {
             return;
@@ -465,8 +487,12 @@ pub mod tables {
     }
 
     pub fn init() -> bool {
+        init_with_mapper(None)
+    }
+
+    pub fn init_with_mapper(mapper: Option<AcpiPhysMapFn>) -> bool {
         if let Some(rsdp_phys) = find_rsdp() {
-            init_from_rsdp(rsdp_phys)
+            init_from_rsdp_with_mapper(rsdp_phys, mapper)
         } else {
             false
         }
