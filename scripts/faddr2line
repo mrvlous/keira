@@ -218,7 +218,10 @@ def main():
     parser = argparse.ArgumentParser(
         description="Keira Kernel - Fault Address and Stack Frame Symbolizer"
     )
-    parser.add_argument("binary", help="Target ELF kernel binary (e.g. build/x86/x86_64/bin/keira.bin)")
+    parser.add_argument(
+        "binary",
+        help="Target ELF kernel binary (e.g. build/x86/x86_64/bin/vmkeira)",
+    )
     parser.add_argument("address", help="Fault address (e.g. 0x001014d7 or kswapd_step+0x18/0x80)")
     parser.add_argument("--nm-tool", help="Specify custom nm binary path")
     parser.add_argument("--addr2line-tool", help="Specify custom addr2line binary path")

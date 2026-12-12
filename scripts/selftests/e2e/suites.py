@@ -62,7 +62,7 @@ def _launch_qemu(qbin, iso_path, sock_path, disk=None, ext4_disk=None):
 def verify_bare_iso(arch, screenshots_dir):
     """Verifies a pure Ring 0 bare ISO profile on the requested architecture."""
     print(f"\n{'=' * 70}\n[BARE ISO] {arch}\n{'=' * 70}")
-    isos = sorted(glob.glob(f"build/x86/{arch}/iso/keira-bare-{arch}-*.iso"))
+    isos = sorted(glob.glob(f"build/x86/{arch}/iso/keira-*-bare-{arch}.iso"))
     if not isos:
         print(f"[FAIL] Missing bare ISO for {arch}")
         return False
@@ -241,7 +241,7 @@ def _verify_x86_64_network(proc, mon, api_server, online):
 def verify_x86_64_full(api_server, screenshots_dir, online=True):
     """Runs full x86_64 E2E verification including userland, KCC, EXT4 and supervisor."""
     print(f"\n{'=' * 70}\n[FULL E2E] x86_64\n{'=' * 70}")
-    isos = sorted(glob.glob("build/x86/x86_64/iso/keira-x86_64-*.iso"))
+    isos = sorted(glob.glob("build/x86/x86_64/iso/keira-[0-9]*-x86_64.iso"))
     if not isos:
         print("[FAIL] Missing x86_64 ISO")
         return False
@@ -404,7 +404,7 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
 def verify_i686_full(api_server, screenshots_dir, online=True):
     """Runs full i686 E2E verification including supervisor, KCC, networking and ABI fuzz."""
     print(f"\n{'=' * 70}\n[FULL E2E] i686\n{'=' * 70}")
-    isos = sorted(glob.glob("build/x86/i686/iso/keira-i686-*.iso"))
+    isos = sorted(glob.glob("build/x86/i686/iso/keira-[0-9]*-i686.iso"))
     if not isos:
         print("[FAIL] Missing i686 ISO")
         return False
