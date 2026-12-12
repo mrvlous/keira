@@ -23,8 +23,10 @@ Driver Architecture
 -------------------
 
 - **CSR MMIO Initialization**: ``iwlwifi::init()`` enables PCI Bus Master and
-  Memory Space access on BAR0, wakes the MAC via ``CSR_GP_CNTRL``
-  (``MAC_ACCESS_REQ`` / ``MAC_CLOCK_READY``) and reads ``CSR_HW_REV``.
+  Memory Space access on BAR0, identity-maps the 128 KiB MMIO window via VMM
+  ``PAGE_WRITABLE | PAGE_NO_CACHE`` when located above 1 GiB, wakes the MAC via
+  ``CSR_GP_CNTRL`` (``MAC_ACCESS_REQ`` / ``MAC_CLOCK_READY``) and reads
+  ``CSR_HW_REV``.
 - **TLV Firmware Parser**: ``parse_iwl_ucode_tlv()`` validates ``IWL\n`` TLV
   ``.ucode`` headers (``iwlwifi-7260-17.ucode``) loaded via
   ``request_firmware()``.

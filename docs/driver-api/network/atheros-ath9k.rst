@@ -27,9 +27,11 @@ Driver Architecture
   implements the unified ``NetDevice`` abstraction (``name``, ``mac_addr``,
   ``is_link_up``, ``transmit``, ``poll_rx`` and ``stats``).
 - **MMIO & DMA Setup**: ``ath9k::init()`` enables PCI Bus Master and Memory
-  Space access on BAR0, soft-resets the MAC via ``AR_RC`` (``0x4000``), clears
-  ``AR_IMR``, reads the silicon revision from ``AR_SREV`` (``0x4020``), reads
-  the station MAC address from ``AR_STA_ID0``/``AR_STA_ID1`` and sets
-  ``WIFI_STATE.hw_present`` for ``wlan0`` when hardware is present.
+  Space access on BAR0, identity-maps the 128 KiB MMIO window via VMM
+  ``PAGE_WRITABLE | PAGE_NO_CACHE`` when located above 1 GiB, soft-resets the
+  MAC via ``AR_RC`` (``0x4000``), clears ``AR_IMR``, reads the silicon revision
+  from ``AR_SREV`` (``0x4020``), reads the station MAC address from
+  ``AR_STA_ID0``/``AR_STA_ID1`` and sets ``WIFI_STATE.hw_present`` for ``wlan0``
+  when hardware is present.
 - **Kconfig Symbol**: Controlled by ``CONFIG_NET_WIFI`` in
   ``crates/net/Kconfig``.
