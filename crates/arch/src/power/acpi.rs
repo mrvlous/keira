@@ -101,6 +101,10 @@ pub mod tables {
         pub iso_count: usize,
         pub isos: [AcpiIsoInfo; MAX_ACPI_ISOS],
         pub fadt_found: bool,
+        pub fadt_reset_supported: bool,
+        pub fadt_reset_space: u8,
+        pub fadt_reset_addr: u64,
+        pub fadt_reset_value: u8,
         pub hpet_found: bool,
         pub hpet_address: u64,
     }
@@ -135,6 +139,10 @@ pub mod tables {
                     flags: 0,
                 }; MAX_ACPI_ISOS],
                 fadt_found: false,
+                fadt_reset_supported: false,
+                fadt_reset_space: 0,
+                fadt_reset_addr: 0,
+                fadt_reset_value: 0,
                 hpet_found: false,
                 hpet_address: 0xFED0_0000,
             }
@@ -465,6 +473,34 @@ pub mod tables {
             parse_madt_from_slice(full_table, &mut ACPI_TOPOLOGY);
         } else if sig == FADT_SIGNATURE {
             ACPI_TOPOLOGY.fadt_found = true;
+            if full_table.len() >= 129 {
+                let flags = u32::from_le_bytes([
+                    full_table[112],
+                    full_table[113],
+                    full_table[114],
+                    full_table[115],
+                ]);
+                if (flags & (1 << 10)) != 0 {
+                    let space = full_table[116];
+                    let addr = u64::from_le_bytes([
+                        full_table[120],
+                        full_table[121],
+                        full_table[122],
+                        full_table[123],
+                        full_table[124],
+                        full_table[125],
+                        full_table[126],
+                        full_table[127],
+                    ]);
+                    let val = full_table[128];
+                    if addr != 0 {
+                        ACPI_TOPOLOGY.fadt_reset_supported = true;
+                        ACPI_TOPOLOGY.fadt_reset_space = space;
+                        ACPI_TOPOLOGY.fadt_reset_addr = addr;
+                        ACPI_TOPOLOGY.fadt_reset_value = val;
+                    }
+                }
+            }
         } else if sig == HPET_SIGNATURE {
             ACPI_TOPOLOGY.hpet_found = true;
             if full_table.len() >= 52 {
@@ -528,34 +564,50 @@ pub mod shutdown {
     }
 
     pub fn reboot() -> ! {
-        // SAFETY: Ring 0 reset path disables interrupts and pulses 8042, PCI `0xCF9`
-        // and a null IDT triple-fault fallback.
+        // SAFETY: Ring 0 reset path disables interrupts and pulses ACPI FADT `RESET_REG`,
+        // PCI `0xCF9`, 8042 KBC and a null IDT triple-fault fallback.
         unsafe {
             cli();
+
+            if super::tables::ACPI_TOPOLOGY.fadt_reset_supported
+                && super::tables::ACPI_TOPOLOGY.fadt_reset_space == 1
+                && super::tables::ACPI_TOPOLOGY.fadt_reset_addr != 0
+            {
+                outb(
+                    super::tables::ACPI_TOPOLOGY.fadt_reset_addr as u16,
+                    super::tables::ACPI_TOPOLOGY.fadt_reset_value,
+                );
+                for _ in 0..50000 {
+                    core::hint::spin_loop();
+                }
+            }
+
+            outb(0xCF9, 0x02);
+            for _ in 0..5000 {
+                core::hint::spin_loop();
+            }
+            outb(0xCF9, 0x06);
+            for _ in 0..50000 {
+                core::hint::spin_loop();
+            }
+            outb(0xCF9, 0x0E);
+            for _ in 0..50000 {
+                core::hint::spin_loop();
+            }
+
             let mut timeout = 10000;
             while (inb(0x64) & 0x02) != 0 && timeout > 0 {
                 timeout -= 1;
             }
             outb(0x64, 0xFE);
-            for _ in 0..10000 {
-                core::hint::spin_loop();
-            }
-            outb(0xCF9, 0x02);
-            for _ in 0..1000 {
-                core::hint::spin_loop();
-            }
-            outb(0xCF9, 0x06);
-            for _ in 0..10000 {
-                core::hint::spin_loop();
-            }
-            outb(0xCF9, 0x0E);
-            for _ in 0..10000 {
+            for _ in 0..50000 {
                 core::hint::spin_loop();
             }
 
             #[cfg(all(target_os = "none", target_arch = "x86_64"))]
             {
                 let null_idt: [u8; 10] = [0; 10];
+                core::hint::black_box(&null_idt);
                 core::arch::asm!(
                     "lidt [{}]",
                     "int3",
@@ -566,6 +618,7 @@ pub mod shutdown {
             #[cfg(all(target_os = "none", target_arch = "x86"))]
             {
                 let null_idt: [u8; 6] = [0; 6];
+                core::hint::black_box(&null_idt);
                 core::arch::asm!(
                     "lidt [{}]",
                     "int3",

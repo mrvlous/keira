@@ -37,7 +37,9 @@ pub mod control {
             } else if let Some("reboot") | Some("restart") | Some("reset") = sub {
                 {
                     vga::set_color(vga::Color::Yellow, vga::Color::Black);
-                    vga::print_str("Rebooting Keira Kernel via PS/2 controller...\n");
+                    vga::print_str(
+                        "[acpi/reset] Syncing kernel subsystems and asserting hardware reset...\n",
+                    );
                     keira_arch::power::acpi::reboot();
                 }
             }
@@ -140,8 +142,11 @@ pub mod control {
                 return;
             }
 
-            vga::set_color(vga::Color::White, vga::Color::Black);
-            vga::print_str("Rebooting Keira Kernel...\n");
+            vga::set_color(vga::Color::Yellow, vga::Color::Black);
+            vga::print_str(
+                "[acpi/reset] Syncing kernel subsystems and asserting hardware reset...\n",
+            );
+            vga::set_color(vga::Color::LightGrey, vga::Color::Black);
             #[cfg(target_os = "none")]
             keira_arch::power::acpi::reboot();
         }
