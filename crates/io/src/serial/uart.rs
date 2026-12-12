@@ -22,6 +22,7 @@ pub mod driver {
     pub const COM1: u16 = 0x3F8;
 
     static SERIAL_INITIALIZED: AtomicBool = AtomicBool::new(false);
+    static SERIAL_PRESENT: AtomicBool = AtomicBool::new(false);
     #[cfg(target_os = "none")]
     static SERIAL_RX_LOCK: IrqMutex<()> = IrqMutex::new(());
 
@@ -44,9 +45,19 @@ pub mod driver {
             // 5. Enable FIFO, clear TX/RX FIFOs, set 14-byte threshold
             outb(COM1 + 2, 0xC7);
 
-            // 6. Set RTS/DSR, Auxiliary Output 2 (IRQs enabled)
+            // 6. Probe COM1 presence via 16550A loopback test
+            outb(COM1 + 4, 0x1E);
+            outb(COM1, 0xAE);
+            if inb(COM1) != 0xAE {
+                SERIAL_PRESENT.store(false, Ordering::Release);
+                SERIAL_INITIALIZED.store(true, Ordering::SeqCst);
+                return;
+            }
+
+            // 7. Restore normal operational mode: RTS/DSR and Auxiliary Output 2
             outb(COM1 + 4, 0x0B);
 
+            SERIAL_PRESENT.store(true, Ordering::Release);
             SERIAL_INITIALIZED.store(true, Ordering::SeqCst);
         }
     }
@@ -60,6 +71,9 @@ pub mod driver {
         #[cfg(target_os = "none")]
         // SAFETY: Ring 0 (`target_os = "none"`) reads COM1 Line Status Register port 0x3FD.
         unsafe {
+            if !SERIAL_PRESENT.load(Ordering::Acquire) {
+                return true;
+            }
             (inb(COM1 + 5) & 0x20) != 0
         }
     }
@@ -69,8 +83,14 @@ pub mod driver {
         if !SERIAL_INITIALIZED.load(Ordering::Relaxed) {
             init();
         }
+        if !SERIAL_PRESENT.load(Ordering::Acquire) {
+            return false;
+        }
         // SAFETY: COM1 is initialized above; reads COM1 Line Status Register port 0x3FD.
-        unsafe { (inb(COM1 + 5) & 0x01) != 0 }
+        unsafe {
+            let lsr = inb(COM1 + 5);
+            lsr != 0xFF && (lsr & 0x01) != 0
+        }
     }
 
     #[inline(always)]
@@ -104,6 +124,9 @@ pub mod driver {
     pub fn putchar(c: u8) {
         if !SERIAL_INITIALIZED.load(Ordering::Relaxed) {
             init();
+        }
+        if !SERIAL_PRESENT.load(Ordering::Acquire) {
+            return;
         }
         while !is_transmit_empty() {
             core::hint::spin_loop();

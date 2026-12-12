@@ -206,7 +206,10 @@ pub mod buffer {
     unsafe fn shell_handle_keypress(_c: u8) {}
 
     pub fn handle_timer_tick() {
-        while let Some(mut b) = crate::serial::poll_byte() {
+        for _ in 0..64 {
+            let Some(mut b) = crate::serial::poll_byte() else {
+                break;
+            };
             if b == 0 {
                 break;
             }
