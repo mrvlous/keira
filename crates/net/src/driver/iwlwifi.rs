@@ -284,6 +284,18 @@ pub fn init_with_firmware(loader: Option<FirmwareLoaderFn>) -> bool {
                     continue;
                 }
 
+                #[cfg(target_os = "none")]
+                {
+                    let bar_phys = mmio_base & !0xFFF;
+                    let mmio_flags = keira_mem::vmm::PAGE_WRITABLE | keira_mem::vmm::PAGE_NO_CACHE;
+                    for p in 0..32u64 {
+                        let page_addr = bar_phys + (p * 4096);
+                        if page_addr >= 0x4000_0000 {
+                            let _ = keira_mem::vmm::map_page(page_addr, page_addr, mmio_flags);
+                        }
+                    }
+                }
+
                 IWL_DEVICE.pci_bus = bus;
                 IWL_DEVICE.pci_slot = slot;
                 IWL_DEVICE.pci_func = 0;
