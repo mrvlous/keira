@@ -38,7 +38,7 @@ Standard Ring 3 Userspace Entry (``USERLAND=1``):
 
 .. code-block:: text
 
-   menuentry "Keira Kernel" {
+   menuentry "Keira 0.11.0 (x86_64)" {
        multiboot2 /boot/vmkeira-0.11.0-x86_64 console=tty0 root=/dev/sda quiet
        module2 /boot/initramfs-0.11.0-x86_64.img initrd
        boot
@@ -48,7 +48,7 @@ Direct Ring 0 Supervisor Rescue Entry (``USERLAND=0`` or Override):
 
 .. code-block:: text
 
-   menuentry "Keira Kernel (Ring 0)" {
+   menuentry "Keira 0.11.0 (x86_64, Ring 0)" {
        multiboot2 /boot/vmkeira-0.11.0-x86_64 console=ring0 quiet
        boot
    }
