@@ -60,6 +60,78 @@ pub fn encode_qname(domain: &str, buf: &mut [u8]) -> Result<usize, &'static str>
     Ok(offset)
 }
 
+const DNS_TIMEOUT_MS: u64 = 4000;
+const DNS_RETRY_INTERVAL_MS: u64 = 1000;
+
+/// Skip a DNS wire-format domain name (labels or compression pointer) and return the next offset.
+fn skip_dns_name(data: &[u8], mut idx: usize) -> Option<usize> {
+    while idx < data.len() {
+        let len = data[idx];
+        if len == 0 {
+            return Some(idx + 1);
+        }
+        if (len & 0xC0) == 0xC0 {
+            return (idx + 2 <= data.len()).then_some(idx + 2);
+        }
+        let step = 1usize + (len as usize);
+        idx = idx.checked_add(step)?;
+        if idx > data.len() {
+            return None;
+        }
+    }
+    None
+}
+
+/// Parse a DNS wire-format response packet and extract the first IPv4 A record.
+pub fn parse_dns_a_response(dns_data: &[u8], expected_tx_id: u16) -> Option<[u8; 4]> {
+    if dns_data.len() < 12 {
+        return None;
+    }
+
+    let tx_id = u16::from_be_bytes([dns_data[0], dns_data[1]]);
+    let is_response = (dns_data[2] & 0x80) != 0;
+    let rcode = dns_data[3] & 0x0F;
+    let qdcount = u16::from_be_bytes([dns_data[4], dns_data[5]]);
+    let ancount = u16::from_be_bytes([dns_data[6], dns_data[7]]);
+
+    if tx_id != expected_tx_id || !is_response || rcode != 0 || ancount == 0 {
+        return None;
+    }
+
+    let mut idx = 12usize;
+    for _ in 0..qdcount {
+        idx = skip_dns_name(dns_data, idx)?;
+        idx = idx.checked_add(4)?;
+        if idx > dns_data.len() {
+            return None;
+        }
+    }
+
+    for _ in 0..ancount {
+        idx = skip_dns_name(dns_data, idx)?;
+        if idx + 10 > dns_data.len() {
+            return None;
+        }
+        let rtype = u16::from_be_bytes([dns_data[idx], dns_data[idx + 1]]);
+        let rdlen = u16::from_be_bytes([dns_data[idx + 8], dns_data[idx + 9]]) as usize;
+        idx += 10;
+        if idx + rdlen > dns_data.len() {
+            return None;
+        }
+        if rtype == 1 && rdlen == 4 {
+            return Some([
+                dns_data[idx],
+                dns_data[idx + 1],
+                dns_data[idx + 2],
+                dns_data[idx + 3],
+            ]);
+        }
+        idx += rdlen;
+    }
+
+    None
+}
+
 /// Perform UDP 53 DNS query resolution with Dynamic DNS Cache Table lookup.
 ///
 /// # Safety
@@ -153,98 +225,37 @@ pub unsafe fn resolve_domain(domain: &str) -> Result<[u8; 4], &'static str> {
 
     e1000::transmit_raw_frame(&frame[..offset])?;
 
-    let mut rx_buf = [0u8; 512];
+    let mut rx_buf = [0u8; 1536];
     let start_tick = get_uptime_ms();
+    let mut next_retry_tick = start_tick + DNS_RETRY_INTERVAL_MS;
     let mut resolved_ip: Option<[u8; 4]> = None;
 
-    while get_uptime_ms() < start_tick + 4000 {
-        if let Ok(bytes) = e1000::receive_raw_frame(&mut rx_buf) {
-            if bytes >= 42 && rx_buf[12] == 0x08 && rx_buf[13] == 0x06 {
-                handle_arp_packet(&rx_buf[..bytes]);
-            }
-            if bytes >= 42
-                && rx_buf[12] == 0x08
-                && rx_buf[13] == 0x00
-                && rx_buf[23] == 17
-                && rx_buf[30..34] == [10, 0, 2, 15]
-                && rx_buf[34..36] == 53u16.to_be_bytes()
-                && rx_buf[36..38] == local_port.to_be_bytes()
-            {
-                let dns_data = &rx_buf[42..bytes];
-                if dns_data.len() >= 12 {
-                    let tx_id = u16::from_be_bytes([dns_data[0], dns_data[1]]);
-                    let is_response = (dns_data[2] & 0x80) != 0;
-                    let rcode = dns_data[3] & 0x0F;
-                    let ancount = u16::from_be_bytes([dns_data[6], dns_data[7]]);
-                    if tx_id == req_tx_id && is_response && rcode == 0 && ancount > 0 {
-                        let mut idx = 12usize;
-                        let mut qname_ptr = false;
-                        while idx < dns_data.len() && dns_data[idx] != 0 {
-                            if (dns_data[idx] & 0xC0) == 0xC0 {
-                                idx = idx.saturating_add(2);
-                                qname_ptr = true;
-                                break;
-                            }
-                            let step = 1usize + (dns_data[idx] as usize);
-                            if idx + step > dns_data.len() {
-                                idx = dns_data.len();
-                                break;
-                            }
-                            idx += step;
-                        }
-                        if !qname_ptr && idx < dns_data.len() && dns_data[idx] == 0 {
-                            idx += 1;
-                        }
-                        idx = idx.saturating_add(4);
-
-                        for _ in 0..ancount {
-                            if idx + 10 > dns_data.len() {
-                                break;
-                            }
-                            let mut aname_ptr = false;
-                            while idx < dns_data.len() && dns_data[idx] != 0 {
-                                if (dns_data[idx] & 0xC0) == 0xC0 {
-                                    idx = idx.saturating_add(2);
-                                    aname_ptr = true;
-                                    break;
-                                }
-                                let step = 1usize + (dns_data[idx] as usize);
-                                if idx + step > dns_data.len() {
-                                    idx = dns_data.len();
-                                    break;
-                                }
-                                idx += step;
-                            }
-                            if !aname_ptr && idx < dns_data.len() && dns_data[idx] == 0 {
-                                idx += 1;
-                            }
-                            if idx + 10 <= dns_data.len() {
-                                let rtype = u16::from_be_bytes([dns_data[idx], dns_data[idx + 1]]);
-                                let rdlen =
-                                    u16::from_be_bytes([dns_data[idx + 8], dns_data[idx + 9]])
-                                        as usize;
-                                idx += 10;
-                                if idx + rdlen > dns_data.len() {
-                                    break;
-                                }
-                                if rtype == 1 && rdlen == 4 {
-                                    resolved_ip = Some([
-                                        dns_data[idx],
-                                        dns_data[idx + 1],
-                                        dns_data[idx + 2],
-                                        dns_data[idx + 3],
-                                    ]);
-                                    break;
-                                }
-                                idx += rdlen;
-                            }
-                        }
-                        if resolved_ip.is_some() {
-                            break;
-                        }
+    while get_uptime_ms() < start_tick + DNS_TIMEOUT_MS {
+        let now = get_uptime_ms();
+        if now >= next_retry_tick {
+            let _ = e1000::transmit_raw_frame(&frame[..offset]);
+            next_retry_tick = now + DNS_RETRY_INTERVAL_MS;
+        }
+        match e1000::receive_raw_frame(&mut rx_buf) {
+            Ok(bytes) => {
+                if bytes >= 42 && rx_buf[12] == 0x08 && rx_buf[13] == 0x06 {
+                    handle_arp_packet(&rx_buf[..bytes]);
+                }
+                if bytes >= 42
+                    && rx_buf[12] == 0x08
+                    && rx_buf[13] == 0x00
+                    && rx_buf[23] == 17
+                    && rx_buf[30..34] == [10, 0, 2, 15]
+                    && rx_buf[34..36] == 53u16.to_be_bytes()
+                    && rx_buf[36..38] == local_port.to_be_bytes()
+                {
+                    resolved_ip = parse_dns_a_response(&rx_buf[42..bytes], req_tx_id);
+                    if resolved_ip.is_some() {
+                        break;
                     }
                 }
             }
+            Err(_) => core::hint::spin_loop(),
         }
     }
 
