@@ -258,6 +258,40 @@ pub mod buffer {
     }
 
     #[inline(always)]
+    const fn build_pair_lut(fg: u32, bg: u32) -> [u64; 4] {
+        let fg64 = fg as u64;
+        let bg64 = bg as u64;
+        [
+            (bg64 << 32) | bg64,
+            (fg64 << 32) | bg64,
+            (bg64 << 32) | fg64,
+            (fg64 << 32) | fg64,
+        ]
+    }
+
+    #[inline(always)]
+    unsafe fn write_glyph_scanline(
+        row_ptr: *mut u32,
+        row_byte: u8,
+        fg: u32,
+        bg: u32,
+        pair_lut: &[u64; 4],
+    ) {
+        if (row_ptr as usize).is_multiple_of(8) {
+            let qptr = row_ptr as *mut u64;
+            qptr.add(0).write(pair_lut[((row_byte >> 6) & 3) as usize]);
+            qptr.add(1).write(pair_lut[((row_byte >> 4) & 3) as usize]);
+            qptr.add(2).write(pair_lut[((row_byte >> 2) & 3) as usize]);
+            qptr.add(3).write(pair_lut[(row_byte & 3) as usize]);
+        } else {
+            for x in 0..8usize {
+                let bit = (row_byte & (1 << (7 - x))) != 0;
+                row_ptr.add(x).write(if bit { fg } else { bg });
+            }
+        }
+    }
+
+    #[inline(always)]
     unsafe fn restore_cursor_cell_from_presented(col: u32, row: u32) {
         if !fb_active() || (col as usize) >= SHADOW_COLS || (row as usize) >= SHADOW_ROWS {
             return;
@@ -266,6 +300,7 @@ pub mod buffer {
         let ch = PRESENTED_CH[idx];
         let attr = PRESENTED_ATTR[idx];
         let (fg, bg) = attr_colors(attr);
+        let pair_lut = build_pair_lut(fg, bg);
         let glyph_idx = ch as usize;
         let offset = glyph_idx * 16;
         if offset + 16 > FONT_DATA.len() {
@@ -281,10 +316,7 @@ pub mod buffer {
         for y in 14..16u32 {
             let row_byte = FONT_DATA[offset + y as usize];
             let row_ptr = fb.add(((start_y + y) * pitch_pixels + start_x) as usize);
-            for x in 0..8usize {
-                let bit = (row_byte & (1 << (7 - x))) != 0;
-                row_ptr.add(x).write(if bit { fg } else { bg });
-            }
+            write_glyph_scanline(row_ptr, row_byte, fg, bg, &pair_lut);
         }
     }
 
@@ -641,47 +673,32 @@ pub mod buffer {
             return;
         }
 
+        let pair_lut = build_pair_lut(fg, bg);
         let mut row_ptr = fb.add((start_y * pitch_pixels + start_x) as usize);
         if c == b' ' {
-            for _ in 0..16 {
-                row_ptr.add(0).write(bg);
-                row_ptr.add(1).write(bg);
-                row_ptr.add(2).write(bg);
-                row_ptr.add(3).write(bg);
-                row_ptr.add(4).write(bg);
-                row_ptr.add(5).write(bg);
-                row_ptr.add(6).write(bg);
-                row_ptr.add(7).write(bg);
-                row_ptr = row_ptr.add(pitch_pixels as usize);
+            let bg64 = pair_lut[0];
+            if (row_ptr as usize).is_multiple_of(8) && FRAMEBUFFER_PITCH.is_multiple_of(8) {
+                for _ in 0..16 {
+                    let qptr = row_ptr as *mut u64;
+                    qptr.add(0).write(bg64);
+                    qptr.add(1).write(bg64);
+                    qptr.add(2).write(bg64);
+                    qptr.add(3).write(bg64);
+                    row_ptr = row_ptr.add(pitch_pixels as usize);
+                }
+            } else {
+                for _ in 0..16 {
+                    for x in 0..8usize {
+                        row_ptr.add(x).write(bg);
+                    }
+                    row_ptr = row_ptr.add(pitch_pixels as usize);
+                }
             }
             return;
         }
 
         for &row_byte in glyph {
-            row_ptr
-                .add(0)
-                .write(if (row_byte & 0x80) != 0 { fg } else { bg });
-            row_ptr
-                .add(1)
-                .write(if (row_byte & 0x40) != 0 { fg } else { bg });
-            row_ptr
-                .add(2)
-                .write(if (row_byte & 0x20) != 0 { fg } else { bg });
-            row_ptr
-                .add(3)
-                .write(if (row_byte & 0x10) != 0 { fg } else { bg });
-            row_ptr
-                .add(4)
-                .write(if (row_byte & 0x08) != 0 { fg } else { bg });
-            row_ptr
-                .add(5)
-                .write(if (row_byte & 0x04) != 0 { fg } else { bg });
-            row_ptr
-                .add(6)
-                .write(if (row_byte & 0x02) != 0 { fg } else { bg });
-            row_ptr
-                .add(7)
-                .write(if (row_byte & 0x01) != 0 { fg } else { bg });
+            write_glyph_scanline(row_ptr, row_byte, fg, bg, &pair_lut);
             row_ptr = row_ptr.add(pitch_pixels as usize);
         }
     }
