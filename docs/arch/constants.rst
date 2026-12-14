@@ -45,10 +45,13 @@ Model-Specific Registers (MSR)
 * **``EFER_MSR`` (``0xC0000080``)**: Extended Feature Enable Register.
   * ``EFER_LONG_MODE_BIT`` (Bit 8): Long Mode Enable (``LME``).
   * ``EFER_NXE_BIT`` (Bit 11): No-Execute memory protection bit (``NXE``).
+* **``IA32_PAT_MSR`` (``0x277``)**: Page Attribute Table MSR; entry 1 (``PA1``) is programmed to ``0x01`` (Write-Combining) for framebuffer MMIO acceleration.
 
 Page Table Attributes
 ---------------------
 
 * ``PAGE_PRESENT`` (Bit 0): Entry is mapped to valid physical memory.
 * ``PAGE_WRITABLE`` (Bit 1): Read/Write permission bit.
+* ``PAGE_WRITE_THROUGH`` (Bit 3): Write-Through bit (selects ``PA1`` Write-Combining when PAT is enabled).
+* ``PAGE_NO_CACHE`` (Bit 4): Strong Uncacheable (``PCD``) bit for hardware MMIO registers.
 * ``PAGE_HUGE`` (Bit 7): Designates 2 MiB large page in Page Directory entries.
