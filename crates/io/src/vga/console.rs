@@ -11,15 +11,23 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 // GNU General Public License for more details.
 
-//! VGA 80x25 text mode console driver and ANSI escape code sequence parser.
+//! VGA 80x25 text mode and framebuffer console driver with shadow text-cell diffing.
 
 pub mod buffer {
-    use crate::vga::color::Color;
+    use keira_core::sync::IrqSpinLock;
+
+    use crate::vga::color::{Color, PALETTE_RGB};
     use crate::vga::cursor::{
         vga_set_hardware_cursor, CURSOR_BLINK_STATE, CURSOR_X, CURSOR_Y, MOUSE_CURSOR_BODY,
         MOUSE_CURSOR_OUTLINE, MOUSE_VISIBLE, MOUSE_X, MOUSE_Y, SAVED_MOUSE_PIXELS,
     };
     use crate::vga::font::FONT_DATA;
+
+    pub const MAX_SHADOW_COLS: usize = 512;
+    pub const MAX_SHADOW_ROWS: usize = 144;
+    const MAX_SHADOW_CELLS: usize = MAX_SHADOW_COLS * MAX_SHADOW_ROWS;
+
+    pub static CONSOLE_LOCK: IrqSpinLock = IrqSpinLock::new();
 
     pub static mut TEXT_CURSOR_X: u16 = 0;
 
@@ -47,45 +55,293 @@ pub mod buffer {
 
     static mut TIMER_TICKS: u64 = 0;
 
+    pub(super) static mut SHADOW_CH: [u8; MAX_SHADOW_CELLS] = [b' '; MAX_SHADOW_CELLS];
+    pub(super) static mut SHADOW_ATTR: [u8; MAX_SHADOW_CELLS] = [0x0F; MAX_SHADOW_CELLS];
+    pub(super) static mut PRESENTED_CH: [u8; MAX_SHADOW_CELLS] = [b' '; MAX_SHADOW_CELLS];
+    pub(super) static mut PRESENTED_ATTR: [u8; MAX_SHADOW_CELLS] = [0x0F; MAX_SHADOW_CELLS];
+    pub(super) static mut SHADOW_COLS: usize = 0;
+    pub(super) static mut SHADOW_ROWS: usize = 0;
+    static mut SHADOW_INITIALIZED: bool = false;
+    pub(super) static mut DIRTY_MIN_ROW: usize = usize::MAX;
+    pub(super) static mut DIRTY_MAX_ROW: usize = 0;
+    pub(super) static mut BATCH_DEPTH: u32 = 0;
+    static mut LAST_DRAW_CURSOR_X: u32 = 0;
+    static mut LAST_DRAW_CURSOR_Y: u32 = 0;
+    static mut LAST_DRAW_CURSOR_VISIBLE: bool = false;
+
     #[inline(always)]
     pub fn fb_active() -> bool {
         // SAFETY: Reads framebuffer readiness flags without creating aliasing references.
         unsafe { FRAMEBUFFER_ADDR != 0 && FRAMEBUFFER_MAPPED }
     }
 
+    #[inline(always)]
+    fn active_grid_dims() -> (usize, usize) {
+        if fb_active() {
+            // SAFETY: Reads static framebuffer dimensions under `CONSOLE_LOCK` serialization.
+            unsafe {
+                let cols = (FRAMEBUFFER_WIDTH / 8).clamp(1, MAX_SHADOW_COLS as u32) as usize;
+                let rows = (FRAMEBUFFER_HEIGHT / 16).clamp(1, MAX_SHADOW_ROWS as u32) as usize;
+                (cols, rows)
+            }
+        } else {
+            (80, 25)
+        }
+    }
+
+    #[inline(always)]
+    fn attr_colors(attr: u8) -> (u32, u32) {
+        let fg = PALETTE_RGB[(attr & 0x0F) as usize];
+        let bg = PALETTE_RGB[((attr >> 4) & 0x0F) as usize];
+        (fg, bg)
+    }
+
+    #[inline(always)]
+    unsafe fn mark_dirty_row(row: usize) {
+        if row < DIRTY_MIN_ROW {
+            DIRTY_MIN_ROW = row;
+        }
+        if row > DIRTY_MAX_ROW {
+            DIRTY_MAX_ROW = row;
+        }
+    }
+
+    /// Initializes the in-RAM shadow and presented cell grids to match active dimensions.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK`.
+    pub(super) unsafe fn ensure_shadow_ready() {
+        let (cols, rows) = active_grid_dims();
+        if !SHADOW_INITIALIZED || SHADOW_COLS != cols || SHADOW_ROWS != rows {
+            SHADOW_COLS = cols;
+            SHADOW_ROWS = rows;
+            let total = cols * rows;
+            SHADOW_CH[..total].fill(b' ');
+            SHADOW_ATTR[..total].fill(TEXT_COLOR);
+            PRESENTED_CH[..total].fill(b' ');
+            PRESENTED_ATTR[..total].fill(TEXT_COLOR);
+            DIRTY_MIN_ROW = usize::MAX;
+            DIRTY_MAX_ROW = 0;
+            SHADOW_INITIALIZED = true;
+            LAST_DRAW_CURSOR_VISIBLE = false;
+        }
+    }
+
+    /// Clears the shadow and presented grids cleanly after a full screen wipe.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK` and have cleared hardware display to `TEXT_COLOR`.
+    pub(super) unsafe fn shadow_reset_clean() {
+        let (cols, rows) = active_grid_dims();
+        SHADOW_COLS = cols;
+        SHADOW_ROWS = rows;
+        let total = cols * rows;
+        SHADOW_CH[..total].fill(b' ');
+        SHADOW_ATTR[..total].fill(TEXT_COLOR);
+        PRESENTED_CH[..total].fill(b' ');
+        PRESENTED_ATTR[..total].fill(TEXT_COLOR);
+        DIRTY_MIN_ROW = usize::MAX;
+        DIRTY_MAX_ROW = 0;
+        SHADOW_INITIALIZED = true;
+        LAST_DRAW_CURSOR_VISIBLE = false;
+    }
+
+    /// Updates a single cell inside the in-RAM shadow grid and marks its row dirty.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK`.
+    #[inline(always)]
+    pub(super) unsafe fn shadow_set_cell(col: usize, row: usize, ch: u8, attr: u8) {
+        ensure_shadow_ready();
+        if col < SHADOW_COLS && row < SHADOW_ROWS {
+            let idx = row * SHADOW_COLS + col;
+            SHADOW_CH[idx] = ch;
+            SHADOW_ATTR[idx] = attr;
+            mark_dirty_row(row);
+        }
+    }
+
+    /// Scrolls the in-RAM shadow text grid up by one row without reading hardware VRAM/MMIO.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK`.
+    pub(super) unsafe fn shadow_scroll_up_one() {
+        ensure_shadow_ready();
+        let cols = SHADOW_COLS;
+        let rows = SHADOW_ROWS;
+        if cols == 0 || rows <= 1 {
+            return;
+        }
+        let total = cols * rows;
+        SHADOW_CH[..total].copy_within(cols..total, 0);
+        SHADOW_ATTR[..total].copy_within(cols..total, 0);
+        let last_row_start = total - cols;
+        SHADOW_CH[last_row_start..total].fill(b' ');
+        SHADOW_ATTR[last_row_start..total].fill(TEXT_COLOR);
+        DIRTY_MIN_ROW = 0;
+        DIRTY_MAX_ROW = rows - 1;
+    }
+
+    /// Flushes dirty shadow cells to the active display (linear framebuffer or 0xB8000 text MMIO).
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK` and satisfy framebuffer mapping invariants when
+    /// `fb_active()` is true.
+    pub(super) unsafe fn flush_dirty_cells() {
+        ensure_shadow_ready();
+        let cols = SHADOW_COLS;
+        let rows = SHADOW_ROWS;
+
+        if fb_active() {
+            hide_mouse_graphics();
+            if LAST_DRAW_CURSOR_VISIBLE {
+                restore_cursor_cell_from_presented(LAST_DRAW_CURSOR_X, LAST_DRAW_CURSOR_Y);
+                LAST_DRAW_CURSOR_VISIBLE = false;
+            }
+
+            if DIRTY_MIN_ROW <= DIRTY_MAX_ROW && cols > 0 && rows > 0 {
+                let start_row = DIRTY_MIN_ROW.min(rows - 1);
+                let end_row = DIRTY_MAX_ROW.min(rows - 1);
+                for row in start_row..=end_row {
+                    let row_base = row * cols;
+                    for col in 0..cols {
+                        let idx = row_base + col;
+                        let ch = SHADOW_CH[idx];
+                        let attr = SHADOW_ATTR[idx];
+                        if ch != PRESENTED_CH[idx] || attr != PRESENTED_ATTR[idx] {
+                            PRESENTED_CH[idx] = ch;
+                            PRESENTED_ATTR[idx] = attr;
+                            let (fg, bg) = attr_colors(attr);
+                            draw_char(ch, col as u32, row as u32, fg, bg);
+                        }
+                    }
+                }
+                DIRTY_MIN_ROW = usize::MAX;
+                DIRTY_MAX_ROW = 0;
+            }
+
+            if CURSOR_BLINK_STATE {
+                draw_cursor(true);
+                LAST_DRAW_CURSOR_X = CURSOR_X;
+                LAST_DRAW_CURSOR_Y = CURSOR_Y;
+                LAST_DRAW_CURSOR_VISIBLE = true;
+            }
+            show_mouse_graphics();
+        } else {
+            if DIRTY_MIN_ROW <= DIRTY_MAX_ROW && cols > 0 && rows > 0 {
+                let start_row = DIRTY_MIN_ROW.min(rows - 1);
+                let end_row = DIRTY_MAX_ROW.min(rows - 1);
+                #[cfg(target_os = "none")]
+                let buf = 0xB8000 as *mut u16;
+                for row in start_row..=end_row {
+                    let row_base = row * cols;
+                    for col in 0..cols {
+                        let idx = row_base + col;
+                        let ch = SHADOW_CH[idx];
+                        let attr = SHADOW_ATTR[idx];
+                        if ch != PRESENTED_CH[idx] || attr != PRESENTED_ATTR[idx] {
+                            PRESENTED_CH[idx] = ch;
+                            PRESENTED_ATTR[idx] = attr;
+                            #[cfg(target_os = "none")]
+                            {
+                                let val = ((attr as u16) << 8) | (ch as u16);
+                                core::ptr::write_volatile(buf.add(idx), val);
+                            }
+                        }
+                    }
+                }
+                DIRTY_MIN_ROW = usize::MAX;
+                DIRTY_MAX_ROW = 0;
+            }
+            vga_set_hardware_cursor(TEXT_CURSOR_X, TEXT_CURSOR_Y);
+        }
+    }
+
+    #[inline(always)]
+    unsafe fn restore_cursor_cell_from_presented(col: u32, row: u32) {
+        if !fb_active() || (col as usize) >= SHADOW_COLS || (row as usize) >= SHADOW_ROWS {
+            return;
+        }
+        let idx = (row as usize) * SHADOW_COLS + (col as usize);
+        let ch = PRESENTED_CH[idx];
+        let attr = PRESENTED_ATTR[idx];
+        let (fg, bg) = attr_colors(attr);
+        let glyph_idx = ch as usize;
+        let offset = glyph_idx * 16;
+        if offset + 16 > FONT_DATA.len() {
+            return;
+        }
+        let start_x = col * 8;
+        let start_y = row * 16;
+        if start_x + 8 > FRAMEBUFFER_WIDTH || start_y + 16 > FRAMEBUFFER_HEIGHT {
+            return;
+        }
+        let fb = FRAMEBUFFER_ADDR as *mut u32;
+        let pitch_pixels = FRAMEBUFFER_PITCH / 4;
+        for y in 14..16u32 {
+            let row_byte = FONT_DATA[offset + y as usize];
+            let row_ptr = fb.add(((start_y + y) * pitch_pixels + start_x) as usize);
+            for x in 0..8usize {
+                let bit = (row_byte & (1 << (7 - x))) != 0;
+                row_ptr.add(x).write(if bit { fg } else { bg });
+            }
+        }
+    }
+
+    /// Initializes the 80x25 VGA text buffer without holding `CONSOLE_LOCK`.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK`.
+    pub(super) unsafe fn vga_init_locked() {
+        #[cfg(target_os = "none")]
+        {
+            let buf = 0xB8000 as *mut u16;
+            let blank = ((TEXT_COLOR as u16) << 8) | (b' ' as u16);
+            let slice = core::slice::from_raw_parts_mut(buf, 80 * 25);
+            slice.fill(blank);
+        }
+        TEXT_CURSOR_X = 0;
+        TEXT_CURSOR_Y = 0;
+        shadow_reset_clean();
+        vga_set_hardware_cursor(0, 0);
+    }
+
     #[no_mangle]
     pub extern "C" fn vga_init() {
-        // SAFETY: Ring 0 VGA init writes 80x25 text MMIO at 0xB8000 and CRTC cursor ports.
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Ring 0 VGA init executes under `CONSOLE_LOCK`.
         unsafe {
-            #[cfg(target_os = "none")]
-            {
-                let buf = 0xB8000 as *mut u16;
-                let blank = ((TEXT_COLOR as u16) << 8) | (b' ' as u16);
-                for i in 0..(80 * 25) {
-                    *buf.offset(i) = blank;
-                }
-            }
-            TEXT_CURSOR_X = 0;
-            TEXT_CURSOR_Y = 0;
-            vga_set_hardware_cursor(0, 0);
+            vga_init_locked();
         }
     }
 
     #[no_mangle]
     pub extern "C" fn vga_set_color(fg: u8, bg: u8) {
-        // SAFETY: Updates scalar `TEXT_COLOR` in serialized VGA console context.
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Updates scalar `TEXT_COLOR` under `CONSOLE_LOCK`.
         unsafe {
             TEXT_COLOR = ((bg & 0x0F) << 4) | (fg & 0x0F);
+            ACTIVE_FG_COLOR = PALETTE_RGB[(fg & 0x0F) as usize];
+            ACTIVE_BG_COLOR = PALETTE_RGB[(bg & 0x0F) as usize];
         }
+    }
+
+    /// Updates the text-mode cursor position inside the shadow grid without locking.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK`.
+    pub(super) unsafe fn vga_set_cursor_pos_locked(row: u16, col: u16) {
+        TEXT_CURSOR_X = col.min(79);
+        TEXT_CURSOR_Y = row.min(24);
+        vga_set_hardware_cursor(TEXT_CURSOR_X, TEXT_CURSOR_Y);
     }
 
     #[no_mangle]
     pub extern "C" fn vga_set_cursor_pos(row: u16, col: u16) {
-        // SAFETY: Bounds cursor to 80x25 text grid before updating Ring 0 CRTC cursor ports.
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Bounds cursor to 80x25 text grid under `CONSOLE_LOCK`.
         unsafe {
-            TEXT_CURSOR_X = col.min(79);
-            TEXT_CURSOR_Y = row.min(24);
-            vga_set_hardware_cursor(TEXT_CURSOR_X, TEXT_CURSOR_Y);
+            vga_set_cursor_pos_locked(row, col);
         }
     }
 
@@ -101,52 +357,56 @@ pub mod buffer {
         unsafe { TEXT_CURSOR_Y }
     }
 
-    #[no_mangle]
-    pub extern "C" fn vga_putchar(c: core::ffi::c_char) {
-        let byte = c as u8;
-        // SAFETY: Ring 0 writes stay within 80x25 VGA text buffer at 0xB8000 and CRTC ports.
-        unsafe {
-            #[cfg(target_os = "none")]
-            let buf = 0xB8000 as *mut u16;
-            if byte == b'\n' {
+    /// Applies one text-mode byte to the shadow text grid without flushing MMIO.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK`.
+    pub(super) unsafe fn raw_text_putchar(byte: u8) {
+        ensure_shadow_ready();
+        if byte == b'\n' {
+            TEXT_CURSOR_X = 0;
+            TEXT_CURSOR_Y += 1;
+        } else if byte == b'\r' {
+            TEXT_CURSOR_X = 0;
+        } else if byte == 0x08 {
+            if let Some(prev_x) = TEXT_CURSOR_X.checked_sub(1) {
+                TEXT_CURSOR_X = prev_x;
+                shadow_set_cell(
+                    TEXT_CURSOR_X as usize,
+                    TEXT_CURSOR_Y as usize,
+                    b' ',
+                    TEXT_COLOR,
+                );
+            }
+        } else {
+            shadow_set_cell(
+                TEXT_CURSOR_X as usize,
+                TEXT_CURSOR_Y as usize,
+                byte,
+                TEXT_COLOR,
+            );
+            TEXT_CURSOR_X += 1;
+            if TEXT_CURSOR_X >= 80 {
                 TEXT_CURSOR_X = 0;
                 TEXT_CURSOR_Y += 1;
-            } else if byte == b'\r' {
-                TEXT_CURSOR_X = 0;
-            } else if byte == 0x08 {
-                if let Some(prev_x) = TEXT_CURSOR_X.checked_sub(1) {
-                    TEXT_CURSOR_X = prev_x;
-                    #[cfg(target_os = "none")]
-                    {
-                        let idx = (TEXT_CURSOR_Y * 80 + TEXT_CURSOR_X) as isize;
-                        *buf.offset(idx) = ((TEXT_COLOR as u16) << 8) | (b' ' as u16);
-                    }
-                }
-            } else {
-                #[cfg(target_os = "none")]
-                {
-                    let idx = (TEXT_CURSOR_Y * 80 + TEXT_CURSOR_X) as isize;
-                    *buf.offset(idx) = ((TEXT_COLOR as u16) << 8) | (byte as u16);
-                }
-                TEXT_CURSOR_X += 1;
-                if TEXT_CURSOR_X >= 80 {
-                    TEXT_CURSOR_X = 0;
-                    TEXT_CURSOR_Y += 1;
-                }
             }
+        }
 
-            while TEXT_CURSOR_Y >= 25 {
-                #[cfg(target_os = "none")]
-                {
-                    core::ptr::copy(buf.offset(80), buf, 80 * 24);
-                    let blank = ((TEXT_COLOR as u16) << 8) | (b' ' as u16);
-                    for x in 0..80 {
-                        *buf.offset(80 * 24 + x) = blank;
-                    }
-                }
-                TEXT_CURSOR_Y -= 1;
+        while TEXT_CURSOR_Y >= 25 {
+            shadow_scroll_up_one();
+            TEXT_CURSOR_Y -= 1;
+        }
+    }
+
+    #[no_mangle]
+    pub extern "C" fn vga_putchar(c: core::ffi::c_char) {
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Ring 0 writes execute under `CONSOLE_LOCK` and stay within 80x25 bounds.
+        unsafe {
+            raw_text_putchar(c as u8);
+            if BATCH_DEPTH == 0 {
+                flush_dirty_cells();
             }
-            vga_set_hardware_cursor(TEXT_CURSOR_X, TEXT_CURSOR_Y);
         }
     }
 
@@ -158,9 +418,13 @@ pub mod buffer {
     /// of the call.
     #[no_mangle]
     pub unsafe extern "C" fn vga_print_n(str: *const core::ffi::c_char, len: u64) {
+        let _guard = CONSOLE_LOCK.lock();
         for i in 0..len {
             // SAFETY: Caller guarantees `str` is valid for `len` bytes.
-            vga_putchar(*str.offset(i as isize));
+            raw_text_putchar(*str.offset(i as isize) as u8);
+        }
+        if BATCH_DEPTH == 0 {
+            flush_dirty_cells();
         }
     }
 
@@ -169,20 +433,27 @@ pub mod buffer {
         vga_putchar(0x08 as core::ffi::c_char);
     }
 
+    /// Clears from `col` to end of current text row inside shadow grid without flushing.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK`.
+    pub(super) unsafe fn vga_clear_line_from_locked(col: u16) {
+        let start = col.min(79);
+        for x in start..80 {
+            shadow_set_cell(x as usize, TEXT_CURSOR_Y as usize, b' ', TEXT_COLOR);
+        }
+        TEXT_CURSOR_X = start;
+    }
+
     #[no_mangle]
     pub extern "C" fn vga_clear_line_from(col: u16) {
-        // SAFETY: Clamps `col` to 0..80 within 0xB8000 text row and updates Ring 0 CRTC ports.
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Clamps `col` to 0..80 and updates shadow + 0xB8000 text row under `CONSOLE_LOCK`.
         unsafe {
-            #[cfg(target_os = "none")]
-            {
-                let buf = 0xB8000 as *mut u16;
-                let blank = ((TEXT_COLOR as u16) << 8) | (b' ' as u16);
-                for x in (col.min(79))..80 {
-                    *buf.offset((TEXT_CURSOR_Y * 80 + x) as isize) = blank;
-                }
+            vga_clear_line_from_locked(col);
+            if BATCH_DEPTH == 0 {
+                flush_dirty_cells();
             }
-            TEXT_CURSOR_X = col.min(79);
-            vga_set_hardware_cursor(TEXT_CURSOR_X, TEXT_CURSOR_Y);
         }
     }
 
@@ -223,6 +494,7 @@ pub mod buffer {
             }
         }
 
+        let _guard = CONSOLE_LOCK.lock();
         // SAFETY: Runs only when `fb_active()` and `!VGA_BUSY` with valid framebuffer geometry.
         unsafe {
             if !fb_active() {
@@ -230,9 +502,20 @@ pub mod buffer {
             }
             TIMER_TICKS = TIMER_TICKS.wrapping_add(1);
             if TIMER_TICKS.is_multiple_of(500) && !VGA_BUSY {
+                ensure_shadow_ready();
                 CURSOR_BLINK_STATE = !CURSOR_BLINK_STATE;
                 hide_mouse_graphics();
-                draw_cursor(CURSOR_BLINK_STATE);
+                if CURSOR_BLINK_STATE {
+                    draw_cursor(true);
+                    LAST_DRAW_CURSOR_X = CURSOR_X;
+                    LAST_DRAW_CURSOR_Y = CURSOR_Y;
+                    LAST_DRAW_CURSOR_VISIBLE = true;
+                } else if LAST_DRAW_CURSOR_VISIBLE {
+                    restore_cursor_cell_from_presented(LAST_DRAW_CURSOR_X, LAST_DRAW_CURSOR_Y);
+                    LAST_DRAW_CURSOR_VISIBLE = false;
+                } else {
+                    draw_cursor(false);
+                }
                 show_mouse_graphics();
             }
         }
@@ -358,14 +641,48 @@ pub mod buffer {
             return;
         }
 
-        for (y, &row_byte) in glyph.iter().enumerate() {
-            let py = start_y + y as u32;
-            for x in 0..8 {
-                let px = start_x + x as u32;
-                let bit = (row_byte & (1 << (7 - x))) != 0;
-                let color = if bit { fg } else { bg };
-                *fb.offset((py * pitch_pixels + px) as isize) = color;
+        let mut row_ptr = fb.add((start_y * pitch_pixels + start_x) as usize);
+        if c == b' ' {
+            for _ in 0..16 {
+                row_ptr.add(0).write(bg);
+                row_ptr.add(1).write(bg);
+                row_ptr.add(2).write(bg);
+                row_ptr.add(3).write(bg);
+                row_ptr.add(4).write(bg);
+                row_ptr.add(5).write(bg);
+                row_ptr.add(6).write(bg);
+                row_ptr.add(7).write(bg);
+                row_ptr = row_ptr.add(pitch_pixels as usize);
             }
+            return;
+        }
+
+        for &row_byte in glyph {
+            row_ptr
+                .add(0)
+                .write(if (row_byte & 0x80) != 0 { fg } else { bg });
+            row_ptr
+                .add(1)
+                .write(if (row_byte & 0x40) != 0 { fg } else { bg });
+            row_ptr
+                .add(2)
+                .write(if (row_byte & 0x20) != 0 { fg } else { bg });
+            row_ptr
+                .add(3)
+                .write(if (row_byte & 0x10) != 0 { fg } else { bg });
+            row_ptr
+                .add(4)
+                .write(if (row_byte & 0x08) != 0 { fg } else { bg });
+            row_ptr
+                .add(5)
+                .write(if (row_byte & 0x04) != 0 { fg } else { bg });
+            row_ptr
+                .add(6)
+                .write(if (row_byte & 0x02) != 0 { fg } else { bg });
+            row_ptr
+                .add(7)
+                .write(if (row_byte & 0x01) != 0 { fg } else { bg });
+            row_ptr = row_ptr.add(pitch_pixels as usize);
         }
     }
 
@@ -398,10 +715,9 @@ pub mod buffer {
         let pitch_pixels = FRAMEBUFFER_PITCH / 4;
 
         for y in 14..16 {
-            let py = start_y + y;
-            for x in 0..8 {
-                let px = start_x + x;
-                *fb.offset((py * pitch_pixels + px) as isize) = fg;
+            let row_ptr = fb.add(((start_y + y) * pitch_pixels + start_x) as usize);
+            for x in 0..8usize {
+                row_ptr.add(x).write(fg);
             }
         }
     }
@@ -409,43 +725,37 @@ pub mod buffer {
     /// Scrolls the active graphics framebuffer up by one 16-pixel text row.
     ///
     /// # Safety
-    /// When `fb_active()` is true, `FRAMEBUFFER_HEIGHT` must be at least 16 and
-    /// `FRAMEBUFFER_ADDR` must point to a non-null writable 4-byte-aligned 32-bpp framebuffer
-    /// covering `FRAMEBUFFER_HEIGHT` rows of `FRAMEBUFFER_PITCH` bytes. Callers must also
-    /// synchronize access to `FRAMEBUFFER_*` and `ACTIVE_BG_COLOR`.
+    /// Caller must hold `CONSOLE_LOCK` and satisfy framebuffer mapping preconditions when
+    /// `fb_active()` is true.
     pub unsafe fn scroll_up() {
         if !fb_active() {
             return;
         }
-        let pitch_pixels = FRAMEBUFFER_PITCH / 4;
-        let fb = FRAMEBUFFER_ADDR as *mut u32;
-
-        let src_offset = 16 * pitch_pixels;
-        let total_pixels_to_move = (FRAMEBUFFER_HEIGHT - 16) * pitch_pixels;
-
-        core::ptr::copy(
-            fb.offset(src_offset as isize),
-            fb,
-            total_pixels_to_move as usize,
-        );
-
-        let bottom_row_start = (FRAMEBUFFER_HEIGHT - 16) * pitch_pixels;
-        let bottom_pixels = (16 * pitch_pixels) as usize;
-        let bottom_slice =
-            core::slice::from_raw_parts_mut(fb.offset(bottom_row_start as isize), bottom_pixels);
-        bottom_slice.fill(ACTIVE_BG_COLOR);
+        shadow_scroll_up_one();
+        if BATCH_DEPTH == 0 {
+            flush_dirty_cells();
+        }
     }
 
     pub fn draw_cell(row: u16, col: u16, ch: u8, fg: Color, bg: Color) {
+        let _guard = CONSOLE_LOCK.lock();
         // SAFETY: Bounds-checked 80x25 VGA cell write at 0xB8000 or mapped framebuffer draw.
         unsafe {
+            let attr = ((bg as u8 & 0x0F) << 4) | (fg as u8 & 0x0F);
+            ensure_shadow_ready();
+            if (col as usize) < SHADOW_COLS && (row as usize) < SHADOW_ROWS {
+                let idx = (row as usize) * SHADOW_COLS + (col as usize);
+                SHADOW_CH[idx] = ch;
+                SHADOW_ATTR[idx] = attr;
+                PRESENTED_CH[idx] = ch;
+                PRESENTED_ATTR[idx] = attr;
+            }
             if fb_active() {
                 draw_char(ch, col as u32, row as u32, fg.to_rgb(), bg.to_rgb());
             } else if row < 25 && col < 80 {
                 #[cfg(target_os = "none")]
                 {
                     let buf = 0xB8000 as *mut u16;
-                    let attr = ((bg as u8 & 0x0F) << 4) | (fg as u8 & 0x0F);
                     let val = ((attr as u16) << 8) | (ch as u16);
                     core::ptr::write_volatile(buf.add((row * 80 + col) as usize), val);
                 }
@@ -459,17 +769,16 @@ pub mod buffer {
 
     #[no_mangle]
     pub extern "C" fn vga_draw_mouse(x: u16, y: u16) {
-        // SAFETY: Sets `VGA_BUSY` guard and draws graphics cursor only when `fb_active()` holds.
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Sets `VGA_BUSY` guard and draws graphics cursor under `CONSOLE_LOCK`.
         unsafe {
             VGA_BUSY = true;
             if fb_active() {
                 hide_mouse_graphics();
-                draw_cursor(false);
                 MOUSE_X = x as u32;
                 MOUSE_Y = y as u32;
                 MOUSE_VISIBLE = true;
-                show_mouse_graphics();
-                draw_cursor(CURSOR_BLINK_STATE);
+                draw_mouse_graphics(MOUSE_X, MOUSE_Y);
             } else {
                 vga_draw_mouse_text(x, y);
             }
@@ -479,16 +788,15 @@ pub mod buffer {
 
     #[no_mangle]
     pub extern "C" fn vga_clear_mouse(x: u16, y: u16) {
-        // SAFETY: Sets `VGA_BUSY` guard and clears graphics cursor only when `fb_active()` holds.
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Sets `VGA_BUSY` guard and restores pixels under `CONSOLE_LOCK`.
         unsafe {
             VGA_BUSY = true;
             if fb_active() {
                 hide_mouse_graphics();
-                draw_cursor(false);
                 if MOUSE_VISIBLE && MOUSE_X == x as u32 && MOUSE_Y == y as u32 {
                     MOUSE_VISIBLE = false;
                 }
-                draw_cursor(CURSOR_BLINK_STATE);
             } else {
                 vga_clear_mouse_text(x, y);
             }
@@ -515,60 +823,114 @@ pub mod pipe {
 
 pub mod print {
     use super::buffer::{
-        draw_char, draw_cursor, fb_active, hide_mouse_graphics, scroll_up, show_mouse_graphics,
-        vga_backspace, vga_clear_line_from, vga_get_cursor_col, vga_get_cursor_row, vga_init,
-        vga_putchar, vga_set_color, vga_set_cursor_pos, ACTIVE_BG_COLOR, ACTIVE_FG_COLOR,
-        FRAMEBUFFER_ADDR, FRAMEBUFFER_HEIGHT, FRAMEBUFFER_PITCH, FRAMEBUFFER_WIDTH, VGA_BUSY,
+        ensure_shadow_ready, fb_active, flush_dirty_cells, raw_text_putchar, shadow_reset_clean,
+        shadow_scroll_up_one, shadow_set_cell, vga_clear_line_from_locked, vga_init_locked,
+        vga_set_cursor_pos_locked, ACTIVE_BG_COLOR, ACTIVE_FG_COLOR, BATCH_DEPTH, CONSOLE_LOCK,
+        FRAMEBUFFER_ADDR, FRAMEBUFFER_HEIGHT, FRAMEBUFFER_PITCH, FRAMEBUFFER_WIDTH,
+        MAX_SHADOW_COLS, MAX_SHADOW_ROWS, TEXT_COLOR, VGA_BUSY,
     };
     use super::pipe::{REDIRECT_BUFFER, REDIRECT_LEN, REDIRECT_TO_FILE};
-    use crate::vga::color::Color;
+    use crate::vga::color::{Color, PALETTE_RGB};
     use crate::vga::cursor::{CURSOR_BLINK_STATE, CURSOR_X, CURSOR_Y};
 
-    pub fn init() {
-        // SAFETY: Sets `VGA_BUSY` guard and clears mapped framebuffer within bounds.
-        unsafe {
-            VGA_BUSY = true;
-            CURSOR_BLINK_STATE = true;
-            if fb_active() {
-                hide_mouse_graphics();
-                draw_cursor(false);
-                CURSOR_X = 0;
-                CURSOR_Y = 0;
+    /// RAII batch guard deferring console VRAM/MMIO flushes until dropped.
+    pub struct BatchGuard;
 
-                let fb = FRAMEBUFFER_ADDR as *mut u32;
-                let pitch_pixels = FRAMEBUFFER_PITCH / 4;
-                let total_pixels = FRAMEBUFFER_HEIGHT * pitch_pixels;
-                for i in 0..total_pixels {
-                    *fb.offset(i as isize) = ACTIVE_BG_COLOR;
-                }
-                draw_cursor(true);
-                show_mouse_graphics();
-            } else {
-                vga_init();
+    impl Drop for BatchGuard {
+        fn drop(&mut self) {
+            end_batch();
+        }
+    }
+
+    /// Defers display blitting until a matching [`end_batch`] call completes.
+    pub fn begin_batch() {
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Modifies scalar `BATCH_DEPTH` under `CONSOLE_LOCK`.
+        unsafe {
+            BATCH_DEPTH = BATCH_DEPTH.saturating_add(1);
+        }
+    }
+
+    /// Decrements batch nesting depth and flushes dirty shadow cells when returning to zero.
+    pub fn end_batch() {
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Decrements `BATCH_DEPTH` and flushes under `CONSOLE_LOCK`.
+        unsafe {
+            BATCH_DEPTH = BATCH_DEPTH.saturating_sub(1);
+            if BATCH_DEPTH == 0 {
+                VGA_BUSY = true;
+                flush_dirty_cells();
+                VGA_BUSY = false;
             }
-            VGA_BUSY = false;
+        }
+    }
+
+    /// Executes `f` while batching all console mutations into a single display flush.
+    pub fn with_batch<F: FnOnce() -> R, R>(f: F) -> R {
+        begin_batch();
+        let _batch_guard = BatchGuard;
+        f()
+    }
+
+    /// Clears the display and resets cursor/shadow state without acquiring `CONSOLE_LOCK`.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK`.
+    unsafe fn raw_init() {
+        VGA_BUSY = true;
+        CURSOR_BLINK_STATE = true;
+        if fb_active() {
+            super::buffer::hide_mouse_graphics();
+            CURSOR_X = 0;
+            CURSOR_Y = 0;
+
+            let fb = FRAMEBUFFER_ADDR as *mut u32;
+            let pitch_pixels = FRAMEBUFFER_PITCH / 4;
+            let total_pixels = (FRAMEBUFFER_HEIGHT * pitch_pixels) as usize;
+            core::slice::from_raw_parts_mut(fb, total_pixels).fill(ACTIVE_BG_COLOR);
+            shadow_reset_clean();
+            super::buffer::draw_cursor(true);
+            super::buffer::show_mouse_graphics();
+        } else {
+            vga_init_locked();
+        }
+        VGA_BUSY = false;
+    }
+
+    pub fn init() {
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Executes full screen clear under `CONSOLE_LOCK`.
+        unsafe {
+            raw_init();
+        }
+    }
+
+    /// Updates cursor coordinates inside `CONSOLE_LOCK` without flushing if batched.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK`.
+    unsafe fn raw_set_cursor_pos(row: u16, col: u16) {
+        CURSOR_BLINK_STATE = true;
+        if fb_active() {
+            let max_rows = (FRAMEBUFFER_HEIGHT / 16).clamp(1, MAX_SHADOW_ROWS as u32);
+            let max_cols = (FRAMEBUFFER_WIDTH / 8).clamp(1, MAX_SHADOW_COLS as u32);
+            CURSOR_Y = (row as u32).min(max_rows - 1);
+            CURSOR_X = (col as u32).min(max_cols - 1);
+            if BATCH_DEPTH == 0 {
+                VGA_BUSY = true;
+                flush_dirty_cells();
+                VGA_BUSY = false;
+            }
+        } else {
+            vga_set_cursor_pos_locked(row, col);
         }
     }
 
     pub fn set_cursor_pos(row: u16, col: u16) {
-        // SAFETY: Sets `VGA_BUSY` guard and clamps framebuffer cursor row via `scroll_up()`.
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Updates cursor coordinates under `CONSOLE_LOCK`.
         unsafe {
-            VGA_BUSY = true;
-            CURSOR_BLINK_STATE = true;
-            if fb_active() {
-                hide_mouse_graphics();
-                draw_cursor(false);
-                let max_rows = (FRAMEBUFFER_HEIGHT / 16).max(1);
-                let max_cols = (FRAMEBUFFER_WIDTH / 8).max(1);
-                CURSOR_Y = (row as u32).min(max_rows - 1);
-                CURSOR_X = (col as u32).min(max_cols - 1);
-
-                draw_cursor(true);
-                show_mouse_graphics();
-            } else {
-                vga_set_cursor_pos(row, col);
-            }
-            VGA_BUSY = false;
+            raw_set_cursor_pos(row, col);
         }
     }
 
@@ -578,7 +940,7 @@ pub mod print {
             if fb_active() {
                 CURSOR_X as u16
             } else {
-                vga_get_cursor_col()
+                super::buffer::vga_get_cursor_col()
             }
         }
     }
@@ -589,7 +951,7 @@ pub mod print {
             if fb_active() {
                 CURSOR_Y as u16
             } else {
-                vga_get_cursor_row()
+                super::buffer::vga_get_cursor_row()
             }
         }
     }
@@ -617,44 +979,60 @@ pub mod print {
     }
 
     pub fn backspace() {
-        // SAFETY: Sets `VGA_BUSY` guard and updates cursor within valid framebuffer bounds.
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Sets `VGA_BUSY` guard and updates shadow grid under `CONSOLE_LOCK`.
         unsafe {
             VGA_BUSY = true;
             CURSOR_BLINK_STATE = true;
             if fb_active() {
-                hide_mouse_graphics();
-                draw_cursor(false);
                 if CURSOR_X > 0 {
                     CURSOR_X -= 1;
-                    draw_char(b' ', CURSOR_X, CURSOR_Y, ACTIVE_FG_COLOR, ACTIVE_BG_COLOR);
+                    shadow_set_cell(CURSOR_X as usize, CURSOR_Y as usize, b' ', TEXT_COLOR);
                 }
-                draw_cursor(true);
-                show_mouse_graphics();
+                if BATCH_DEPTH == 0 {
+                    flush_dirty_cells();
+                }
             } else {
-                vga_backspace();
+                raw_text_putchar(0x08);
+                if BATCH_DEPTH == 0 {
+                    flush_dirty_cells();
+                }
             }
             VGA_BUSY = false;
         }
     }
 
-    pub fn clear_line_from(col: u16) {
-        // SAFETY: Sets `VGA_BUSY` guard and clears cells up to `FRAMEBUFFER_WIDTH / 8`.
-        unsafe {
-            VGA_BUSY = true;
-            CURSOR_BLINK_STATE = true;
-            if fb_active() {
-                hide_mouse_graphics();
-                draw_cursor(false);
-                let max_cols = FRAMEBUFFER_WIDTH / 8;
-                for x in (col as u32)..max_cols {
-                    draw_char(b' ', x, CURSOR_Y, ACTIVE_FG_COLOR, ACTIVE_BG_COLOR);
-                }
-                draw_cursor(true);
-                show_mouse_graphics();
-            } else {
-                vga_clear_line_from(col);
+    /// Clears from `col` to end of active row inside `CONSOLE_LOCK`.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK`.
+    unsafe fn raw_clear_line_from(col: u16) {
+        CURSOR_BLINK_STATE = true;
+        if fb_active() {
+            let max_cols = (FRAMEBUFFER_WIDTH / 8).min(MAX_SHADOW_COLS as u32);
+            for x in (col as u32)..max_cols {
+                shadow_set_cell(x as usize, CURSOR_Y as usize, b' ', TEXT_COLOR);
             }
-            VGA_BUSY = false;
+            if BATCH_DEPTH == 0 {
+                VGA_BUSY = true;
+                flush_dirty_cells();
+                VGA_BUSY = false;
+            }
+        } else {
+            vga_clear_line_from_locked(col);
+            if BATCH_DEPTH == 0 {
+                VGA_BUSY = true;
+                flush_dirty_cells();
+                VGA_BUSY = false;
+            }
+        }
+    }
+
+    pub fn clear_line_from(col: u16) {
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Clears line cells under `CONSOLE_LOCK`.
+        unsafe {
+            raw_clear_line_from(col);
         }
     }
 
@@ -664,160 +1042,182 @@ pub mod print {
     static mut ANSI_HAS_PARAM: bool = false;
     static mut ANSI_PARAM_IDX: u8 = 0;
 
-    fn handle_ansi_byte(c: u8) -> bool {
-        // SAFETY: Serialized console output path mutates scalar ANSI parser state without aliasing.
-        unsafe {
-            match ANSI_STATE {
-                0 => {
-                    if c == 0x1B {
-                        ANSI_STATE = 1;
-                        ANSI_PARAM_0 = 0;
-                        ANSI_PARAM_1 = 0;
-                        ANSI_HAS_PARAM = false;
-                        ANSI_PARAM_IDX = 0;
-                        true
-                    } else {
-                        false
-                    }
-                }
-                1 => {
-                    if c == b'[' {
-                        ANSI_STATE = 2;
-                    } else if c == b'c' {
-                        ANSI_STATE = 0;
-                        init();
-                    } else {
-                        ANSI_STATE = 0;
-                    }
+    /// Parses one ANSI escape byte inside `CONSOLE_LOCK`.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK`.
+    unsafe fn handle_ansi_byte_locked(c: u8) -> bool {
+        match ANSI_STATE {
+            0 => {
+                if c == 0x1B {
+                    ANSI_STATE = 1;
+                    ANSI_PARAM_0 = 0;
+                    ANSI_PARAM_1 = 0;
+                    ANSI_HAS_PARAM = false;
+                    ANSI_PARAM_IDX = 0;
                     true
-                }
-                2 => {
-                    if c.is_ascii_digit() {
-                        ANSI_HAS_PARAM = true;
-                        if ANSI_PARAM_IDX == 0 {
-                            ANSI_PARAM_0 = ANSI_PARAM_0
-                                .saturating_mul(10)
-                                .saturating_add((c - b'0') as u16);
-                        } else {
-                            ANSI_PARAM_1 = ANSI_PARAM_1
-                                .saturating_mul(10)
-                                .saturating_add((c - b'0') as u16);
-                        }
-                    } else if c == b';' {
-                        ANSI_PARAM_IDX = 1;
-                    } else if c == b'?' {
-                        // DEC private mode prefix
-                    } else if (0x40..=0x7E).contains(&c) {
-                        ANSI_STATE = 0;
-                        match c {
-                            b'J' => {
-                                init();
-                            }
-                            b'H' | b'f' => {
-                                let row = if ANSI_HAS_PARAM && ANSI_PARAM_0 > 0 {
-                                    ANSI_PARAM_0 - 1
-                                } else {
-                                    0
-                                };
-                                let col = if ANSI_PARAM_IDX > 0 && ANSI_PARAM_1 > 0 {
-                                    ANSI_PARAM_1 - 1
-                                } else {
-                                    0
-                                };
-                                set_cursor_pos(row, col);
-                            }
-                            b'K' => {
-                                if ANSI_PARAM_0 == 2 {
-                                    clear_line_from(0);
-                                } else {
-                                    clear_line_from(get_cursor_col());
-                                }
-                            }
-                            b'm' => {
-                                let code = if ANSI_HAS_PARAM { ANSI_PARAM_0 } else { 0 };
-                                match code {
-                                    0 | 1 | 37 | 39 | 97 => set_color(Color::White, Color::Black),
-                                    30 => set_color(Color::Black, Color::Black),
-                                    31 | 91 => set_color(Color::LightRed, Color::Black),
-                                    32 | 92 => set_color(Color::LightGreen, Color::Black),
-                                    33 | 93 => set_color(Color::Yellow, Color::Black),
-                                    34 | 94 => set_color(Color::LightBlue, Color::Black),
-                                    35 | 95 => set_color(Color::LightMagenta, Color::Black),
-                                    36 | 96 => set_color(Color::LightCyan, Color::Black),
-                                    90 => set_color(Color::DarkGrey, Color::Black),
-                                    _ => {}
-                                }
-                            }
-                            _ => {}
-                        }
-                    } else {
-                        ANSI_STATE = 0;
-                    }
-                    true
-                }
-                _ => {
-                    ANSI_STATE = 0;
+                } else {
                     false
                 }
+            }
+            1 => {
+                if c == b'[' {
+                    ANSI_STATE = 2;
+                } else if c == b'c' {
+                    ANSI_STATE = 0;
+                    raw_init();
+                } else {
+                    ANSI_STATE = 0;
+                }
+                true
+            }
+            2 => {
+                if c.is_ascii_digit() {
+                    ANSI_HAS_PARAM = true;
+                    if ANSI_PARAM_IDX == 0 {
+                        ANSI_PARAM_0 = ANSI_PARAM_0
+                            .saturating_mul(10)
+                            .saturating_add((c - b'0') as u16);
+                    } else {
+                        ANSI_PARAM_1 = ANSI_PARAM_1
+                            .saturating_mul(10)
+                            .saturating_add((c - b'0') as u16);
+                    }
+                } else if c == b';' {
+                    ANSI_PARAM_IDX = 1;
+                } else if c == b'?' {
+                    // DEC private mode prefix
+                } else if (0x40..=0x7E).contains(&c) {
+                    ANSI_STATE = 0;
+                    match c {
+                        b'J' => {
+                            raw_init();
+                        }
+                        b'H' | b'f' => {
+                            let row = if ANSI_HAS_PARAM && ANSI_PARAM_0 > 0 {
+                                ANSI_PARAM_0 - 1
+                            } else {
+                                0
+                            };
+                            let col = if ANSI_PARAM_IDX > 0 && ANSI_PARAM_1 > 0 {
+                                ANSI_PARAM_1 - 1
+                            } else {
+                                0
+                            };
+                            raw_set_cursor_pos(row, col);
+                        }
+                        b'K' => {
+                            let col = if ANSI_PARAM_0 == 2 {
+                                0
+                            } else if fb_active() {
+                                CURSOR_X as u16
+                            } else {
+                                super::buffer::TEXT_CURSOR_X
+                            };
+                            raw_clear_line_from(col);
+                        }
+                        b'm' => {
+                            let code = if ANSI_HAS_PARAM { ANSI_PARAM_0 } else { 0 };
+                            match code {
+                                0 | 1 | 37 | 39 | 97 => raw_set_color(Color::White, Color::Black),
+                                30 => raw_set_color(Color::Black, Color::Black),
+                                31 | 91 => raw_set_color(Color::LightRed, Color::Black),
+                                32 | 92 => raw_set_color(Color::LightGreen, Color::Black),
+                                33 | 93 => raw_set_color(Color::Yellow, Color::Black),
+                                34 | 94 => raw_set_color(Color::LightBlue, Color::Black),
+                                35 | 95 => raw_set_color(Color::LightMagenta, Color::Black),
+                                36 | 96 => raw_set_color(Color::LightCyan, Color::Black),
+                                90 => raw_set_color(Color::DarkGrey, Color::Black),
+                                _ => {}
+                            }
+                        }
+                        _ => {}
+                    }
+                } else {
+                    ANSI_STATE = 0;
+                }
+                true
+            }
+            _ => {
+                ANSI_STATE = 0;
+                false
             }
         }
     }
 
-    pub fn putchar(c: u8) {
-        if handle_ansi_byte(c) {
+    /// Writes one byte to the in-RAM shadow text grid without flushing to VRAM/MMIO.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK`.
+    #[inline(always)]
+    unsafe fn raw_putchar(c: u8) {
+        if handle_ansi_byte_locked(c) {
             return;
         }
-        // SAFETY: Sets `VGA_BUSY`, bounds-checks `REDIRECT_BUFFER` (< 4096) and scrolls in bounds.
-        unsafe {
-            VGA_BUSY = true;
-            CURSOR_BLINK_STATE = true;
-            if REDIRECT_TO_FILE {
-                if REDIRECT_LEN < 4096 {
-                    REDIRECT_BUFFER[REDIRECT_LEN] = c;
-                    REDIRECT_LEN += 1;
-                }
-            } else if fb_active() {
-                hide_mouse_graphics();
-                draw_cursor(false);
+        CURSOR_BLINK_STATE = true;
+        if REDIRECT_TO_FILE {
+            if REDIRECT_LEN < 4096 {
+                REDIRECT_BUFFER[REDIRECT_LEN] = c;
+                REDIRECT_LEN += 1;
+            }
+        } else if fb_active() {
+            ensure_shadow_ready();
+            let max_cols = (FRAMEBUFFER_WIDTH / 8).clamp(1, MAX_SHADOW_COLS as u32);
+            let max_rows = (FRAMEBUFFER_HEIGHT / 16).clamp(1, MAX_SHADOW_ROWS as u32);
 
-                if c == b'\n' {
+            if c == b'\n' {
+                CURSOR_X = 0;
+                CURSOR_Y += 1;
+            } else if c == b'\r' {
+                CURSOR_X = 0;
+            } else if c == 0x08 {
+                if CURSOR_X > 0 {
+                    CURSOR_X -= 1;
+                    shadow_set_cell(CURSOR_X as usize, CURSOR_Y as usize, b' ', TEXT_COLOR);
+                }
+            } else {
+                shadow_set_cell(CURSOR_X as usize, CURSOR_Y as usize, c, TEXT_COLOR);
+                CURSOR_X += 1;
+                if CURSOR_X >= max_cols {
                     CURSOR_X = 0;
                     CURSOR_Y += 1;
-                } else if c == b'\r' {
-                    CURSOR_X = 0;
-                } else if c == 0x08 {
-                    if CURSOR_X > 0 {
-                        CURSOR_X -= 1;
-                        draw_char(b' ', CURSOR_X, CURSOR_Y, ACTIVE_FG_COLOR, ACTIVE_BG_COLOR);
-                    }
-                } else {
-                    draw_char(c, CURSOR_X, CURSOR_Y, ACTIVE_FG_COLOR, ACTIVE_BG_COLOR);
-                    CURSOR_X += 1;
-                    let max_cols = FRAMEBUFFER_WIDTH / 8;
-                    if CURSOR_X >= max_cols {
-                        CURSOR_X = 0;
-                        CURSOR_Y += 1;
-                    }
                 }
+            }
 
-                let max_rows = FRAMEBUFFER_HEIGHT / 16;
-                while CURSOR_Y >= max_rows {
-                    scroll_up();
-                    CURSOR_Y -= 1;
-                }
+            while CURSOR_Y >= max_rows {
+                shadow_scroll_up_one();
+                CURSOR_Y -= 1;
+            }
+        } else {
+            raw_text_putchar(c);
+        }
+    }
 
-                draw_cursor(true);
-                show_mouse_graphics();
-            } else {
-                vga_putchar(c as core::ffi::c_char);
+    pub fn putchar(c: u8) {
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Updates shadow console grid and flushes dirty cells under `CONSOLE_LOCK`.
+        unsafe {
+            VGA_BUSY = true;
+            raw_putchar(c);
+            if BATCH_DEPTH == 0 && !REDIRECT_TO_FILE {
+                flush_dirty_cells();
             }
             VGA_BUSY = false;
         }
     }
 
     pub fn print(s: &[u8]) {
-        for &c in s {
-            putchar(c);
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Batches the full slice `s` in RAM before one dirty-cell flush under `CONSOLE_LOCK`.
+        unsafe {
+            VGA_BUSY = true;
+            for &c in s {
+                raw_putchar(c);
+            }
+            if BATCH_DEPTH == 0 && !REDIRECT_TO_FILE {
+                flush_dirty_cells();
+            }
+            VGA_BUSY = false;
         }
     }
 
@@ -857,15 +1257,20 @@ pub mod print {
         print(&buf[i..]);
     }
 
+    #[inline(always)]
+    unsafe fn raw_set_color(fg: Color, bg: Color) {
+        let fg_idx = fg as u8 & 0x0F;
+        let bg_idx = bg as u8 & 0x0F;
+        TEXT_COLOR = (bg_idx << 4) | fg_idx;
+        ACTIVE_FG_COLOR = PALETTE_RGB[fg_idx as usize];
+        ACTIVE_BG_COLOR = PALETTE_RGB[bg_idx as usize];
+    }
+
     pub fn set_color(fg: Color, bg: Color) {
-        // SAFETY: Updates scalar console color statics in serialized VGA output context.
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: Updates scalar console color statics under `CONSOLE_LOCK`.
         unsafe {
-            if fb_active() {
-                ACTIVE_FG_COLOR = fg.to_rgb();
-                ACTIVE_BG_COLOR = bg.to_rgb();
-            } else {
-                vga_set_color(fg as u8, bg as u8);
-            }
+            raw_set_color(fg, bg);
         }
     }
 
@@ -988,5 +1393,39 @@ mod tests {
         super::print::print_str("\x1b[31mRed\x1b[0mWhite");
         super::print::print_str("\x1b[32mGreen\x1b[39mDefault");
         super::print::print_str("\x1b[97mBrightWhite\x1b[mReset");
+    }
+
+    #[test]
+    fn test_shadow_grid_scroll_and_batch_diff() {
+        super::print::init();
+        super::print::set_color(Color::LightGreen, Color::Black);
+        super::print::with_batch(|| {
+            for row in 0..30u64 {
+                super::print::print_str("line-");
+                super::print::print_u64(row);
+                super::print::print_str("\n");
+            }
+        });
+
+        // SAFETY: Host unit test reads static shadow arrays after batch flush completes.
+        unsafe {
+            let cols = *core::ptr::addr_of!(super::buffer::SHADOW_COLS);
+            let depth = *core::ptr::addr_of!(super::buffer::BATCH_DEPTH);
+            let dirty_min = *core::ptr::addr_of!(super::buffer::DIRTY_MIN_ROW);
+            assert_eq!(cols, 80);
+            assert_eq!(depth, 0);
+            assert_eq!(dirty_min, usize::MAX);
+            // Row 0 now contains "line-6" after scrolling 25-row screen across 30 lines
+            let mut shadow_head = [0u8; 6];
+            let mut presented_head = [0u8; 6];
+            for (i, slot) in shadow_head.iter_mut().enumerate() {
+                *slot = (*core::ptr::addr_of!(super::buffer::SHADOW_CH))[i];
+                presented_head[i] = (*core::ptr::addr_of!(super::buffer::PRESENTED_CH))[i];
+            }
+            assert_eq!(&shadow_head, b"line-6");
+            assert_eq!(&presented_head, b"line-6");
+        }
+        super::print::set_color(Color::White, Color::Black);
+        super::print::init();
     }
 }

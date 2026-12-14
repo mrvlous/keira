@@ -35,27 +35,29 @@ pub mod types {
         White = 15,
     }
 
+    pub const PALETTE_RGB: [u32; 16] = [
+        0x000000, // Black
+        0x0000AA, // Blue
+        0x00AA00, // Green
+        0x00AAAA, // Cyan
+        0xAA0000, // Red
+        0xAA00AA, // Magenta
+        0xAA5500, // Brown
+        0xAAAAAA, // LightGrey
+        0x555555, // DarkGrey
+        0x5555FF, // LightBlue
+        0x55FF55, // LightGreen
+        0x55FFFF, // LightCyan
+        0xFF5555, // LightRed
+        0xFF55FF, // LightMagenta
+        0xFFFF55, // Yellow
+        0xFFFFFF, // White
+    ];
+
     impl Color {
         /// Converts a VGA 16-color palette index to 32-bpp RGB integer representation.
         pub const fn to_rgb(self) -> u32 {
-            match self {
-                Color::Black => 0x000000,
-                Color::Blue => 0x0000AA,
-                Color::Green => 0x00AA00,
-                Color::Cyan => 0x00AAAA,
-                Color::Red => 0xAA0000,
-                Color::Magenta => 0xAA00AA,
-                Color::Brown => 0xAA5500,
-                Color::LightGrey => 0xAAAAAA,
-                Color::DarkGrey => 0x555555,
-                Color::LightBlue => 0x5555FF,
-                Color::LightGreen => 0x55FF55,
-                Color::LightCyan => 0x55FFFF,
-                Color::LightRed => 0xFF5555,
-                Color::LightMagenta => 0xFF55FF,
-                Color::Yellow => 0xFFFF55,
-                Color::White => 0xFFFFFF,
-            }
+            PALETTE_RGB[self as usize]
         }
     }
 }
