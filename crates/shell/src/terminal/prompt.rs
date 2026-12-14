@@ -22,35 +22,37 @@ pub mod display {
 
     /// Print the kernel monitor shell prompt and record cursor position.
     pub fn print_prompt() {
-        // SAFETY: Runs in supervisor terminal context with exclusive access to prompt
-        // cursor globals; `HOSTNAME_LEN` and `SHELL_PATH_LEN` are clamped to bounds.
-        unsafe {
-            vga::set_color(vga::Color::White, vga::Color::Black);
-            vga::print_str("ring0@");
-            let hlen = core::cmp::min(HOSTNAME_LEN, 32);
-            if let Ok(hostname_str) = core::str::from_utf8(&HOSTNAME[..hlen]) {
-                vga::print_str(hostname_str);
-            } else {
-                vga::print_str("keira");
+        vga::with_batch(|| {
+            // SAFETY: Runs in supervisor terminal context with exclusive access to prompt
+            // cursor globals; `HOSTNAME_LEN` and `SHELL_PATH_LEN` are clamped to bounds.
+            unsafe {
+                vga::set_color(vga::Color::White, vga::Color::Black);
+                vga::print_str("ring0@");
+                let hlen = core::cmp::min(HOSTNAME_LEN, 32);
+                if let Ok(hostname_str) = core::str::from_utf8(&HOSTNAME[..hlen]) {
+                    vga::print_str(hostname_str);
+                } else {
+                    vga::print_str("keira");
+                }
+                vga::print_str(":");
+
+                let plen = core::cmp::min(SHELL_PATH_LEN, 80);
+                let current_path = core::str::from_utf8(&SHELL_PATH[..plen]).unwrap_or_default();
+
+                if current_path.is_empty() {
+                    vga::print_str("/");
+                } else {
+                    vga::print_str("/");
+                    vga::print_str(current_path);
+                }
+
+                vga::print_str("# ");
+                vga::set_color(vga::Color::White, vga::Color::Black);
+
+                PROMPT_COL = vga::get_cursor_col();
+                PROMPT_ROW = vga::get_cursor_row();
             }
-            vga::print_str(":");
-
-            let plen = core::cmp::min(SHELL_PATH_LEN, 80);
-            let current_path = core::str::from_utf8(&SHELL_PATH[..plen]).unwrap_or_default();
-
-            if current_path.is_empty() {
-                vga::print_str("/");
-            } else {
-                vga::print_str("/");
-                vga::print_str(current_path);
-            }
-
-            vga::print_str("# ");
-            vga::set_color(vga::Color::White, vga::Color::Black);
-
-            PROMPT_COL = vga::get_cursor_col();
-            PROMPT_ROW = vga::get_cursor_row();
-        }
+        });
     }
 }
 
