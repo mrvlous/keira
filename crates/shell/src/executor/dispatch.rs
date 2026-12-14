@@ -160,7 +160,32 @@ pub mod router {
         // PATH resolution: strip /bin/ prefix if present
         let command = raw_command.strip_prefix("/bin/").unwrap_or(raw_command);
 
-        match command {
+        if matches!(command, "run" | "sh") {
+            match command {
+                "run" => crate::cmds::run::run(&mut parts),
+                "sh" => {
+                    let sh_path = if keira_fs::vfs::exists("/bin/sh") {
+                        "/bin/sh"
+                    } else {
+                        vga::set_color(vga::Color::LightRed, vga::Color::Black);
+                        vga::print_str("sh: executable not found in /bin\n");
+                        vga::set_color(vga::Color::White, vga::Color::Black);
+                        return;
+                    };
+
+                    // SAFETY: Supervisor exclusively owns TASKS[0] while run_user_program
+                    // maps `/bin/sh` into Ring 3 userland and restores supervisor state.
+                    unsafe {
+                        let _ = crate::cmds::proc::task::run::run_user_program(sh_path, &[sh_path]);
+                    }
+                }
+                _ => unreachable!(),
+            }
+            return;
+        }
+
+        // Batch all synchronous Ring 0 commands so multi-line outputs scroll in RAM and blit once.
+        vga::with_batch(|| match command {
             "system" => crate::cmds::sys::system::run(&mut parts),
             "cpu" => crate::cmds::cpu::run(&mut parts),
             "smp" => crate::cmds::smp::run(&mut parts),
@@ -197,23 +222,6 @@ pub mod router {
             "workqueue" | "kworker" => crate::cmds::sys::info::workqueue::run(&mut parts),
             "pollinfo" | "poll" => crate::cmds::sys::info::pollinfo::run(&mut parts),
             "selectinfo" | "select" => crate::cmds::sys::info::selectinfo::run(&mut parts),
-            "run" => crate::cmds::run::run(&mut parts),
-            "sh" => {
-                let sh_path = if keira_fs::vfs::exists("/bin/sh") {
-                    "/bin/sh"
-                } else {
-                    vga::set_color(vga::Color::LightRed, vga::Color::Black);
-                    vga::print_str("sh: executable not found in /bin\n");
-                    vga::set_color(vga::Color::White, vga::Color::Black);
-                    return;
-                };
-
-                // SAFETY: Supervisor exclusively owns TASKS[0] while run_user_program
-                // maps `/bin/sh` into Ring 3 userland and restores supervisor state.
-                unsafe {
-                    let _ = crate::cmds::proc::task::run::run_user_program(sh_path, &[sh_path]);
-                }
-            }
             "reset" | "reboot" => crate::cmds::reset::run(&mut parts),
             "power" | "poweroff" | "shutdown" => crate::cmds::power::run(&mut parts),
             "help" => crate::cmds::help::run(&mut parts),
@@ -260,7 +268,7 @@ pub mod router {
                     vga::set_color(vga::Color::White, vga::Color::Black);
                 }
             }
-        }
+        });
     }
 }
 

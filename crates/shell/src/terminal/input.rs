@@ -131,6 +131,7 @@ pub mod keyboard {
                         BUFFER_LEN = 0;
                     }
                 }
+                0x80..=0x8F => {}
                 _ => {
                     if BUFFER_LEN < BUFFER_SIZE - 1 {
                         INPUT_BUFFER[BUFFER_LEN] = c;
