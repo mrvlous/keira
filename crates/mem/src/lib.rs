@@ -70,10 +70,10 @@ pub use vmm::{
     sys_munmap_ext, total_active_vmas, translate_pte_to_phys, unmap_huge_2m_page, unmap_page,
     validate_virt_addr_range, verify_vma_pte_invariants, vmm_get_cow_stats, vmm_get_fault_stats,
     FileReadHook, FileSyncHook, Vma, GB_1_IDENTITY_MAP, MAP_SHARED, MAX_VMAS, MS_ASYNC,
-    MS_INVALIDATE, MS_SYNC, PAGE_ACCESSED, PAGE_COW, PAGE_DIRTY, PAGE_HUGE, PAGE_NO_EXECUTE,
-    PAGE_PRESENT, PAGE_USER, PAGE_WRITABLE, PROT_EXEC, PROT_NONE, PROT_READ, PROT_WRITE,
-    PTE_ADDR_MASK, PTE_ADDR_MASK_1G, PTE_ADDR_MASK_2M, PTE_ADDR_MASK_4K, USER_MAX_VADDR,
-    USER_MIN_VADDR,
+    MS_INVALIDATE, MS_SYNC, PAGE_ACCESSED, PAGE_COW, PAGE_DIRTY, PAGE_HUGE, PAGE_NO_CACHE,
+    PAGE_NO_EXECUTE, PAGE_PRESENT, PAGE_USER, PAGE_WRITABLE, PAGE_WRITE_THROUGH, PROT_EXEC,
+    PROT_NONE, PROT_READ, PROT_WRITE, PTE_ADDR_MASK, PTE_ADDR_MASK_1G, PTE_ADDR_MASK_2M,
+    PTE_ADDR_MASK_4K, USER_MAX_VADDR, USER_MIN_VADDR,
 };
 
 /// Initializes early physical and virtual memory subsystems from Multiboot2 descriptors.

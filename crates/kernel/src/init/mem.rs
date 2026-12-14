@@ -57,16 +57,22 @@ pub unsafe fn init_memory(multiboot_info_ptr: usize, initrd_end: u64) {
         keira_mem::heap_init(heap_start_addr as *mut u8, heap_size);
     }
 
+    let pat_wc = keira_arch::cpu::enable_pat_write_combining();
     let fb_addr = vga::FRAMEBUFFER_ADDR;
     let fb_pitch = vga::FRAMEBUFFER_PITCH;
     let fb_height = vga::FRAMEBUFFER_HEIGHT;
     if fb_addr != 0 {
+        let fb_flags = if pat_wc {
+            vmm::PAGE_WRITABLE | vmm::PAGE_WRITE_THROUGH
+        } else {
+            vmm::PAGE_WRITABLE
+        };
         let fb_size = fb_height as u64 * fb_pitch as u64;
         let page_count = fb_size.div_ceil(4096);
         for i in 0..page_count {
             let offset = i * 4096;
             let phys = fb_addr + offset;
-            let _ = vmm::map_page(phys, phys, vmm::PAGE_WRITABLE);
+            let _ = vmm::map_page(phys, phys, fb_flags);
         }
         let fb_width = vga::FRAMEBUFFER_WIDTH;
         ps2_mouse::set_resolution(fb_width as i32, fb_height as i32);
