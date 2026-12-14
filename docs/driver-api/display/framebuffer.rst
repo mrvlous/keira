@@ -15,3 +15,5 @@ Framebuffer Characteristics
 * **Direct Linear Mapping**: Writes directly to the physical framebuffer base ``FB_ADDR`` configured via ``set_resolution(width, height, pitch, addr)`` with ``FB_WIDTH``, ``FB_HEIGHT`` and ``FB_PITCH``.
 * **Hardware Mouse Cursor**: Renders an 8x10 monochrome arrow cursor via ``draw_mouse_cursor(x, y)``.
 * **Bitmap Font Rendering**: Draws text characters using the built-in ``FONT_8X16`` (8x16 VGA bitmap glyph table of 95 printable ASCII characters).
+* **Shadow Text-Cell Console & Dirty-Cell Diffing**: The text console in ``crates/io/src/vga/console.rs`` maintains an in-RAM shadow cell grid (up to ``512x144`` cells) and a presented grid so scrolling shifts only RAM arrays with zero MMIO VRAM reads and dirty-cell blitting writes only changed glyphs via row-pointer stores.
+* **Batched Flush & IRQ Serialization**: Multi-byte prints and synchronous Ring 0 shell commands use ``with_batch()`` / ``begin_batch()`` / ``end_batch()`` under ``CONSOLE_LOCK`` so cursor hide/redraw and cell diffs flush in a single pass.

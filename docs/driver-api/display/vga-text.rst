@@ -22,3 +22,9 @@ The hardware blinking cursor is controlled via the CRT Controller (CRTC) index r
 
 * Register ``0x0E``: Cursor Location High byte.
 * Register ``0x0F``: Cursor Location Low byte.
+
+Shadow Scrolling & Batched Updates
+----------------------------------
+
+* Text-mode output shares the unified in-RAM shadow text-cell grid with dirty-row tracking so scrolling avoids reading ``0x000B8000`` MMIO memory.
+* Hardware CRTC cursor updates and modified cell writes flush once per ``print()`` or ``with_batch()`` region under ``CONSOLE_LOCK``.
