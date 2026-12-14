@@ -184,6 +184,53 @@ pub mod msr {
     pub const IA32_TEMPERATURE_TARGET_MSR: u32 = 0x1A2;
     pub const AMD_HARDWARE_THERMAL_STATUS_MSR: u32 = 0xC0010064;
     pub const IA32_PERF_STATUS_MSR: u32 = 0x198;
+    pub const IA32_PAT_MSR: u32 = 0x277;
+
+    /// Returns whether the processor advertises Page Attribute Table (`CPUID.01H:EDX[16]`).
+    pub fn pat_supported() -> bool {
+        #[cfg(not(target_os = "none"))]
+        {
+            false
+        }
+        #[cfg(all(target_os = "none", target_arch = "x86_64"))]
+        {
+            let leaf1 = core::arch::x86_64::__cpuid(1);
+            (leaf1.edx & (1 << 16)) != 0
+        }
+        #[cfg(all(target_os = "none", target_arch = "x86"))]
+        {
+            let leaf1 = core::arch::x86::__cpuid(1);
+            (leaf1.edx & (1 << 16)) != 0
+        }
+    }
+
+    /// Programs `IA32_PAT` entry 1 (`PA1`, PTE `PWT=1, PCD=0, PAT=0`) to Write-Combining (`0x01`).
+    ///
+    /// # Safety
+    /// Caller must execute in Ring 0 (CPL 0) with exclusive access to PAT setup on the
+    /// active logical core.
+    pub unsafe fn enable_pat_write_combining() -> bool {
+        if !pat_supported() {
+            return false;
+        }
+        #[cfg(target_os = "none")]
+        {
+            let pat = rdmsr(IA32_PAT_MSR);
+            let updated = (pat & !0xFF00) | 0x0100;
+            if updated != pat {
+                wrmsr(IA32_PAT_MSR, updated);
+                let cr3 = super::cr::read_cr3();
+                if cr3 != 0 {
+                    super::cr::write_cr3(cr3);
+                }
+            }
+            true
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            false
+        }
+    }
 
     /// Reads a 64-bit Model-Specific Register (`RDMSR`).
     ///

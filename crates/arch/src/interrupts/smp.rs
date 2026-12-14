@@ -408,9 +408,10 @@ pub unsafe extern "C" fn ap_main(core_id: usize) -> ! {
         #[cfg(target_arch = "x86_64")]
         init_syscall_msrs();
 
-        // 4. Configure Per-CPU GS Base MSR and CPU security mitigations for this core
+        // 4. Configure Per-CPU GS Base MSR, CPU security mitigations and PAT WC for this core
         crate::cpu::percpu::init_percpu(core_id);
         crate::cpu::security::enable_hardware_mitigations();
+        let _ = crate::cpu::enable_pat_write_combining();
 
         // 5. Update core status to Online
         if core_id < MAX_CORES {

@@ -33,10 +33,11 @@ pub use security::{
 };
 
 pub use control::{
-    rdmsr, read_cr0, read_cr2, read_cr3, read_cr4, read_rflags, write_cr0, write_cr3, write_cr4,
-    wrmsr, AMD_HARDWARE_THERMAL_STATUS_MSR, IA32_APIC_BASE_MSR, IA32_EFER_MSR, IA32_FMASK_MSR,
-    IA32_FS_BASE_MSR, IA32_GS_BASE_MSR, IA32_KERNEL_GS_BASE_MSR, IA32_LSTAR_MSR,
-    IA32_PERF_STATUS_MSR, IA32_STAR_MSR, IA32_TEMPERATURE_TARGET_MSR, IA32_THERM_STATUS_MSR,
+    enable_pat_write_combining, pat_supported, rdmsr, read_cr0, read_cr2, read_cr3, read_cr4,
+    read_rflags, write_cr0, write_cr3, write_cr4, wrmsr, AMD_HARDWARE_THERMAL_STATUS_MSR,
+    IA32_APIC_BASE_MSR, IA32_EFER_MSR, IA32_FMASK_MSR, IA32_FS_BASE_MSR, IA32_GS_BASE_MSR,
+    IA32_KERNEL_GS_BASE_MSR, IA32_LSTAR_MSR, IA32_PAT_MSR, IA32_PERF_STATUS_MSR, IA32_STAR_MSR,
+    IA32_TEMPERATURE_TARGET_MSR, IA32_THERM_STATUS_MSR,
 };
 pub use instructions::{cli, hlt, invlpg, pause, rdtsc, sti};
 pub use percpu::{
