@@ -56,3 +56,27 @@ pub mod msr {
 pub mod registers {
     pub use super::control::*;
 }
+
+/// Executes raw CPUID query returning `(EAX, EBX, ECX, EDX)`.
+///
+/// # Safety
+/// Caller must run on an x86/x86_64 processor supporting `cpuid` with valid leaf/subleaf operands.
+#[cfg(target_os = "none")]
+#[inline(always)]
+pub(super) unsafe fn raw_cpuid(leaf: u32, subleaf: u32) -> (u32, u32, u32, u32) {
+    #[cfg(target_arch = "x86_64")]
+    {
+        let res = core::arch::x86_64::__cpuid_count(leaf, subleaf);
+        (res.eax, res.ebx, res.ecx, res.edx)
+    }
+    #[cfg(target_arch = "x86")]
+    {
+        let res = core::arch::x86::__cpuid_count(leaf, subleaf);
+        (res.eax, res.ebx, res.ecx, res.edx)
+    }
+    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+    {
+        let _ = (leaf, subleaf);
+        (0, 0, 0, 0)
+    }
+}

@@ -679,13 +679,7 @@ pub mod info {
         }
 
         /// Prints a string slice with trailing space padding.
-        fn print_padded_str(s: &str, width: usize) {
-            vga::print_str(s);
-            let len = s.len();
-            for _ in len..width {
-                vga::print_str(" ");
-            }
-        }
+        use crate::cmds::fmt::print_str_padded as print_padded_str;
 
         /// Prints a formatted hexadecimal offset with column width alignment.
         fn print_hex_col(val: u64, width: usize) {
@@ -1608,23 +1602,7 @@ pub mod info {
         use crate::args::CliArgs;
         use keira_io::vga;
 
-        fn print_label_and_u64(label: &str, val: u64, suffix: &str) {
-            vga::set_color(vga::Color::LightGrey, vga::Color::Black);
-            vga::print_str("  ");
-            vga::print_str(label);
-            let pad = 30usize.saturating_sub(label.len());
-            for _ in 0..pad {
-                vga::print_str(" ");
-            }
-            vga::print_str(": ");
-            vga::set_color(vga::Color::White, vga::Color::Black);
-            vga::print_u64(val);
-            if !suffix.is_empty() {
-                vga::print_str(" ");
-                vga::print_str(suffix);
-            }
-            vga::print_str("\n");
-        }
+        use crate::cmds::fmt::print_label_u64 as print_label_and_u64;
 
         /// Executes the 'pollinfo' / 'poll' supervisor diagnostic command.
         pub fn run(parts: &mut core::str::SplitWhitespace) {
@@ -1823,13 +1801,7 @@ pub mod info {
         use keira_task::scheduler::{CURRENT_TASK_IDX, TASKS};
         use keira_task::types::{MAX_FDS, MAX_TASKS};
 
-        fn print_padded_str(s: &str, width: usize) {
-            vga::print_str(s);
-            let len = s.len();
-            for _ in len..width {
-                vga::print_str(" ");
-            }
-        }
+        use crate::cmds::fmt::print_str_padded as print_padded_str;
 
         fn print_limit_val(val: u64, width: usize) {
             if val == RLIM_INFINITY {
@@ -2290,23 +2262,7 @@ pub mod info {
         use crate::args::CliArgs;
         use keira_io::vga;
 
-        fn print_label_and_u64(label: &str, val: u64, suffix: &str) {
-            vga::set_color(vga::Color::LightGrey, vga::Color::Black);
-            vga::print_str("  ");
-            vga::print_str(label);
-            let pad = 30usize.saturating_sub(label.len());
-            for _ in 0..pad {
-                vga::print_str(" ");
-            }
-            vga::print_str(": ");
-            vga::set_color(vga::Color::White, vga::Color::Black);
-            vga::print_u64(val);
-            if !suffix.is_empty() {
-                vga::print_str(" ");
-                vga::print_str(suffix);
-            }
-            vga::print_str("\n");
-        }
+        use crate::cmds::fmt::print_label_u64 as print_label_and_u64;
 
         /// Executes the 'selectinfo' / 'select' supervisor diagnostic command.
         pub fn run(parts: &mut core::str::SplitWhitespace) {
@@ -2970,13 +2926,7 @@ pub mod info {
         use keira_io::vga;
         use keira_net::socket::{for_each_unix_socket, SocketEntry, SOCKET_BUF_SIZE};
 
-        fn print_padded_str(s: &str, width: usize) {
-            vga::print_str(s);
-            let len = s.len();
-            for _ in len..width {
-                vga::print_str(" ");
-            }
-        }
+        use crate::cmds::fmt::print_str_padded as print_padded_str;
 
         fn print_num(val: u64, width: usize) {
             let mut digits = 1;
@@ -3135,13 +3085,7 @@ pub mod info {
         use keira_task::scheduler::{CURRENT_TASK_IDX, TASKS};
         use keira_task::types::MAX_TASKS;
 
-        fn print_padded(s: &str, width: usize) {
-            vga::print_str(s);
-            let len = s.len();
-            for _ in len..width {
-                vga::print_str(" ");
-            }
-        }
+        use crate::cmds::fmt::print_str_padded as print_padded;
 
         fn print_vma_line(start: u64, end: u64, prot_str: &str, flags_str: &str, path: &str) {
             vga::print_str("  ");
@@ -3381,7 +3325,7 @@ pub mod info {
 
             let snapshots = get_wait_queue_snapshots();
             for snap in &snapshots {
-                print_padded_col(snap.name, 20);
+                crate::cmds::fmt::print_str_padded(snap.name, 20);
                 print_padded_num(snap.waiters_count as u64, 9);
                 print_padded_num(snap.total_waits, 13);
                 print_padded_num(snap.total_wakeups, 13);
@@ -3398,14 +3342,6 @@ pub mod info {
                     }
                     vga::print_str("]\n");
                 }
-            }
-        }
-
-        pub(super) fn print_padded_col(s: &str, width: usize) {
-            vga::print_str(s);
-            let spaces = width.saturating_sub(s.len());
-            for _ in 0..spaces {
-                vga::print_str(" ");
             }
         }
 
@@ -3490,7 +3426,7 @@ pub mod info {
 
             let snapshots = get_workqueue_snapshots();
             for snap in &snapshots {
-                super::waitqueue::print_padded_col(snap.name, 16);
+                crate::cmds::fmt::print_str_padded(snap.name, 16);
                 super::waitqueue::print_padded_num(snap.pending_count as u64, 7);
                 super::waitqueue::print_padded_num(snap.total_queued, 9);
                 super::waitqueue::print_padded_num(snap.total_executed, 10);

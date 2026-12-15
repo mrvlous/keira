@@ -33,20 +33,6 @@ use crate::user_copy::{
     ECHILD, EFAULT, EINVAL, ENOENT, ENOMEM, ENOTDIR, EPERM, ESRCH,
 };
 
-#[cfg(not(test))]
-extern "C" {
-    fn get_uptime_ms() -> u64;
-}
-
-/// Host test stub returning synthetic monotonic uptime milliseconds.
-///
-/// # Safety
-/// Only compiled in `#[cfg(test)]` builds in place of the kernel FFI timer symbol.
-#[cfg(test)]
-unsafe fn get_uptime_ms() -> u64 {
-    0
-}
-
 /// Syscall 1: Print character to VGA console.
 pub fn handle_putc(arg1: u64) -> u64 {
     let c = arg1 as u8;
@@ -86,11 +72,9 @@ pub fn handle_exit(arg1: u64) -> u64 {
 /// Syscall 3: Sleep current thread for specified milliseconds.
 pub fn handle_sleep(arg1: u64) -> u64 {
     let ms = arg1;
-    // SAFETY: `get_uptime_ms` reads the monotonic kernel timer tick counter in Ring 0.
-    let start = unsafe { get_uptime_ms() };
+    let start = keira_arch::get_uptime_ms();
     #[cfg(not(test))]
-    // SAFETY: `get_uptime_ms` reads the monotonic kernel timer tick counter in Ring 0.
-    while unsafe { get_uptime_ms() }.saturating_sub(start) < ms {
+    while keira_arch::get_uptime_ms().saturating_sub(start) < ms {
         // SAFETY: Ring 0 sleep loop safely enables interrupts to yield until the next timer tick.
         unsafe {
             core::arch::asm!("sti; int 32; cli");
@@ -105,8 +89,7 @@ pub fn handle_sleep(arg1: u64) -> u64 {
 
 /// Syscall 4: Retrieve system uptime in milliseconds.
 pub fn handle_uptime() -> u64 {
-    // SAFETY: `get_uptime_ms` reads the monotonic kernel timer tick counter in Ring 0.
-    unsafe { get_uptime_ms() }
+    keira_arch::get_uptime_ms()
 }
 
 /// Syscall 5: Execute ELF user program with argument passing.

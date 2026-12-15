@@ -20,20 +20,6 @@ use crate::user_copy::{
     EINVAL, ENOENT, ENOMEM, EPERM, ESRCH,
 };
 
-#[cfg(not(test))]
-extern "C" {
-    fn get_uptime_ms() -> u64;
-}
-
-/// Host test stub returning synthetic monotonic uptime milliseconds.
-///
-/// # Safety
-/// Only compiled in `#[cfg(test)]` builds in place of the kernel FFI timer symbol.
-#[cfg(test)]
-unsafe fn get_uptime_ms() -> u64 {
-    0
-}
-
 /// Syscall 34: Load kernel extension module.
 pub fn handle_init_module(arg1: u64, arg2: u64) -> u64 {
     // SAFETY: Syscall runs with interrupts masked while reading current task credentials.
@@ -112,8 +98,7 @@ pub fn handle_clock_gettime_fast() -> u64 {
     if keira_arch::timers::hpet::is_initialized() {
         keira_arch::timers::hpet::get_elapsed_nanos()
     } else {
-        // SAFETY: `get_uptime_ms` reads the monotonic kernel timer tick counter in Ring 0.
-        unsafe { get_uptime_ms() * 1_000_000 }
+        keira_arch::get_uptime_ms() * 1_000_000
     }
 }
 
@@ -257,8 +242,7 @@ pub fn handle_seccomp(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 
 /// Syscall 53: Get time of day in microseconds.
 pub fn handle_gettimeofday() -> u64 {
-    // SAFETY: `get_uptime_ms` reads the monotonic kernel timer tick counter in Ring 0.
-    unsafe { get_uptime_ms() * 1000 }
+    keira_arch::get_uptime_ms() * 1000
 }
 
 /// Syscall 54: Set time of day (privileged).
@@ -314,8 +298,7 @@ pub fn handle_clock_gettime(arg1: u64, arg2: u64) -> u64 {
             (nanos % 1_000_000_000) as i64,
         )
     } else {
-        // SAFETY: `get_uptime_ms` reads the monotonic kernel timer tick counter in Ring 0.
-        let uptime = unsafe { get_uptime_ms() };
+        let uptime = keira_arch::get_uptime_ms();
         ((uptime / 1000) as i64, ((uptime % 1000) * 1_000_000) as i64)
     };
     #[cfg(target_arch = "x86")]
@@ -373,10 +356,8 @@ pub fn handle_nanosleep(arg1: u64) -> u64 {
     {
         let ms = total_nanos / 1_000_000;
         if ms > 0 {
-            // SAFETY: `get_uptime_ms` reads the monotonic kernel timer tick counter in Ring 0.
-            let start = unsafe { get_uptime_ms() };
-            // SAFETY: `get_uptime_ms` reads the monotonic kernel timer tick counter in Ring 0.
-            while unsafe { get_uptime_ms() }.saturating_sub(start) < ms {
+            let start = keira_arch::get_uptime_ms();
+            while keira_arch::get_uptime_ms().saturating_sub(start) < ms {
                 // SAFETY: Ring 0 sleep loop safely enables interrupts and halts until next IRQ.
                 unsafe {
                     core::arch::asm!("sti; hlt");

@@ -22,20 +22,6 @@ use crate::ip::ipv4::{ip_checksum, parse_ipv4_addr};
 static NEXT_DNS_TX_ID: AtomicU16 = AtomicU16::new(0x4100);
 static NEXT_DNS_EVICT_SLOT: AtomicUsize = AtomicUsize::new(0);
 
-#[cfg(not(test))]
-extern "C" {
-    fn get_uptime_ms() -> u64;
-}
-
-/// Host test stub returning synthetic monotonic uptime milliseconds.
-///
-/// # Safety
-/// Only used in `#[cfg(test)]` builds in place of the kernel FFI timer symbol.
-#[cfg(test)]
-unsafe fn get_uptime_ms() -> u64 {
-    0
-}
-
 /// Encode domain string into DNS QNAME byte format (e.g. "google.com" -> \x06google\x03com\x00).
 pub fn encode_qname(domain: &str, buf: &mut [u8]) -> Result<usize, &'static str> {
     let mut offset = 0usize;
@@ -226,12 +212,12 @@ pub unsafe fn resolve_domain(domain: &str) -> Result<[u8; 4], &'static str> {
     e1000::transmit_raw_frame(&frame[..offset])?;
 
     let mut rx_buf = [0u8; 1536];
-    let start_tick = get_uptime_ms();
+    let start_tick = keira_arch::get_uptime_ms();
     let mut next_retry_tick = start_tick + DNS_RETRY_INTERVAL_MS;
     let mut resolved_ip: Option<[u8; 4]> = None;
 
-    while get_uptime_ms() < start_tick + DNS_TIMEOUT_MS {
-        let now = get_uptime_ms();
+    while keira_arch::get_uptime_ms() < start_tick + DNS_TIMEOUT_MS {
+        let now = keira_arch::get_uptime_ms();
         if now >= next_retry_tick {
             let _ = e1000::transmit_raw_frame(&frame[..offset]);
             next_retry_tick = now + DNS_RETRY_INTERVAL_MS;

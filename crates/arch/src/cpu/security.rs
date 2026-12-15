@@ -124,37 +124,8 @@ impl From<CpuSecurityFeatures> for u32 {
     }
 }
 
-/// Executes low-level CPUID instruction returning `(EAX, EBX, ECX, EDX)`.
-///
-/// # Safety
-/// Caller must run on an x86 processor supporting `cpuid` with valid leaf/subleaf operands.
 #[cfg(target_os = "none")]
-#[inline(always)]
-unsafe fn raw_cpuid(leaf: u32, subleaf: u32) -> (u32, u32, u32, u32) {
-    #[cfg(not(target_os = "none"))]
-    {
-        let _ = (leaf, subleaf);
-        (0, 0, 0, 0)
-    }
-    #[cfg(all(target_os = "none", target_arch = "x86_64"))]
-    {
-        let res = core::arch::x86_64::__cpuid_count(leaf, subleaf);
-        (res.eax, res.ebx, res.ecx, res.edx)
-    }
-    #[cfg(all(target_os = "none", target_arch = "x86"))]
-    {
-        let res = core::arch::x86::__cpuid_count(leaf, subleaf);
-        (res.eax, res.ebx, res.ecx, res.edx)
-    }
-    #[cfg(all(
-        target_os = "none",
-        not(any(target_arch = "x86", target_arch = "x86_64"))
-    ))]
-    {
-        let _ = (leaf, subleaf);
-        (0, 0, 0, 0)
-    }
-}
+use super::raw_cpuid;
 
 /// Detects available CPU hardware security extensions and returns status snapshot.
 pub fn detect_security_features() -> CpuSecurityFeatures {

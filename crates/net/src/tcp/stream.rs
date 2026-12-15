@@ -23,20 +23,6 @@ pub mod client {
 
     static NEXT_CLIENT_SEQ: AtomicU32 = AtomicU32::new(0x10000000);
 
-    #[cfg(not(test))]
-    extern "C" {
-        fn get_uptime_ms() -> u64;
-    }
-
-    /// Host test stub returning synthetic monotonic uptime milliseconds.
-    ///
-    /// # Safety
-    /// Only used in `#[cfg(test)]` builds in place of the kernel FFI timer symbol.
-    #[cfg(test)]
-    unsafe fn get_uptime_ms() -> u64 {
-        0
-    }
-
     /// Helper to extract TCP application payload from an incoming Ethernet (14B) + IPv4 (20B) + TCP (20B+) frame.
     pub fn parse_tcp_payload(frame: &[u8]) -> Option<&[u8]> {
         if frame.len() < 54 {
@@ -165,9 +151,9 @@ pub mod client {
         e1000::transmit_raw_frame(&frame[..len])?;
 
         let mut rx_buf = [0u8; 1518];
-        let start_tick = get_uptime_ms();
+        let start_tick = keira_arch::get_uptime_ms();
 
-        while get_uptime_ms() < start_tick + 3000 {
+        while keira_arch::get_uptime_ms() < start_tick + 3000 {
             if let Ok(bytes) = e1000::receive_raw_frame(&mut rx_buf) {
                 if bytes >= 42 && rx_buf[12] == 0x08 && rx_buf[13] == 0x06 {
                     handle_arp_packet(&rx_buf[..bytes]);
@@ -372,14 +358,14 @@ pub mod client {
         }
 
         let mut rx_buf = [0u8; 1518];
-        let start_tick = get_uptime_ms();
+        let start_tick = keira_arch::get_uptime_ms();
         let mut last_rx_tick = start_tick;
         let mut total_read = 0usize;
         let mut fin_seen = false;
         let mut seq_initialized = *expected_seq != 0;
 
         loop {
-            let now = get_uptime_ms();
+            let now = keira_arch::get_uptime_ms();
             if total_read == 0 && !fin_seen {
                 if now >= start_tick + timeout_ms {
                     break;
@@ -444,7 +430,7 @@ pub mod client {
                                         .copy_from_slice(&payload[..copy_len]);
                                     total_read += copy_len;
                                     *expected_seq = expected_seq.wrapping_add(copy_len as u32);
-                                    last_rx_tick = get_uptime_ms();
+                                    last_rx_tick = keira_arch::get_uptime_ms();
                                     advanced = true;
                                 }
                             } else {
@@ -458,7 +444,7 @@ pub mod client {
                                             .copy_from_slice(&tail[..copy_len]);
                                         total_read += copy_len;
                                         *expected_seq = expected_seq.wrapping_add(copy_len as u32);
-                                        last_rx_tick = get_uptime_ms();
+                                        last_rx_tick = keira_arch::get_uptime_ms();
                                         advanced = true;
                                     }
                                 } else {

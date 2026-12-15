@@ -36,20 +36,6 @@ pub mod client {
     };
     use crate::tls::x509::{is_ipv4_literal, verify_certificate_payload};
 
-    #[cfg(not(test))]
-    extern "C" {
-        fn get_uptime_ms() -> u64;
-    }
-
-    /// Host test stub returning synthetic monotonic uptime milliseconds.
-    ///
-    /// # Safety
-    /// Only used in `#[cfg(test)]` builds in place of the kernel FFI timer symbol.
-    #[cfg(test)]
-    unsafe fn get_uptime_ms() -> u64 {
-        0
-    }
-
     impl Default for TlsSession {
         fn default() -> Self {
             Self::new()
@@ -138,8 +124,7 @@ pub mod client {
         /// Reset active session state with fresh CSPRNG random bytes and ephemeral X25519 keypair.
         pub fn reset_keys(&mut self) {
             self.clear_in_place();
-            // SAFETY: `get_uptime_ms` reads monotonic kernel ticks without pointer arguments.
-            let t = unsafe { get_uptime_ms() };
+            let t = keira_arch::get_uptime_ms();
 
             for chunk_idx in 0..4 {
                 let w = get_entropy_u64() ^ t.wrapping_mul(0x9E37_79B9_7F4A_7C15);
@@ -576,13 +561,13 @@ pub mod client {
         min_needed: usize,
         timeout_ms: u64,
     ) -> Result<bool, &'static str> {
-        let start = get_uptime_ms();
+        let start = keira_arch::get_uptime_ms();
         while session.raw_rx_len < min_needed && !session.peer_eof {
             let rem_room = TLS_BUF_CAP.saturating_sub(session.raw_rx_len);
             if rem_room == 0 {
                 break;
             }
-            let elapsed = get_uptime_ms().saturating_sub(start);
+            let elapsed = keira_arch::get_uptime_ms().saturating_sub(start);
             if elapsed >= timeout_ms {
                 return Err("TLS receive timeout awaiting server record");
             }

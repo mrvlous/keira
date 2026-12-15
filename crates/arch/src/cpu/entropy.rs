@@ -39,29 +39,8 @@ pub struct CpuEntropyFeatures {
     pub has_rdseed: bool,
 }
 
-/// Executes raw CPUID query returning (EAX, EBX, ECX, EDX).
-///
-/// # Safety
-/// Caller must run on an x86 processor supporting `cpuid` and preserve RBX across `x86` targets.
 #[cfg(target_os = "none")]
-#[inline(always)]
-unsafe fn raw_cpuid(leaf: u32, subleaf: u32) -> (u32, u32, u32, u32) {
-    #[cfg(target_arch = "x86_64")]
-    {
-        let res = core::arch::x86_64::__cpuid_count(leaf, subleaf);
-        (res.eax, res.ebx, res.ecx, res.edx)
-    }
-    #[cfg(target_arch = "x86")]
-    {
-        let res = core::arch::x86::__cpuid_count(leaf, subleaf);
-        (res.eax, res.ebx, res.ecx, res.edx)
-    }
-    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
-    {
-        let _ = (leaf, subleaf);
-        (0, 0, 0, 0)
-    }
-}
+use super::raw_cpuid;
 
 /// Detects CPU entropy features and caches detection status.
 pub fn detect_entropy_features() -> CpuEntropyFeatures {
