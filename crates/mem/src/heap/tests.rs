@@ -33,6 +33,7 @@ fn test_kmalloc_kfree_reuse_lifecycle() {
     let used_after_alloc = heap_get_used();
     assert!(used_after_alloc > 0);
 
+    // SAFETY: `HEAP_TEST_MUTEX` is held and `ptr1` is a valid 32-byte allocation from `kmalloc`.
     unsafe {
         core::ptr::write_bytes(ptr1, 0xAA, 32);
         kfree(ptr1);
@@ -46,6 +47,7 @@ fn test_kmalloc_kfree_reuse_lifecycle() {
     assert_eq!(heap_get_active_alloc_count(), 1);
     assert_eq!(heap_get_used(), used_after_alloc);
 
+    // SAFETY: `HEAP_TEST_MUTEX` is held and `ptr2` is an active allocation from `kmalloc`.
     unsafe { kfree(ptr2) };
     assert_eq!(heap_get_active_alloc_count(), 0);
 }
@@ -60,6 +62,7 @@ fn test_double_free_rejection() {
     assert!(!ptr.is_null());
     assert_eq!(heap_get_active_alloc_count(), 1);
 
+    // SAFETY: `HEAP_TEST_MUTEX` is held; `ptr` is from `kmalloc` and `kfree` rejects double-frees.
     unsafe {
         kfree(ptr);
         assert_eq!(heap_get_active_alloc_count(), 0);
@@ -82,7 +85,9 @@ fn test_magic_canary_corruption_rejection() {
     assert!(!ptr.is_null());
     assert_eq!(heap_get_active_alloc_count(), 1);
 
+    // SAFETY: `HEAP_TEST_MUTEX` is held and `ptr` is preceded by an initialized `BlockHeader`.
     let header = unsafe { ptr.sub(HEADER_SIZE) as *mut BlockHeader };
+    // SAFETY: `HEAP_TEST_MUTEX` is held; `header` is valid and `kfree` rejects corrupted canaries.
     unsafe {
         (*header).magic = 0xDEADBEEF;
         kfree(ptr);
@@ -107,6 +112,7 @@ fn test_segregated_size_classes_independence() {
     assert!(!p4096.is_null());
     assert_eq!(heap_get_active_alloc_count(), 4);
 
+    // SAFETY: `HEAP_TEST_MUTEX` is held and `p64` is an active allocation from `kmalloc`.
     unsafe { kfree(p64) };
     assert_eq!(heap_get_active_alloc_count(), 3);
 
@@ -114,6 +120,7 @@ fn test_segregated_size_classes_independence() {
     assert_eq!(p64, p64_again);
     assert_eq!(heap_get_active_alloc_count(), 4);
 
+    // SAFETY: `HEAP_TEST_MUTEX` is held and each pointer is a live allocation from `kmalloc`.
     unsafe {
         kfree(p16);
         kfree(p64_again);
@@ -135,6 +142,7 @@ fn test_large_allocation_lifecycle() {
     assert_eq!(ptr as usize % HEAP_ALIGNMENT, 0);
     assert_eq!(heap_get_active_alloc_count(), 1);
 
+    // SAFETY: `HEAP_TEST_MUTEX` is held and `ptr` is a valid 8192-byte allocation from `kmalloc`.
     unsafe {
         core::ptr::write_bytes(ptr, 0x55, 8192);
         kfree(ptr);
@@ -149,6 +157,7 @@ fn test_invalid_pointer_free_safety() {
     let mut buffer = [0u8; 8192];
     heap_init(buffer.as_mut_ptr(), buffer.len());
 
+    // SAFETY: `HEAP_TEST_MUTEX` is held; `kfree` validates pointers against heap bounds first.
     unsafe {
         kfree(core::ptr::null_mut());
         let mut dummy = 42u8;
@@ -178,6 +187,7 @@ fn test_heap_telemetry_calculation() {
     assert!(used_after >= 128);
     assert_eq!(active_after, 1);
 
+    // SAFETY: `HEAP_TEST_MUTEX` is held and `p` is an active allocation from `kmalloc`.
     unsafe { kfree(p) };
     let (_, used_end, _, _, active_end, _) = heap_get_telemetry();
     assert_eq!(used_end, 0);

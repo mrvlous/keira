@@ -40,6 +40,7 @@ fn test_ip_checksum_computation() {
 
 #[test]
 fn test_ipv4_routing_lookup() {
+    // SAFETY: Single-threaded test execution ensures `ROUTING_TABLE` is not mutated concurrently.
     unsafe {
         // 1. Loopback matches 127.0.0.0/8 on lo
         let route_lo = lookup_route(&[127, 0, 0, 1]);
@@ -62,6 +63,7 @@ fn test_ipv4_routing_lookup() {
 
 #[test]
 fn test_ipv4_routing_table_modifications() {
+    // SAFETY: Single-threaded test execution grants exclusive access to `ROUTING_TABLE`.
     unsafe {
         // Add specific host route /32
         let res = add_route(

@@ -29,6 +29,7 @@ pub mod test {
     #[test]
     fn test_set_kernel_stack() {
         let test_stack = 0xFFFF_8000_1234_5000usize;
+        // SAFETY: Updates and inspects `TSS_ARRAY[0]` exclusively in this test without dereferencing `test_stack`.
         unsafe {
             set_kernel_stack(test_stack);
             #[cfg(target_arch = "x86_64")]
@@ -46,6 +47,7 @@ pub mod test {
 
     #[test]
     fn test_init_user_mode_safe_call() {
+        // SAFETY: In `#[cfg(test)]` builds `reload_gdt`, `load_tss` and `init_syscall_msrs` are no-op stubs and `TEST_TSS_DESCRIPTOR` is accessed exclusively here.
         unsafe {
             init_user_mode();
             assert!(get_boot_kernel_stack() > 0);

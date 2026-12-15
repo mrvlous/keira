@@ -423,6 +423,7 @@ mod tests {
 
     #[test]
     fn test_zone_alloc_and_free_lifecycle() {
+        // SAFETY: Single-threaded test execution serializes `ZONES`, `ORDER_MAP` and test nodes.
         unsafe {
             let zone = get_zone_mut(ZoneType::Normal);
             zone.managed_pages = 1024;

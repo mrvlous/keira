@@ -373,6 +373,7 @@ mod tests {
 
     #[test]
     fn test_order_map_get_set() {
+        // SAFETY: Single-threaded test execution grants exclusive access to `ORDER_MAP` and nodes.
         unsafe {
             reset_buddy_structures(&mut [FreeArea::new(); ORDER_COUNT]);
         }
@@ -386,6 +387,7 @@ mod tests {
     #[test]
     fn test_buddy_alloc_split_and_coalesce() {
         let mut free_areas = [FreeArea::new(); ORDER_COUNT];
+        // SAFETY: Single-threaded test execution serializes `ORDER_MAP` and test node arrays.
         unsafe {
             reset_buddy_structures(&mut free_areas);
 

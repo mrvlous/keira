@@ -19,6 +19,7 @@ mod test {
 
     #[test]
     fn test_shm_allocation_and_frames() {
+        // SAFETY: Test assumes serialized access to `SHM_TABLE` across create and remove calls.
         unsafe {
             let shmid = create_shm(4096).expect("Failed to create SHM");
             assert!(shmid < 4);
@@ -38,6 +39,7 @@ mod test {
 
     #[test]
     fn test_semaphore_lifecycle() {
+        // SAFETY: Test assumes serialized access to `SEM_TABLE` across create and remove calls.
         unsafe {
             let semid = create_sem(0x99998888, 7).expect("Failed to create semaphore");
             assert!(semid < 4);

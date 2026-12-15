@@ -253,6 +253,7 @@ mod tests {
 
     #[test]
     fn test_percpu_initialization_and_stack() {
+        // SAFETY: Unit test accesses `PER_CPU_DATA[0]` exclusively on core 0 with host MSR no-op.
         unsafe {
             init_percpu(0);
             let percpu = get_current_percpu();

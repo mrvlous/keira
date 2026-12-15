@@ -50,6 +50,7 @@ fn test_parse_tcp_payload_rejects_short_data_offset() {
 fn test_build_tcp_frame_clamps_oversized_payload() {
     let mut out = [0u8; 1518];
     let big = [0xAAu8; 2000];
+    // SAFETY: Single-threaded test execution ensures `E1000_MAC` is not concurrently mutated.
     let frame_len =
         unsafe { build_tcp_frame([1, 1, 1, 1], 80, 50000, 1, 1, TCP_FLAG_ACK, &big, &mut out) };
     assert_eq!(frame_len, 1518);

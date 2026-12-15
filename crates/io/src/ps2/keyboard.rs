@@ -364,6 +364,7 @@ mod tests {
 
     #[test]
     fn test_keyboard_input_queue() {
+        // SAFETY: Queue helpers serialize via `KBD_LOCK` with no IRQ or concurrent test activity.
         unsafe {
             // Drain any preexisting elements
             while pop_input_char().is_some() {}

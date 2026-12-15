@@ -29,6 +29,7 @@ fn test_dns_qname_encoding() {
 
 #[test]
 fn test_resolve_localhost() {
+    // SAFETY: `"localhost"` resolves statically without NIC I/O or `DNS_CACHE` mutation.
     unsafe {
         let res = resolve_domain("localhost");
         assert_eq!(res, Ok([127, 0, 0, 1]));

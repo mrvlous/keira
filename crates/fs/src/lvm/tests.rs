@@ -32,6 +32,7 @@ fn test_raid_array_registration() {
 
 #[test]
 fn test_sys_raid_lvm_dispatch() {
+    // SAFETY: LVM globals and VGA test output are accessed sequentially with no concurrent LVM mutations.
     let res = unsafe { sys_raid_lvm(LVM_CMD_INFO, 0, 0) };
     assert_eq!(res, Ok(0));
 }

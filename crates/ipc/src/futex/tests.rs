@@ -19,6 +19,7 @@ mod test {
 
     #[test]
     fn test_futex_wait_wake_requeue_lifecycle() {
+        // SAFETY: Test assumes serialized access to `FUTEX_TABLE` and futex telemetry counters.
         unsafe {
             futex_reset();
             let (_waits0, _wakes0, _requeues0, active0) = get_futex_stats();
@@ -52,6 +53,7 @@ mod test {
 
     #[test]
     fn test_futex_wake_pids_and_dedup() {
+        // SAFETY: Test assumes serialized access to `FUTEX_TABLE` and futex telemetry counters.
         unsafe {
             futex_reset();
             assert_eq!(futex_wait(0x800000, 1, 7, 0xFFFFFFFF), Ok(0));

@@ -29,16 +29,20 @@ fn test_char_device_existence() {
 #[test]
 fn test_null_and_zero_devices() {
     let mut buf = [0xFFu8; 16];
+    // SAFETY: `buf` is a valid mutable byte slice and `"null"` needs no hardware initialization.
     let n = unsafe { read_dev_node("null", &mut buf) }.expect("read null");
     assert_eq!(n, 0);
 
+    // SAFETY: `buf` is a valid mutable byte slice and `"zero"` needs no hardware initialization.
     let n = unsafe { read_dev_node("zero", &mut buf) }.expect("read zero");
     assert_eq!(n, 16);
     assert_eq!(buf, [0u8; 16]);
 
+    // SAFETY: The input byte slice is valid and `"null"` discards writes without touching hardware.
     let nw = unsafe { write_dev_node("null", b"hello") }.expect("write null");
     assert_eq!(nw, 5);
 
+    // SAFETY: The input byte slice is valid and `"zero"` discards writes without touching hardware.
     let nw = unsafe { write_dev_node("zero", b"hello") }.expect("write zero");
     assert_eq!(nw, 5);
 }
@@ -46,9 +50,11 @@ fn test_null_and_zero_devices() {
 #[test]
 fn test_random_device() {
     let mut buf = [0u8; 32];
+    // SAFETY: `buf` is a valid mutable byte slice and CPU entropy reads work in host tests.
     let n = unsafe { read_dev_node("random", &mut buf) }.expect("read random");
     assert_eq!(n, 32);
 
+    // SAFETY: The input byte slice is valid and `"random"` writes return its length without mutating state.
     let nw = unsafe { write_dev_node("random", b"seed") }.expect("write random");
     assert_eq!(nw, 4);
 }

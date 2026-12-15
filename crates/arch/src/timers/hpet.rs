@@ -276,6 +276,7 @@ pub fn get_elapsed_nanos() -> u64 {
         return 0;
     }
     let current_ticks = read_counter();
+    // SAFETY: `HPET_START_TICKS` is written once during HPET initialization before elapsed queries run.
     let raw_delta = current_ticks.wrapping_sub(unsafe { HPET_START_TICKS });
     let delta_ticks = if get_info().is_some_and(|i| !i.is_64bit) {
         raw_delta & 0xFFFF_FFFF
@@ -354,6 +355,7 @@ mod tests {
     #[test]
     fn test_hpet_init_and_capabilities() {
         let _guard = HPET_TEST_LOCK.lock();
+        // SAFETY: `HPET_TEST_LOCK` is held across reset of simulated HPET state.
         unsafe {
             reset_mock_hpet();
         }
@@ -376,6 +378,7 @@ mod tests {
     #[test]
     fn test_hpet_counter_monotonic_advance() {
         let _guard = HPET_TEST_LOCK.lock();
+        // SAFETY: `HPET_TEST_LOCK` is held across reset of simulated HPET state.
         unsafe {
             reset_mock_hpet();
         }
@@ -391,6 +394,7 @@ mod tests {
     #[test]
     fn test_hpet_ticks_to_nanos_math() {
         let _guard = HPET_TEST_LOCK.lock();
+        // SAFETY: `HPET_TEST_LOCK` is held across reset of simulated HPET state.
         unsafe {
             reset_mock_hpet();
         }
@@ -405,6 +409,7 @@ mod tests {
     #[test]
     fn test_hpet_invalid_period_rejection() {
         let _guard = HPET_TEST_LOCK.lock();
+        // SAFETY: `HPET_TEST_LOCK` is held while writing an invalid GCAP period into `MOCK_HPET_MEM`.
         unsafe {
             HPET_INITIALIZED = false;
             MOCK_HPET_MEM = [0u8; 1024];
@@ -414,6 +419,7 @@ mod tests {
 
         let res = init_at(0xFED0_0000);
         assert!(res.is_err());
+        // SAFETY: `HPET_TEST_LOCK` is held across reset of simulated HPET state.
         unsafe {
             reset_mock_hpet();
         }
@@ -422,6 +428,7 @@ mod tests {
     #[test]
     fn test_hpet_delay_routines() {
         let _guard = HPET_TEST_LOCK.lock();
+        // SAFETY: `HPET_TEST_LOCK` is held across reset of simulated HPET state.
         unsafe {
             reset_mock_hpet();
         }

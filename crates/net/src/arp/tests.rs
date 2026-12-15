@@ -17,6 +17,7 @@ use super::*;
 
 #[test]
 fn test_arp_cache_insertion() {
+    // SAFETY: Single-threaded test execution serializes `ARP_CACHE` access and avoids NIC I/O.
     unsafe {
         let ip = [192, 168, 1, 100];
         let mac = [0x00, 0x11, 0x22, 0x33, 0x44, 0x55];

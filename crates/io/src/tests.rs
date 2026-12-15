@@ -18,10 +18,12 @@ use super::*;
 #[test]
 fn test_io_subsystem_reexports_and_query() {
     // 1. Bus: PCI and PCIe
+    // SAFETY: Reads initial `PCI_DEVICE_COUNT` before PCI enumeration without concurrent writers.
     let pci_count = unsafe { pci::PCI_DEVICE_COUNT };
     assert_eq!(pci_count, 0);
 
     pcie_init();
+    // SAFETY: Reads `PCIE_INITIALIZED` and `PCIE_ECAM_BASE` after `pcie_init()` without writers.
     unsafe {
         assert!(PCIE_INITIALIZED);
         let ecam = *core::ptr::addr_of!(PCIE_ECAM_BASE);
@@ -45,6 +47,7 @@ fn test_io_subsystem_reexports_and_query() {
 
     // 4. USB Host & Storage
     usb_init();
+    // SAFETY: Reads `USB_INITIALIZED` after `usb_init()` with no concurrent USB state writers.
     unsafe {
         assert!(USB_INITIALIZED);
     }

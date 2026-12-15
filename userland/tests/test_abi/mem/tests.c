@@ -267,7 +267,7 @@ int run_test_abi_mem(void) {
     /* 32. Hardware W^X Exploit Mitigation & Permission Boundary Enforcement */
     puts("  [TEST] Hardware W^X exploit mitigation (simultaneous W+X rejection)...");
 #if defined(__x86_64__)
-    // NOLINTNEXTLINE(clang-analyzer-security.MmapWriteExec)
+    // NOLINTNEXTLINE(clang-analyzer-security.MmapWriteExec): Intentional W+X request to verify Ring 0 W^X rejection.
     void *wx_mmap = mmap(NULL, 4096, PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (wx_mmap != MAP_FAILED) {
         puts("  [FAIL] Simultaneous PROT_WRITE | PROT_EXEC mmap was not rejected!");
@@ -281,7 +281,7 @@ int run_test_abi_mem(void) {
         puts("  [FAIL] Failed to allocate safe PROT_READ | PROT_WRITE page");
         return 1;
     }
-    // NOLINTNEXTLINE(clang-analyzer-security.MmapWriteExec)
+    // NOLINTNEXTLINE(clang-analyzer-security.MmapWriteExec): Intentional mprotect W+X upgrade test to verify W^X rejection.
     int mprot_res = mprotect(safe_mmap, 4096, PROT_WRITE | PROT_EXEC);
     if (mprot_res == 0) {
         puts("  [FAIL] mprotect with PROT_WRITE | PROT_EXEC was not rejected!");

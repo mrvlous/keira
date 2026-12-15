@@ -31,6 +31,7 @@ fn test_posix_signal_constants() {
 
 #[test]
 fn test_job_table_lifecycle() {
+    // SAFETY: `JOB_TABLE` and `JOB_COUNT` are accessed exclusively in this single-threaded unit test.
     unsafe {
         let jid = add_job(10, "test_job", true);
         assert!(jid > 0);

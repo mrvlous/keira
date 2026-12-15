@@ -38,6 +38,7 @@ fn test_syscall_table_mapping_and_execution() {
 
 #[test]
 fn test_tss_and_stack_configuration() {
+    // SAFETY: `set_kernel_stack` and `TSS_ARRAY[0]` are accessed in an isolated test and `stack_addr` is never dereferenced.
     unsafe {
         let stack_addr = 0xFFFF_8000_2000_4000usize;
         set_kernel_stack(stack_addr);
@@ -56,8 +57,11 @@ fn test_tss_and_stack_configuration() {
 
 #[test]
 fn test_user_pointer_validation_boundaries() {
+    // SAFETY: Zero-length `validate_user_ptr` returns immediately without traversing page tables.
     assert!(unsafe { validate_user_ptr(0, 0, false) }.is_ok());
+    // SAFETY: Null address fails the lower-bound check before any page table traversal.
     assert_eq!(unsafe { validate_user_ptr(0, 32, false) }, Err(EFAULT));
+    // SAFETY: `USER_MAX_ADDR` exceeds the valid user range and rejects before accessing page tables.
     assert_eq!(
         unsafe { validate_user_ptr(USER_MAX_ADDR, 32, false) },
         Err(EFAULT)

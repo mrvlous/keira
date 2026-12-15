@@ -293,6 +293,8 @@ mod tests {
 
     #[test]
     fn test_resolution_invariants() {
+        // SAFETY: Test only reads `FB_*` geometry fields without dereferencing VRAM and assumes
+        // single-threaded access to framebuffer statics.
         unsafe {
             super::driver::set_resolution(1920, 1080, 1920 * 4, 0x1_0000_0000);
             let width = *core::ptr::addr_of!(super::state::FB_WIDTH);

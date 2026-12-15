@@ -168,6 +168,7 @@ fn test_proc_net_hooks_dynamic_dispatch() {
     let s = core::str::from_utf8(&buf[..n]).expect("utf8 net/dev");
     assert_eq!(s, "MOCK_DEV_OUTPUT");
 
+    // SAFETY: Resets global `NET_DEV_HOOK` after this test completes without concurrent ProcFS readers.
     unsafe {
         proc::NET_DEV_HOOK = None;
     }
@@ -176,16 +177,19 @@ fn test_proc_net_hooks_dynamic_dispatch() {
 #[test]
 fn test_dev_null_and_zero_io() {
     let mut buf = [0x55u8; 16];
+    // SAFETY: `buf` is a valid mutable byte slice and `"zero"` requires no hardware state.
     let n = unsafe { dev::char::read_dev_node("zero", &mut buf) }.expect("read zero");
     assert_eq!(n, 16);
     assert_eq!(buf, [0u8; 16]);
 
+    // SAFETY: The input byte slice is valid and `"null"` discards writes without hardware access.
     let written = unsafe { dev::char::write_dev_node("null", &[1, 2, 3, 4]) }.expect("write null");
     assert_eq!(written, 4);
 }
 
 #[test]
 fn test_page_cache_subsystem_lifecycle() {
+    // SAFETY: `clear_page_cache` acquires `PAGE_CACHE_LOCK` to reset global cache state for this test.
     unsafe {
         cache::clear_page_cache();
     }
@@ -195,14 +199,17 @@ fn test_page_cache_subsystem_lifecycle() {
 
     // Phase 1: Basic insert and read hit/miss
     let sample_data = b"Hello Keira Unified Page Cache 4096 bytes test";
+    // SAFETY: `insert_page` acquires `PAGE_CACHE_LOCK` and `sample_data` is a valid byte slice.
     let slot = unsafe { cache::insert_page(0, 101, 0, sample_data, false) };
     assert!(slot < cache::PAGE_CACHE_CAPACITY);
 
     let mut out_buf = [0u8; 64];
+    // SAFETY: `read_page` acquires `PAGE_CACHE_LOCK` and `out_buf` is a valid writable buffer.
     let read_len = unsafe { cache::read_page(0, 101, 0, 0, &mut out_buf) };
     assert_eq!(read_len, Some(sample_data.len()));
     assert_eq!(&out_buf[..sample_data.len()], sample_data);
 
+    // SAFETY: `read_page` acquires `PAGE_CACHE_LOCK` and `out_buf` is a valid writable buffer.
     let miss_read = unsafe { cache::read_page(0, 101, 1, 0, &mut out_buf) };
     assert_eq!(miss_read, None);
 
@@ -215,10 +222,12 @@ fn test_page_cache_subsystem_lifecycle() {
 
     // Phase 2: Dirty writeback and invalidation
     let write_payload = b"Dirty page cache payload for writeback verification";
+    // SAFETY: `write_page` acquires `PAGE_CACHE_LOCK` and `write_payload` is a valid byte slice.
     let res = unsafe { cache::write_page(0, 202, 0, 0, write_payload) };
     assert_eq!(res, Ok(write_payload.len()));
 
     let mut flushed_entries = 0;
+    // SAFETY: `flush_dirty_pages` synchronizes cache access and the callback does not re-enter the page cache.
     let flushed = unsafe {
         cache::flush_dirty_pages(|dev, inode, page_idx, data| {
             assert_eq!(dev, 0);
@@ -232,21 +241,25 @@ fn test_page_cache_subsystem_lifecycle() {
     assert_eq!(flushed, 1);
     assert_eq!(flushed_entries, 1);
 
+    // SAFETY: `invalidate_inode` acquires `PAGE_CACHE_LOCK` to drop cached entries for inode 202.
     unsafe {
         cache::invalidate_inode(0, 202);
     }
     let mut check_buf = [0u8; 32];
+    // SAFETY: `read_page` acquires `PAGE_CACHE_LOCK` and `check_buf` is a valid writable buffer.
     assert_eq!(
         unsafe { cache::read_page(0, 202, 0, 0, &mut check_buf) },
         None
     );
 
     // Phase 3: LRU capacity saturation and eviction
+    // SAFETY: `clear_page_cache` acquires `PAGE_CACHE_LOCK` before capacity saturation testing.
     unsafe {
         cache::clear_page_cache();
     }
     for i in 0..cache::PAGE_CACHE_CAPACITY {
         let payload = [i as u8; 16];
+        // SAFETY: `insert_page` acquires `PAGE_CACHE_LOCK` and `payload` is a valid 16-byte slice.
         unsafe {
             cache::insert_page(0, 300 + i as u32, 0, &payload, false);
         }
@@ -256,6 +269,7 @@ fn test_page_cache_subsystem_lifecycle() {
     assert_eq!(active_before, cache::PAGE_CACHE_CAPACITY);
 
     let new_payload = [0xFFu8; 16];
+    // SAFETY: `insert_page` acquires `PAGE_CACHE_LOCK` and `new_payload` is a valid 16-byte slice.
     unsafe {
         cache::insert_page(0, 999, 0, &new_payload, false);
     }
@@ -267,6 +281,7 @@ fn test_page_cache_subsystem_lifecycle() {
 
 #[test]
 fn test_kflushd_and_page_reclamation_lifecycle() {
+    // SAFETY: `clear_page_cache` acquires `PAGE_CACHE_LOCK` to start from an empty cache.
     unsafe {
         cache::clear_page_cache();
     }
@@ -276,6 +291,7 @@ fn test_kflushd_and_page_reclamation_lifecycle() {
     // Insert clean and dirty pages
     let clean_buf = [0xAAu8; 64];
     let dirty_buf = [0xBBu8; 64];
+    // SAFETY: Each `insert_page` acquires `PAGE_CACHE_LOCK` and uses valid stack-allocated slices.
     unsafe {
         cache::insert_page(0, 501, 0, &clean_buf, false);
         cache::insert_page(0, 502, 0, &dirty_buf, true);
@@ -288,6 +304,7 @@ fn test_kflushd_and_page_reclamation_lifecycle() {
     assert_eq!(telem_before.dirty_pages_count, 2);
 
     // Execute kflushd step
+    // SAFETY: `kflushd_step` runs in this single-threaded test with exclusive page cache writeback access.
     let flushed = unsafe { cache::kflushd_step() };
     assert_eq!(flushed, 2);
     assert_eq!(cache::count_dirty_pages(), 0);
@@ -298,6 +315,7 @@ fn test_kflushd_and_page_reclamation_lifecycle() {
     assert_eq!(telem_after.dirty_pages_count, 0);
 
     // Test evict_clean_pages (used by kswapd)
+    // SAFETY: `evict_clean_pages` acquires `PAGE_CACHE_LOCK` to reclaim clean test entries.
     let reclaimed = unsafe { cache::evict_clean_pages(10) };
     assert_eq!(reclaimed, 3);
     assert_eq!(cache::count_dirty_pages(), 0);

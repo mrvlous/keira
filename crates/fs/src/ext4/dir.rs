@@ -575,6 +575,7 @@ pub mod lookup {
 
     #[cfg(test)]
     fn ensure_data_blocks_initialized() {
+        // SAFETY: `DATA_BLOCKS_INITIALIZED` guards one-time initialization in single-threaded tests.
         unsafe {
             if DATA_BLOCKS_INITIALIZED {
                 return;
@@ -615,6 +616,7 @@ pub mod lookup {
         #[cfg(test)]
         {
             ensure_data_blocks_initialized();
+            // SAFETY: `ensure_data_blocks_initialized` populated both static sectors with no concurrent writers.
             let sector_data = unsafe {
                 match physical_lba {
                     2048 => DATA_LBA_2048,

@@ -90,6 +90,7 @@ fn test_vma_range_validation() {
 #[test]
 fn test_find_free_mmap_range() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         cleanup_vmas_for_pml4(0x1000);
         let free_addr = find_free_mmap_range(0x1000, 0x2000);
@@ -99,6 +100,7 @@ fn test_find_free_mmap_range() {
 
 #[test]
 fn test_wx_violation_rejection() {
+    // SAFETY: `sys_mmap` rejects W^X flags during input validation before accessing `VMA_TABLE`.
     unsafe {
         let res = sys_mmap(0, 0x1000, PROT_WRITE | PROT_EXEC, MAP_ANONYMOUS);
         assert!(res.is_err());
@@ -111,6 +113,7 @@ fn test_wx_violation_rejection() {
 
 #[test]
 fn test_mmap_arg_validation() {
+    // SAFETY: `sys_mmap` rejects invalid length and flags before accessing `VMA_TABLE`.
     unsafe {
         assert!(sys_mmap(0, 0, PROT_READ, MAP_ANONYMOUS).is_err());
         assert!(sys_mmap(0, 0x1000, 0xFF, MAP_ANONYMOUS).is_err());
@@ -119,6 +122,7 @@ fn test_mmap_arg_validation() {
 
 #[test]
 fn test_vma_invariants_empty() {
+    // SAFETY: Passing `pml4_phys == 0` skips page-table walks in single-threaded test execution.
     unsafe {
         assert!(verify_vma_pte_invariants(0).is_ok());
     }
@@ -126,6 +130,7 @@ fn test_vma_invariants_empty() {
 
 #[test]
 fn test_map_fixed_bounds_and_alignment() {
+    // SAFETY: `sys_mmap` rejects unaligned and out-of-bounds `MAP_FIXED` hints before state access.
     unsafe {
         // Unaligned MAP_FIXED address
         let res_unaligned = sys_mmap(
@@ -165,6 +170,7 @@ fn test_map_fixed_bounds_and_alignment() {
 
 #[test]
 fn test_mprotect_arg_validation() {
+    // SAFETY: `sys_mprotect` rejects invalid arguments before accessing `VMA_TABLE` or page tables.
     unsafe {
         // Zero length
         assert!(sys_mprotect(0x5000_0000_0000, 0, PROT_READ).is_err());
@@ -187,6 +193,7 @@ fn test_mprotect_arg_validation() {
 
 #[test]
 fn test_munmap_arg_validation() {
+    // SAFETY: `sys_munmap` rejects invalid arguments before accessing `VMA_TABLE` or page tables.
     unsafe {
         // Zero length
         assert!(sys_munmap(0x5000_0000_0000, 0).is_err());
@@ -202,6 +209,7 @@ fn test_munmap_arg_validation() {
 #[test]
 fn test_vma_table_cleanup_and_isolation() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         cleanup_vmas_for_pml4(0x2000);
         cleanup_vmas_for_pml4(0x3000);
@@ -256,6 +264,7 @@ const TEST_PML4: u64 = 0x1000;
 #[test]
 fn test_find_free_mmap_range_skip_collision() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         reset_vma_table_for(TEST_PML4);
 
@@ -280,6 +289,7 @@ fn test_find_free_mmap_range_skip_collision() {
 #[test]
 fn test_vma_table_full() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         reset_vma_table_for(TEST_PML4);
 
@@ -311,6 +321,7 @@ fn test_vma_table_full() {
 #[test]
 fn test_map_fixed_vma_collision() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         reset_vma_table_for(TEST_PML4);
 
@@ -339,6 +350,7 @@ fn test_map_fixed_vma_collision() {
 #[test]
 fn test_munmap_no_matching_vma() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         reset_vma_table_for(TEST_PML4);
 
@@ -355,6 +367,7 @@ fn test_munmap_no_matching_vma() {
 #[test]
 fn test_munmap_exact_vma_deactivates() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         reset_vma_table_for(TEST_PML4);
 
@@ -383,6 +396,7 @@ fn test_munmap_exact_vma_deactivates() {
 #[test]
 fn test_munmap_front_trim_metadata() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         reset_vma_table_for(TEST_PML4);
 
@@ -408,6 +422,7 @@ fn test_munmap_front_trim_metadata() {
 #[test]
 fn test_munmap_back_trim_metadata() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         reset_vma_table_for(TEST_PML4);
 
@@ -430,6 +445,7 @@ fn test_munmap_back_trim_metadata() {
 #[test]
 fn test_munmap_middle_split_requires_free_slot() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         reset_vma_table_for(TEST_PML4);
 
@@ -471,6 +487,7 @@ fn test_munmap_middle_split_requires_free_slot() {
 #[test]
 fn test_mprotect_noop_same_prot() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         reset_vma_table_for(TEST_PML4);
 
@@ -499,6 +516,7 @@ fn test_mprotect_noop_same_prot() {
 #[test]
 fn test_mprotect_no_matching_vma() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         reset_vma_table_for(TEST_PML4);
 
@@ -514,6 +532,7 @@ fn test_mprotect_no_matching_vma() {
 #[test]
 fn test_mprotect_middle_split_capacity_check() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         reset_vma_table_for(TEST_PML4);
 
@@ -554,6 +573,7 @@ fn test_mprotect_middle_split_capacity_check() {
 
 #[test]
 fn test_aligned_len_zero_munmap() {
+    // SAFETY: `sys_munmap` returns early on zero length before accessing `VMA_TABLE`.
     unsafe {
         // length=0 is caught first by the zero-length check
         let res = sys_munmap(MMAP_START, 0);
@@ -563,6 +583,7 @@ fn test_aligned_len_zero_munmap() {
 
 #[test]
 fn test_aligned_len_zero_mprotect() {
+    // SAFETY: `sys_mprotect` returns early on zero length before accessing `VMA_TABLE`.
     unsafe {
         // length=0 is caught first by the zero-length check
         let res = sys_mprotect(MMAP_START, 0, PROT_READ);
@@ -572,6 +593,7 @@ fn test_aligned_len_zero_mprotect() {
 
 #[test]
 fn test_mmap_overflow_length() {
+    // SAFETY: `sys_mmap` rejects overflowing lengths during input validation before state access.
     unsafe {
         // Maximum u64 length should trigger overflow
         let res = sys_mmap(0, u64::MAX, PROT_READ, MAP_ANONYMOUS);
@@ -581,6 +603,7 @@ fn test_mmap_overflow_length() {
 
 #[test]
 fn test_map_fixed_range_exceeds_boundary() {
+    // SAFETY: `sys_mmap` rejects out-of-range `MAP_FIXED` bounds before accessing `VMA_TABLE`.
     unsafe {
         // MAP_FIXED at end of mmap region with length that overflows past MMAP_END
         let near_end = MMAP_END - 0x1000;
@@ -596,6 +619,7 @@ fn test_map_fixed_range_exceeds_boundary() {
 #[test]
 fn test_find_free_mmap_range_no_space() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         reset_vma_table_for(TEST_PML4);
 
@@ -620,6 +644,7 @@ fn test_find_free_mmap_range_no_space() {
 #[test]
 fn test_munmap_ext_exact_bytes_exposed() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         reset_vma_table_for(TEST_PML4);
 
@@ -646,6 +671,7 @@ fn test_munmap_ext_exact_bytes_exposed() {
 
 #[test]
 fn test_munmap_ext_validation_errors() {
+    // SAFETY: `sys_munmap_ext` rejects invalid arguments before accessing `VMA_TABLE`.
     unsafe {
         // Zero length
         let res0 = sys_munmap_ext(MMAP_START, 0);
@@ -710,6 +736,7 @@ fn test_page_table_level_huge_page_invariants() {
 #[test]
 fn test_file_backed_mmap_and_msync() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, serializing `VMA_TABLE` and file-backing hook access.
     unsafe {
         reset_vma_table_for(TEST_PML4);
 
@@ -721,6 +748,7 @@ fn test_file_backed_mmap_and_msync() {
             Ok(buf.len())
         }
         fn dummy_sync(_path: &str, _offset: u64, _buf: &[u8]) -> Result<usize, &'static str> {
+            // SAFETY: Enclosing test holds `VMA_TEST_MUTEX` and exclusively accesses `SYNC_CALLED`.
             unsafe {
                 SYNC_CALLED = true;
             }
@@ -768,6 +796,7 @@ fn test_vmm_fault_telemetry_counters() {
 #[test]
 fn test_vma_retrieval_and_fork_cloning() {
     let _lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held, granting exclusive access to `VMA_TABLE`.
     unsafe {
         let parent_pml4 = 0xAAAA_0000;
         let child_pml4 = 0xBBBB_0000;
@@ -846,6 +875,7 @@ fn test_kswapd_watermarks_and_reclamation_lifecycle() {
 
     let telem_before = get_kswapd_telemetry();
 
+    // SAFETY: `pmm::TEST_MUTEX` is held and `mock_reclaim` is safe to invoke on reclaim paths.
     let reclaimed = unsafe { kswapd_step(Some(mock_reclaim)) };
 
     let telem_after = get_kswapd_telemetry();
@@ -872,6 +902,7 @@ fn test_mmap_populate_read_only_and_prot_none() {
     let _pmm_lock = crate::pmm::TEST_MUTEX
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` and `pmm::TEST_MUTEX` are held; test mode uses stack buffers.
     unsafe {
         reset_vma_table_for(TEST_PML4);
         crate::pmm::reset_pmm_stats();
@@ -912,6 +943,7 @@ fn test_mmap_populate_read_only_and_prot_none() {
 #[test]
 fn test_init_populated_frame_zeros_and_reads_file() {
     let _vma_lock = VMA_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `VMA_TEST_MUTEX` is held for file hooks and `frame_buf` is a local 4 KiB buffer.
     unsafe {
         fn mock_read(_path: &str, offset: u64, buf: &mut [u8]) -> Result<usize, &'static str> {
             for (i, b) in buf.iter_mut().enumerate() {
@@ -947,6 +979,7 @@ fn test_split_2m_and_1g_huge_page_entries() {
 
     let huge_1g_entry =
         0x4000_0000u64 | PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER | PAGE_HUGE | PAGE_NO_EXECUTE;
+    // SAFETY: `pd_table` is a local 4 KiB-aligned page table frame exclusively owned here.
     unsafe {
         mapping::split_1g_pdpt_entry(huge_1g_entry, pd_table.0.as_mut_ptr() as u64);
     }
@@ -971,6 +1004,7 @@ fn test_split_2m_and_1g_huge_page_entries() {
         | PAGE_HUGE
         | (1 << 12)
         | PAGE_NO_EXECUTE;
+    // SAFETY: `pt_table` is a local 4 KiB-aligned page table frame exclusively owned here.
     unsafe {
         mapping::split_2m_pd_entry(huge_2m_entry, pt_table.0.as_mut_ptr() as u64);
     }

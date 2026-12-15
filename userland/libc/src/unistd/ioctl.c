@@ -21,7 +21,7 @@
 int ioctl(int fd, unsigned long request, ...) {
     va_list ap;
     va_start(ap, request);
-    // NOLINTNEXTLINE(clang-analyzer-optin.core.UnconditionalVAArg)
+    // NOLINTNEXTLINE(clang-analyzer-optin.core.UnconditionalVAArg): ioctl optionally extracts one variadic argp for SYS_IOCTL.
     void *argp = va_arg(ap, void *);
     va_end(ap);
 

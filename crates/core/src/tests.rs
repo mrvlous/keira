@@ -264,6 +264,7 @@ fn test_klog_lifecycle() {
 
     // Test sys_syslog_read wrapper
     let mut sys_buf = [0u8; 512];
+    // SAFETY: `sys_buf` is a stack-allocated writable 512-byte buffer valid for `sys_buf.len()`.
     let sys_len =
         unsafe { sys_syslog_read(sys_buf.as_mut_ptr(), sys_buf.len()) }.expect("syslog read");
     assert_eq!(sys_len, 512);

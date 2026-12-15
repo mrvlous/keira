@@ -43,6 +43,7 @@ impl Drop for TestLock {
 #[test]
 fn test_task_credentials_and_sigcontext() {
     let _lock = TestLock::acquire();
+    // SAFETY: `_lock` serializes scheduler global access and `init()` sets `CURRENT_TASK_IDX = 0` with `TASKS[0]` valid.
     unsafe {
         init();
         assert_eq!(get_current_uid(), 0);
@@ -79,6 +80,7 @@ fn test_task_credentials_and_sigcontext() {
 #[test]
 fn test_task_process_groups_and_sessions() {
     let _lock = TestLock::acquire();
+    // SAFETY: `_lock` serializes scheduler globals while this test initializes and cleans up `TASKS[1]` and `CURRENT_TASK_IDX`.
     unsafe {
         init();
         assert_eq!(get_current_pgid(), 0);
@@ -176,6 +178,7 @@ fn test_task_process_groups_and_sessions() {
 #[test]
 fn test_signal_masking_and_pending_signals() {
     let _lock = TestLock::acquire();
+    // SAFETY: `_lock` serializes scheduler globals and `old_set` is a valid aligned stack `u32` (with null passed for `SIG_UNBLOCK`).
     unsafe {
         init();
 
@@ -204,6 +207,7 @@ fn test_signal_masking_and_pending_signals() {
 #[test]
 fn test_orphan_reparenting_and_reap() {
     let _lock = TestLock::acquire();
+    // SAFETY: `_lock` serializes scheduler globals and `TASKS[1]` is a dummy zombie task with no active CPU stack or page table.
     unsafe {
         init();
         let cur_idx = ::core::ptr::read_volatile(&raw const CURRENT_TASK_IDX);
@@ -264,6 +268,7 @@ fn test_orphan_reparenting_and_reap() {
 #[test]
 fn test_scheduler_telemetry_counters() {
     let _lock = TestLock::acquire();
+    // SAFETY: `_lock` serializes access to scheduler globals while `init()` resets the task table.
     unsafe {
         init();
     }
@@ -287,6 +292,7 @@ fn test_clone_constants_and_thread_semantics() {
     assert_eq!(CLONE_CHILD_SETTID, 0x0100_0000);
 
     let _lock = TestLock::acquire();
+    // SAFETY: `_lock` serializes scheduler globals while `init()` resets `TASKS[0]` for inspection.
     unsafe {
         init();
         if let Some(ref t) = TASKS[0] {
@@ -301,6 +307,7 @@ fn test_clone_constants_and_thread_semantics() {
 #[test]
 fn test_kthread_lifecycle_and_daemons() {
     let _lock = TestLock::acquire();
+    // SAFETY: `_lock` serializes scheduler globals while `init()` and `kthread_create()` populate `TASKS`.
     unsafe {
         init();
         assert!(TASKS[0].is_some());
@@ -341,6 +348,7 @@ fn test_exit_current_invokes_cleanup_before_clearing_fds() {
     static HOOK_SAW_OPEN_SOCKET: AtomicBool = AtomicBool::new(false);
 
     fn verify_cleanup_hook(pid: usize) {
+        // SAFETY: Invoked synchronously by `exit_current` while `_lock` serializes access to `TASKS[pid]`.
         unsafe {
             if let Some(ref task) = TASKS[pid] {
                 if task.fds[3].is_open && task.fds[3].is_socket {
@@ -351,6 +359,7 @@ fn test_exit_current_invokes_cleanup_before_clearing_fds() {
     }
 
     let _lock = TestLock::acquire();
+    // SAFETY: `_lock` serializes scheduler globals while `exit_current` runs on the spawned test task and restores `CURRENT_TASK_IDX`.
     unsafe {
         init();
         let pid = spawn("exit_cleanup_test", kthreadd_daemon).expect("spawn test task");

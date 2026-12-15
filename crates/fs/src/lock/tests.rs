@@ -17,6 +17,7 @@ use super::*;
 
 #[test]
 fn test_file_lock_lifecycle() {
+    // SAFETY: File lock table operations run sequentially within this isolated test without concurrent callers.
     unsafe {
         assert!(acquire_lock("/var/log/lock.txt", 10).is_ok());
         // Same task re-acquisition should succeed

@@ -17,6 +17,7 @@ use super::*;
 
 #[test]
 fn test_cgroups_quota_and_slice_lifecycle() {
+    // SAFETY: `CGROUP_TABLE` and `NEXT_CGROUP_ID` are accessed exclusively in this single-threaded test with no overlapping slice borrows.
     unsafe {
         let (active0, used0, max0) = get_cgroup_stats();
         assert!(active0 >= 3);

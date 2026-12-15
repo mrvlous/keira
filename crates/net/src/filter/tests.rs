@@ -21,6 +21,7 @@ mod test {
     #[test]
     fn test_firewall_rules_and_filtering() {
         flush_rules();
+        // SAFETY: Single-threaded test execution serializes writes to `NETFILTER_ENABLED`.
         unsafe {
             NETFILTER_ENABLED = true;
         }
@@ -36,12 +37,14 @@ mod test {
         frame[36] = (8080 >> 8) as u8;
         frame[37] = (8080 & 0xff) as u8;
 
+        // SAFETY: Single-threaded test execution serializes rules and `frame` is 54 bytes.
         unsafe {
             assert!(!filter_ipv4_frame(&frame));
         }
 
         frame[36] = 0;
         frame[37] = 80;
+        // SAFETY: Single-threaded test execution serializes rules and `frame` is 54 bytes.
         unsafe {
             assert!(filter_ipv4_frame(&frame));
         }
@@ -51,6 +54,7 @@ mod test {
 
         frame[36] = (8080 >> 8) as u8;
         frame[37] = (8080 & 0xff) as u8;
+        // SAFETY: Single-threaded test execution serializes rules and `frame` is 54 bytes.
         unsafe {
             assert!(filter_ipv4_frame(&frame));
         }
@@ -147,6 +151,7 @@ mod test {
     #[test]
     fn test_bpf_map_operations() {
         let map_id = 99;
+        // SAFETY: Single-threaded test execution grants exclusive access to `BPF_MAPS`.
         unsafe {
             create_map_internal(7, map_id, BpfMapType::Hash, "test_map", 4, 8, 16);
         }

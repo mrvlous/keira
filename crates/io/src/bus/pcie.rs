@@ -131,6 +131,7 @@ mod tests {
     #[test]
     fn test_pcie_init_and_ecam_base() {
         init();
+        // SAFETY: Reads `PCIE_INITIALIZED` and `PCIE_ECAM_BASE` after `init()` without writers.
         unsafe {
             assert!(PCIE_INITIALIZED);
             let ecam = *core::ptr::addr_of!(PCIE_ECAM_BASE);

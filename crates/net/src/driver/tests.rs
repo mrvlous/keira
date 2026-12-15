@@ -58,6 +58,7 @@ fn test_loopback_constants_and_address_predicates() {
 
 #[test]
 fn test_loopback_packet_transmission_and_metrics() {
+    // SAFETY: Single-threaded test execution serializes access to global loopback stats.
     unsafe {
         reset_loopback_stats();
         let (tx0, rx0, bytes0) = get_loopback_stats();

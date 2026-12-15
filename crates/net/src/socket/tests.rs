@@ -17,6 +17,7 @@ use super::*;
 
 #[test]
 fn test_socket_creation_and_lifecycle() {
+    // SAFETY: Single-threaded test execution serializes `SOCKET_TABLE`; local buffers are valid.
     unsafe {
         socket_table_reset();
 
@@ -43,6 +44,7 @@ fn test_socket_creation_and_lifecycle() {
 
 #[test]
 fn test_loopback_socket_communication() {
+    // SAFETY: Single-threaded test serializes `SOCKET_TABLE` and loopback stats with valid buffers.
     unsafe {
         socket_table_reset();
         crate::driver::loopback::reset_loopback_stats();
@@ -84,6 +86,7 @@ fn test_loopback_socket_communication() {
 
 #[test]
 fn test_format_proc_sockets_and_sockstat() {
+    // SAFETY: Single-threaded test execution serializes `SOCKET_TABLE` and valid local buffers.
     unsafe {
         socket_table_reset();
 
@@ -143,6 +146,7 @@ fn test_format_proc_sockets_and_sockstat() {
 
 #[test]
 fn test_unix_domain_socketpair_and_proc_telemetry() {
+    // SAFETY: Single-threaded test execution serializes `SOCKET_TABLE` with valid local buffers.
     unsafe {
         socket_table_reset();
 

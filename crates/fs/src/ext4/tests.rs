@@ -66,6 +66,7 @@ static MOCK_EXT4_DISK: MockExt4Disk = MockExt4Disk;
 impl keira_io::storage::block::BlockDevice for MockExt4Disk {
     fn read_sector(&self, sector: u32, buffer: &mut [u8; 512]) -> Result<(), &'static str> {
         let idx = sector as usize;
+        // SAFETY: `idx` is bounds-checked against `MOCK_EXT4_STORAGE.len()` in single-threaded mock tests.
         unsafe {
             if idx >= MOCK_EXT4_STORAGE.len() {
                 return Err("MockExt4Disk: Sector out of bounds");
@@ -77,6 +78,7 @@ impl keira_io::storage::block::BlockDevice for MockExt4Disk {
 
     fn write_sector(&self, sector: u32, buffer: &[u8; 512]) -> Result<(), &'static str> {
         let idx = sector as usize;
+        // SAFETY: `idx` is bounds-checked against `MOCK_EXT4_STORAGE.len()` with exclusive mock disk access.
         unsafe {
             if idx >= MOCK_EXT4_STORAGE.len() {
                 return Err("MockExt4Disk: Sector out of bounds");
@@ -96,6 +98,7 @@ impl keira_io::storage::block::BlockDevice for MockExt4Disk {
 }
 
 fn format_mock_ext4_image() {
+    // SAFETY: Mock storage is cleared exclusively by this test before mounting `MOCK_EXT4_DISK`.
     unsafe {
         MOCK_EXT4_STORAGE = [[0u8; 512]; 512];
     }
@@ -131,6 +134,7 @@ fn format_mock_ext4_image() {
     let mut raw_sb = [0u8; 1024];
     sb.write_to_bytes(&mut raw_sb);
     sb.patch_raw_bytes(&mut raw_sb);
+    // SAFETY: Sectors 2 and 3 are in bounds and `raw_sb` splits into two 512-byte slices.
     unsafe {
         MOCK_EXT4_STORAGE[2].copy_from_slice(&raw_sb[..512]);
         MOCK_EXT4_STORAGE[3].copy_from_slice(&raw_sb[512..]);
@@ -209,6 +213,7 @@ fn format_mock_ext4_image() {
 
 fn write_mock_block(blk_idx: usize, data: &[u8; 4096]) {
     let base_sec = blk_idx * 8;
+    // SAFETY: `blk_idx` maps 8 sectors within `MOCK_EXT4_STORAGE` during single-threaded image setup.
     unsafe {
         for s in 0..8 {
             MOCK_EXT4_STORAGE[base_sec + s].copy_from_slice(&data[s * 512..(s + 1) * 512]);
@@ -243,6 +248,7 @@ fn test_ext4_rw_kflushd_extents_and_unlink() {
     let n = ext4_read_file("/work/hello.txt", &mut read_back).expect("read cached file");
     assert_eq!(&read_back[..n], payload);
 
+    // SAFETY: `MOCK_EXT4_DISK` is mounted and `kflushd_step` runs exclusively in this single-threaded test.
     let flushed = unsafe { crate::cache::kflushd_step() };
     assert!(flushed >= 1);
     assert_eq!(crate::cache::count_dirty_pages(), 0);
@@ -260,6 +266,7 @@ fn test_ext4_rw_kflushd_extents_and_unlink() {
     }
     ext4_create_file("/work/multi.bin").expect("create multi");
     ext4_write_file("/work/multi.bin", &multi).expect("write multi");
+    // SAFETY: `MOCK_EXT4_DISK` remains mounted and `kflushd_step` has exclusive access to page cache state.
     let flushed_multi = unsafe { crate::cache::kflushd_step() };
     assert!(flushed_multi >= 3);
 

@@ -19,6 +19,7 @@ mod test {
 
     #[test]
     fn test_mqueue_priority_ordering_and_unlink() {
+        // SAFETY: Test assumes serialized access to `MQUEUE_TABLE` across queue lifecycle calls.
         unsafe {
             let qname = "/test_queue_prio";
             let mqid = mq_open(qname, 0, 8, 128).expect("Failed to open mqueue");

@@ -344,6 +344,10 @@ pub mod tables {
     /// Callback invoked before reading physical ACPI tables so the VMM can identity-map them.
     pub type AcpiPhysMapFn = unsafe fn(phys_addr: u64, size: usize);
 
+    /// Identity-maps an ACPI physical memory region when a page-table mapper callback is provided.
+    ///
+    /// # Safety
+    /// Caller must provide a valid ACPI physical base address, byte length and mapper callback.
     #[cfg(not(test))]
     #[inline]
     unsafe fn ensure_acpi_mapped(mapper: Option<AcpiPhysMapFn>, phys_addr: u64, size: usize) {

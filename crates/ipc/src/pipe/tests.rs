@@ -19,6 +19,7 @@ mod test {
 
     #[test]
     fn test_legacy_pipe_read_write_lifecycle() {
+        // SAFETY: Test assumes serialized access to `SYSTEM_PIPE` with no concurrent pipe users.
         unsafe {
             let (read_fd, write_fd) = create_pipe().expect("create pipe failed");
             assert_eq!(read_fd, 3);
@@ -39,6 +40,7 @@ mod test {
 
     #[test]
     fn test_dynamic_pipe_channel_lifecycle() {
+        // SAFETY: Test assumes serialized access to `PIPE_TABLE` and `NEXT_PIPE_ID`.
         unsafe {
             pipe_table_reset();
             let pipe_id = create_pipe_channel(0).expect("create_pipe_channel failed");
@@ -73,6 +75,7 @@ mod test {
 
     #[test]
     fn test_pipe_broken_pipe_epipe() {
+        // SAFETY: Test assumes serialized access to `PIPE_TABLE` and `NEXT_PIPE_ID`.
         unsafe {
             pipe_table_reset();
             let pipe_id = create_pipe_channel(0).expect("create_pipe_channel failed");
@@ -90,6 +93,7 @@ mod test {
 
     #[test]
     fn test_pipe_multi_channel_isolation() {
+        // SAFETY: Test assumes serialized access to `PIPE_TABLE` and `NEXT_PIPE_ID`.
         unsafe {
             pipe_table_reset();
             let p1 = create_pipe_channel(0).expect("p1 create");
@@ -125,6 +129,7 @@ mod test {
 
     #[test]
     fn test_pipe_readiness_query() {
+        // SAFETY: Test assumes serialized access to `PIPE_TABLE` and `NEXT_PIPE_ID`.
         unsafe {
             pipe_table_reset();
             let pid = create_pipe_channel(0).expect("create_pipe_channel");

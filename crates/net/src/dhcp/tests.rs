@@ -17,6 +17,7 @@ use super::*;
 
 #[test]
 fn test_default_dhcp_config() {
+    // SAFETY: Single-threaded test execution ensures no concurrent mutations to `SYSTEM_DHCP`.
     unsafe {
         assert!(SYSTEM_DHCP.configured);
         assert_eq!(SYSTEM_DHCP.ip_address, [10, 0, 2, 15]);

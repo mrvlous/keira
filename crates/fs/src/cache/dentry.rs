@@ -412,6 +412,7 @@ mod tests {
 
     #[test]
     fn test_dcache_positive_and_negative_lookup() {
+        // SAFETY: `dcache_clear` acquires `DENTRY_CACHE_LOCK` to reset the global dentry cache.
         unsafe {
             dcache_clear();
         }
@@ -443,6 +444,7 @@ mod tests {
 
     #[test]
     fn test_dcache_prefix_invalidation() {
+        // SAFETY: `dcache_clear` acquires `DENTRY_CACHE_LOCK` to reset the global dentry cache.
         unsafe {
             dcache_clear();
         }

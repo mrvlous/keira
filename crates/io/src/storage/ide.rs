@@ -253,6 +253,7 @@ mod tests {
     #[test]
     fn test_ide_lba28_out_of_bounds() {
         let mut buf = [0u8; 512];
+        // SAFETY: `lba` exceeds 28-bit LBA so `read_sector` returns early without port I/O.
         unsafe {
             let res = read_sector(0x1000_0000, &mut buf);
             assert!(res.is_err());

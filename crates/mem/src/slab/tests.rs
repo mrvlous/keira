@@ -141,6 +141,7 @@ fn test_kmem_cache_lifecycle() {
     assert_eq!(cache.total_count(), MAGAZINE_CAPACITY);
     assert_eq!(cache.free_count(), MAGAZINE_CAPACITY - 1);
 
+    // SAFETY: `HEAP_TEST_MUTEX` is held and `obj1` is a valid 64-byte `cache` allocation.
     unsafe {
         core::ptr::write_bytes(obj1, 0x5A, 64);
     }
@@ -201,6 +202,7 @@ fn test_kmem_cache_c_abi() {
     let cache = kmem_cache_create("c_abi_cache", 32, 8);
     let cache_ptr = &cache as *const KmemCache;
 
+    // SAFETY: `HEAP_TEST_MUTEX` is held and `cache_ptr` points to a live stack-pinned `KmemCache`.
     unsafe {
         assert!(kmem_cache_alloc(core::ptr::null()).is_null());
         kmem_cache_free(core::ptr::null(), core::ptr::null_mut());

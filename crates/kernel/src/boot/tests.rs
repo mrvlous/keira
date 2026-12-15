@@ -60,6 +60,7 @@ fn test_multiboot2_cmdline_tag_parsing() {
 
     keira_core::reset_boot_cmdline();
     let ptr = (&raw const mb2) as usize;
+    // SAFETY: `ptr` points to a valid 8-byte-aligned `SyntheticMb2` struct terminated by `TAG_TYPE_END`.
     let _ = unsafe { parse_multiboot2(ptr) };
 
     assert!(keira_core::is_boot_cmdline_set());

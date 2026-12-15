@@ -28,6 +28,7 @@ fn test_user_stack_64_layout() {
     let mut page = [0u8; 4096];
     let top_vaddr = 0x7FFFFFE00000 - 4096;
     let args = ["/bin/test_abi", "arg1", "arg2"];
+    // SAFETY: `page` is a valid 4096-byte writable buffer disjoint from `args` and mapped at `top_vaddr` for this test.
     let rsp = unsafe { setup_user_stack_64(page.as_mut_ptr(), top_vaddr, &args, 0x400000) };
     assert!(rsp > top_vaddr);
     assert!(rsp < top_vaddr + 4096);
@@ -43,6 +44,7 @@ fn test_user_stack_32_layout() {
     let mut page = [0u8; 4096];
     let top_vaddr = 0xBFFF0000;
     let args = ["/bin/sh", "test"];
+    // SAFETY: `page` is a valid 4096-byte writable buffer disjoint from `args` and mapped at `top_vaddr` with 32-bit addresses.
     let esp = unsafe { setup_user_stack_32(page.as_mut_ptr(), top_vaddr, &args, 0x08048000) };
     assert!(esp > top_vaddr);
     assert!(esp < top_vaddr + 4096);

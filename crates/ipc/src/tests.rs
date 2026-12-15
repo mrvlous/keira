@@ -17,6 +17,7 @@ use crate::*;
 
 #[test]
 fn test_shm_lifecycle_and_removal() {
+    // SAFETY: Test assumes serialized access to `SHM_TABLE` across create and remove calls.
     unsafe {
         let shmid = create_shm(4096).expect("Failed to create SHM");
         assert!(shmid < 4);
@@ -36,6 +37,7 @@ fn test_shm_lifecycle_and_removal() {
 
 #[test]
 fn test_sem_lifecycle_and_removal() {
+    // SAFETY: Test assumes serialized access to `SEM_TABLE` across create and remove calls.
     unsafe {
         let semid = create_sem(0x99998888, 7).expect("Failed to create semaphore");
         assert!(semid < 4);
@@ -52,6 +54,7 @@ fn test_sem_lifecycle_and_removal() {
 
 #[test]
 fn test_mqueue_send_receive_unlink() {
+    // SAFETY: Test assumes serialized access to `MQUEUE_TABLE` across queue lifecycle calls.
     unsafe {
         let qname = "/test_queue_prio";
         let mqid = mq_open(qname, 0, 8, 128).expect("Failed to open mqueue");
@@ -76,6 +79,7 @@ fn test_mqueue_send_receive_unlink() {
 
 #[test]
 fn test_futex_wait_wake_requeue() {
+    // SAFETY: Test assumes serialized access to `FUTEX_TABLE` and futex telemetry counters.
     unsafe {
         futex_reset();
         let (_waits0, _wakes0, _requeues0, active0) = get_futex_stats();
@@ -109,6 +113,7 @@ fn test_futex_wait_wake_requeue() {
 
 #[test]
 fn test_eventfd_create_write_read_close() {
+    // SAFETY: Test assumes serialized access to `EVENTFD_TABLE` and eventfd counters.
     unsafe {
         let id = create_eventfd(10, 0).expect("Create EventFD failed");
         let table = get_eventfd_table();

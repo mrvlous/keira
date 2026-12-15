@@ -256,6 +256,7 @@ mod tests {
     #[test]
     fn test_mouse_resolution_setting() {
         set_resolution(1024, 768);
+        // SAFETY: Reads mouse coordinate statics after `set_resolution(1024, 768)` without writers.
         unsafe {
             let max_x = *core::ptr::addr_of!(MOUSE_MAX_X);
             let max_y = *core::ptr::addr_of!(MOUSE_MAX_Y);
@@ -268,6 +269,7 @@ mod tests {
         }
 
         set_resolution(80, 25);
+        // SAFETY: Reads mouse coordinate statics after `set_resolution(80, 25)` without writers.
         unsafe {
             let max_x = *core::ptr::addr_of!(MOUSE_MAX_X);
             let max_y = *core::ptr::addr_of!(MOUSE_MAX_Y);

@@ -32,24 +32,32 @@ pub mod test {
     #[test]
     fn test_validate_user_ptr_ranges() {
         // Zero length is always allowed
+        // SAFETY: Zero-length `validate_user_ptr` returns immediately without reading page tables.
         assert!(unsafe { validate_user_ptr(0, 0, false) }.is_ok());
+        // SAFETY: Zero-length `validate_user_ptr` returns immediately without reading page tables.
         assert!(unsafe { validate_user_ptr(0x5000, 0, true) }.is_ok());
 
         // Below minimum user address
+        // SAFETY: Null address fails `check_user_bounds` before any page table lookup.
         assert_eq!(unsafe { validate_user_ptr(0, 64, false) }, Err(EFAULT));
+        // SAFETY: `0x8000` is below `USER_MIN_ADDR` and fails `check_user_bounds` before page table lookup.
         assert_eq!(unsafe { validate_user_ptr(0x8000, 64, true) }, Err(EFAULT));
 
         // Within user address bounds
+        // SAFETY: In `#[cfg(test)]` builds `validate_user_ptr` skips VMM page walks after checking user bounds.
         assert!(unsafe { validate_user_ptr(USER_MIN_ADDR, 0x1000, false) }.is_ok());
+        // SAFETY: In `#[cfg(test)]` builds `validate_user_ptr` skips VMM page walks after checking user bounds.
         assert!(unsafe { validate_user_ptr(0x20000, 64, true) }.is_ok());
 
         // Above maximum user address
+        // SAFETY: `USER_MAX_ADDR` exceeds user bounds and returns `Err(EFAULT)` without accessing page tables.
         assert_eq!(
             unsafe { validate_user_ptr(USER_MAX_ADDR, 0x1000, false) },
             Err(EFAULT)
         );
 
         // Arithmetic overflow
+        // SAFETY: Overflowing `ptr + len` fails `check_user_bounds` without accessing page tables.
         assert_eq!(
             unsafe { validate_user_ptr(u64::MAX - 10, 100, false) },
             Err(EFAULT)
@@ -61,6 +69,7 @@ pub mod test {
         let mut buf = [0u8; 32];
 
         // Null pointer check
+        // SAFETY: `read_user_string` rejects null pointers immediately without dereferencing.
         assert_eq!(
             unsafe { read_user_string(core::ptr::null(), &mut buf) },
             Err(EFAULT)
@@ -68,6 +77,7 @@ pub mod test {
 
         // Pointer below USER_MIN_ADDR
         let invalid_ptr = 0x100 as *const u8;
+        // SAFETY: `0x100` is below `USER_MIN_ADDR` and `read_user_string` rejects it before dereferencing.
         assert_eq!(
             unsafe { read_user_string(invalid_ptr, &mut buf) },
             Err(EFAULT)

@@ -20,6 +20,7 @@ pub mod test {
 
     #[test]
     fn test_history_push_and_count() {
+        // SAFETY: Manipulates static mutable input and history globals in an isolated single-threaded test.
         unsafe {
             BUFFER_LEN = 4;
             INPUT_BUFFER[0..4].copy_from_slice(b"help");

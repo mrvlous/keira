@@ -23,6 +23,7 @@ use core::sync::atomic::Ordering;
 fn test_is_valid_ram_range_checks() {
     let _lock = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
     reset_pmm_stats();
+    // SAFETY: `TEST_MUTEX` is held, providing exclusive access to global PMM region state.
     unsafe {
         REGIONS[0] = UsableRegion {
             start: 0x100000,
@@ -54,6 +55,7 @@ fn test_is_valid_ram_range_checks() {
 fn test_is_valid_ram_range_early_boot_fallback() {
     let _lock = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
     reset_pmm_stats();
+    // SAFETY: `TEST_MUTEX` is held, providing exclusive access to global PMM region state.
     unsafe {
         REGION_COUNT = 0;
         MAX_PHYS_ADDR = 0x8000_0000;
@@ -69,6 +71,7 @@ fn test_is_valid_ram_range_early_boot_fallback() {
 fn test_multiple_usable_regions_and_reserved_hole() {
     let _lock = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
     reset_pmm_stats();
+    // SAFETY: `TEST_MUTEX` is held, providing exclusive access to global PMM region state.
     unsafe {
         REGIONS[0] = UsableRegion {
             start: 0x1000_0000,
@@ -98,6 +101,7 @@ fn test_multiple_usable_regions_and_reserved_hole() {
 fn test_total_memory_vs_max_physical_address() {
     let _lock = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
     reset_pmm_stats();
+    // SAFETY: `TEST_MUTEX` is held, providing exclusive access to global PMM region state.
     unsafe {
         REGIONS[0] = UsableRegion {
             start: 0x1000_0000,
@@ -634,6 +638,7 @@ fn test_zone_seeded_alloc_free_and_pressure_clear() {
     reset_pmm_stats();
     set_test_ram_region_empty(0x100_0000, 0x300_0000);
 
+    // SAFETY: `TEST_MUTEX` is held and test-only buddy metadata backs the seeded region.
     unsafe {
         init_zones(&REGIONS[..REGION_COUNT]);
         seed_usable_regions(&mut REGIONS[..REGION_COUNT]);
@@ -668,6 +673,7 @@ fn test_buddy_coalescing_stops_at_zone_boundary() {
     };
 
     let _lock = TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: `TEST_MUTEX` is held and test buddy metadata backs the boundary frames.
     unsafe {
         reset_zones();
         seed_zone_range(ZONE_DMA_END_PFN - 1, ZONE_DMA_END_PFN);

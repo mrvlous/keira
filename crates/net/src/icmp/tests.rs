@@ -17,6 +17,7 @@ use super::*;
 
 #[test]
 fn test_icmp_offline_ping() {
+    // SAFETY: Single-threaded test execution serializes `E1000_FOUND` and loopback stats.
     unsafe {
         crate::driver::e1000::E1000_FOUND = false;
         assert!(send_ping("127.0.0.1").is_ok());

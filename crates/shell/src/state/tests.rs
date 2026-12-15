@@ -26,6 +26,7 @@ pub mod test {
     #[test]
     fn test_get_and_set_env_var() {
         let mut buf = [0u8; 64];
+        // SAFETY: Reads and updates static environment variable storage without concurrent shell threads.
         unsafe {
             let res = get_env_var("PATH", &mut buf);
             assert!(res.is_ok());

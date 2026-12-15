@@ -17,6 +17,7 @@ use super::*;
 
 #[test]
 fn test_posix_timer_lifecycle() {
+    // SAFETY: Test assumes single-threaded access to the global POSIX `TIMER_TABLE` state.
     unsafe {
         let (active0, _expirations) = timer::get_timer_stats();
         assert!(active0 >= 1);
@@ -35,6 +36,7 @@ fn test_posix_timer_lifecycle() {
 
 #[test]
 fn test_perf_telemetry_and_reset() {
+    // SAFETY: Test assumes serialized access to global PMU state without concurrent resets.
     unsafe {
         let snap = perf::get_perf_telemetry();
         assert!(snap.pmu_enabled);
@@ -121,6 +123,7 @@ fn test_cpu_security_features_detection_and_mitigations() {
     assert!(features.has_wp);
     assert!(features.wp_active);
 
+    // SAFETY: Updates atomic security bits using host feature mocks or Ring 0 control registers.
     let updated = unsafe { cpu::security::enable_hardware_mitigations() };
     assert!(updated.wp_active);
 

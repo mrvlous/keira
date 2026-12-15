@@ -19,6 +19,7 @@ mod test {
 
     #[test]
     fn test_eventfd_operations() {
+        // SAFETY: Test assumes serialized access to `EVENTFD_TABLE` and eventfd counters.
         unsafe {
             let id = create_eventfd(10, 0).expect("Create EventFD failed");
             let table = get_eventfd_table();
@@ -78,6 +79,7 @@ mod test {
 
     #[test]
     fn test_eventfd_u64_max_and_epoll_null_guard() {
+        // SAFETY: Test assumes serialized access to `EVENTFD_TABLE` and eventfd counters.
         unsafe {
             assert!(create_eventfd(u64::MAX, 0).is_err());
             let id = create_eventfd(0xFFFF_FFFF_FFFF_FFF0, 0).expect("create eventfd failed");

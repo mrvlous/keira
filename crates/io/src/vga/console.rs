@@ -136,6 +136,10 @@ pub mod buffer {
         (fg, bg)
     }
 
+    /// Marks `row` as needing framebuffer/VGA redraw during the next console flush.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK`.
     #[inline(always)]
     unsafe fn mark_dirty_row(row: usize) {
         if row < DIRTY_MIN_ROW {
@@ -309,6 +313,10 @@ pub mod buffer {
         ]
     }
 
+    /// Writes an 8-pixel glyph scanline directly into linear framebuffer RAM.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK` and pass a 4-byte-aligned `row_ptr` with room for 8 `u32` pixels.
     #[inline(always)]
     unsafe fn write_glyph_scanline(
         row_ptr: *mut u32,
@@ -331,6 +339,10 @@ pub mod buffer {
         }
     }
 
+    /// Restores a previously presented cell behind the software cursor.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK` and ensure framebuffer/shadow buffers remain mapped.
     #[inline(always)]
     unsafe fn restore_cursor_cell_from_presented(col: u32, row: u32) {
         if !fb_active() || (col as usize) >= SHADOW_COLS || (row as usize) >= SHADOW_ROWS {
@@ -1314,6 +1326,10 @@ pub mod print {
         print(&buf[i..]);
     }
 
+    /// Sets active foreground and background attributes without locking `CONSOLE_LOCK`.
+    ///
+    /// # Safety
+    /// Caller must hold `CONSOLE_LOCK`.
     #[inline(always)]
     unsafe fn raw_set_color(fg: Color, bg: Color) {
         let fg_idx = fg as u8 & 0x0F;
