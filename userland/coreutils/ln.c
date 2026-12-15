@@ -88,13 +88,17 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    if (!symbolic) {
+        fprintf(stderr, "ln: hard links are not supported; use -s (--symbolic)\n");
+        return 1;
+    }
+
     if (force) {
         unlink(linkname);
     }
 
     if (symlink(target, linkname) != 0) {
-        fprintf(stderr, "ln: failed to create %slink '%s': ", symbolic ? "symbolic " : "",
-                linkname);
+        fprintf(stderr, "ln: failed to create symbolic link '%s': ", linkname);
         if (errno == EEXIST) {
             fprintf(stderr, "File exists\n");
         } else if (errno == EACCES) {

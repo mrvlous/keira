@@ -57,8 +57,19 @@ static void display_interface_eth0(unsigned long rx_bytes, unsigned long rx_pkts
     putchar('\n');
 }
 
+static void display_short_header(void) {
+    puts("Iface      MTU    RX-OK RX-ERR RX-DRP RX-OVR    TX-OK TX-ERR TX-DRP TX-OVR Flg");
+}
+
+static void display_short_row(const char *iface, unsigned int mtu, unsigned long rx_pkts,
+                              unsigned long tx_pkts, const char *flags) {
+    printf("%-8s %5u %8lu      0      0      0 %8lu      0      0      0 %s\n", iface, mtu, rx_pkts,
+           tx_pkts, flags);
+}
+
 int main(int argc, char **argv) {
     const char *target_if = NULL;
+    int short_mode = 0;
 
     for (int i = 1; i < argc; i++) {
         char *arg = argv[i];
@@ -67,13 +78,20 @@ int main(int argc, char **argv) {
             return 0;
         } else if (strcmp(arg, "-a") == 0 || strcmp(arg, "--all") == 0) {
             /* Default behavior is to display all */
+        } else if (strcmp(arg, "-s") == 0 || strcmp(arg, "--short") == 0) {
+            short_mode = 1;
         } else if (arg[0] == '-' && arg[1] != '\0') {
             printf("ifconfig: unknown option '%s'\n", arg);
             puts("Try 'ifconfig --help' for more information.");
             return 1;
-        } else {
+        } else if (!target_if) {
             target_if = arg;
         }
+    }
+
+    if (target_if && strcmp(target_if, "eth0") != 0 && strcmp(target_if, "lo") != 0) {
+        fprintf(stderr, "%s: error fetching interface information: Device not found\n", target_if);
+        return 1;
     }
 
     unsigned long lo_rx_b = 0, lo_rx_p = 0, lo_tx_b = 0, lo_tx_p = 0;
@@ -100,6 +118,17 @@ int main(int argc, char **argv) {
             }
         }
         close(fd);
+    }
+
+    if (short_mode) {
+        display_short_header();
+        if (!target_if || strcmp(target_if, "eth0") == 0) {
+            display_short_row("eth0", 1500, eth_rx_p, eth_tx_p, "BMRU");
+        }
+        if (!target_if || strcmp(target_if, "lo") == 0) {
+            display_short_row("lo", 65536, lo_rx_p, lo_tx_p, "LRU");
+        }
+        return 0;
     }
 
     if (!target_if || strcmp(target_if, "eth0") == 0) {
