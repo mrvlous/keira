@@ -76,17 +76,37 @@ def verify_bare_iso(arch, screenshots_dir):
         return False
     time.sleep(0.7)
     mon = QemuMonitor(sock_path, screenshots_dir)
-    mon.send_lines(proc, "help\nsystem -v\nbuddyinfo\ndaemons\nworkqueue -t\nwaitqueue", delay=0.35)
+    ok_sys, vga_sys = mon.send_cmd_wait(
+        proc, "system -v", marker="Keira Kernel 0.11.0", timeout=6.0, delay=0.4
+    )
+    mon.send_lines(
+        proc, "help\nbuddyinfo\ndaemons\nworkqueue -t\nwaitqueue\ndcache\nicache",
+        delay=0.35,
+    )
     time.sleep(0.8)
     vga = mon.get_vga_text()
     mon.capture_screenshot("bare_ring0", arch)
-    if "Unknown command" in vga or "Keira Kernel 0.11.0" not in vga:
-        print(f"[FAIL] Bare console verification failed ({arch}):\n{vga}")
+    if not ok_sys or "Unknown command" in vga:
+        print(f"[FAIL] Bare console verification failed ({arch}):\n{vga_sys}\n{vga}")
         proc.kill()
         mon.close()
         return False
-    mon.send_lines(proc, "poweroff", delay=0.4)
+    mon.send_lines(proc, "reset", delay=0.3)
+    ok_rst, log_rst = wait_for_serial(proc, "init: pure Ring 0 kernel profile active", 25.0)
+    if not ok_rst:
+        print(f"[FAIL] Pure Ring 0 reset reboot timeout ({arch}):\n{log_rst}")
+        proc.kill()
+        mon.close()
+        return False
     time.sleep(0.5)
+    mon.send_lines(proc, "poweroff", delay=0.5)
+    time.sleep(0.7)
+    vga_off = mon.get_vga_text()
+    if "Powering off Keira Kernel" not in vga_off:
+        print(f"[FAIL] Bare console poweroff message missing ({arch}):\n{vga_off}")
+        proc.kill()
+        mon.close()
+        return False
     proc.kill()
     mon.close()
     print(f"[PASS] Pure Ring 0 bare ISO ({arch})")
@@ -122,19 +142,34 @@ def _verify_x86_64_coreutils(proc, mon):
     grep beta_line /tmp/e2e/notes_link.txt
     ls -l /tmp/e2e
     rm /tmp/e2e/notes_link.txt
+    mkdir -p /tmp/e2e_mnt
+    mount -t tmpfs none /tmp/e2e_mnt
+    touch /tmp/e2e_mnt/probe
+    umount /tmp/e2e_mnt
     """
     for raw in cmds_files.strip().splitlines():
         mon.send_cmd_wait(proc, raw.strip(), prompt_prefix="keira:/", timeout=6.0, delay=0.25)
+    ok_umnt, vga_umnt = mon.send_cmd_wait(
+        proc, "echo UMOUNT_OK", marker="UMOUNT_OK", timeout=4.0
+    )
     ok_grep, vga_core = mon.send_cmd_wait(
         proc, "grep -n beta /tmp/e2e/notes.txt", marker="2:beta_line", timeout=6.0
     )
     mon.capture_screenshot("coreutils_creds", "x86_64")
-    if not ok_grep:
-        print(f"  [FAIL] File/grep pipeline failed:\n{vga_core}")
+    if not (ok_umnt and ok_grep):
+        print(f"  [FAIL] File/grep/umount pipeline failed:\n{vga_umnt}\n{vga_core}")
         return False
 
-    mon.send_lines(proc, "df\ndmesg | head -n 5\nps\npmap\nsysinfo\nclear", delay=0.35)
-    time.sleep(0.6)
+    ok_df, _ = mon.send_cmd_wait(proc, "df", marker="Mounted on", timeout=5.0, delay=0.35)
+    mon.send_cmd_wait(proc, "dmesg | head -n 5", prompt_prefix="keira:/", timeout=5.0, delay=0.35)
+    ok_ps, _ = mon.send_cmd_wait(proc, "ps", marker="sh", timeout=5.0, delay=0.35)
+    mon.send_cmd_wait(proc, "pmap", prompt_prefix="keira:/", timeout=5.0, delay=0.35)
+    ok_si, _ = mon.send_cmd_wait(proc, "sysinfo", marker="0.11.0", timeout=5.0, delay=0.35)
+    if not (ok_df and ok_ps and ok_si):
+        print(f"  [FAIL] df/ps/sysinfo telemetry failed (df={ok_df} ps={ok_ps} si={ok_si})")
+        return False
+    mon.send_lines(proc, "clear", delay=0.35)
+    time.sleep(0.4)
     mon.send_cmd_wait(proc, "cat /proc/buddyinfo", marker="Zone", timeout=4.0)
     mon.send_cmd_wait(proc, "cat /proc/workqueues", marker="kworker", timeout=4.0)
     mon.capture_screenshot("procfs_sysinfo", "x86_64")
@@ -143,13 +178,22 @@ def _verify_x86_64_coreutils(proc, mon):
 def _verify_x86_64_network(proc, mon, api_server, online):
     """Verifies x86_64 networking tools, local HTTP server and public HTTP/TLS APIs."""
     print("  [STEP 2] Networking utilities, local HTTP and public internet APIs...")
-    mon.send_lines(
-        proc,
-        "ifconfig eth0 10.0.2.15 255.255.255.0 10.0.2.2\nping -c 1 10.0.2.2\n"
-        "arp -a\nroute\nnetstat\niptables -L",
-        delay=0.45,
+    ok_ifc, vga_ifc = mon.send_cmd_wait(
+        proc, "ifconfig eth0 10.0.2.15 255.255.255.0 10.0.2.2", marker="eth0:", timeout=5.0
     )
-    time.sleep(1.0)
+    ok_ifs, vga_ifs = mon.send_cmd_wait(proc, "ifconfig -s", marker="Iface", timeout=5.0)
+    ok_iw, vga_iw = mon.send_cmd_wait(proc, "iw status", marker="Inter-|", timeout=5.0)
+    ok_png, vga_png = mon.send_cmd_wait(
+        proc, "ping -c 1 10.0.2.2", marker="packets transmitted", timeout=8.0, delay=0.5
+    )
+    if not (ok_ifc and ok_ifs and ok_iw and ok_png):
+        print(
+            f"  [FAIL] Netutils checks failed (ifc={ok_ifc} ifs={ok_ifs} iw={ok_iw} "
+            f"png={ok_png})\n{vga_ifc}\n{vga_ifs}\n{vga_iw}\n{vga_png}"
+        )
+        return False
+    for ncmd in ("arp -a", "route", "netstat", "iptables -L"):
+        mon.send_cmd_wait(proc, ncmd, prompt_prefix="keira:/", timeout=5.0, delay=0.35)
     mon.capture_screenshot("netutils", "x86_64")
 
     api_server.clear_hits()
@@ -364,17 +408,29 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
         proc.kill()
         mon.close()
         return False
-    mon.send_lines(
-        proc,
-        "sleep 2 &\njobs\nfg 1\n"
-        "lsmod\ninsmod user_mod 8192\nlsmod\nrmmod user_mod\n"
-        "/bin/test -f /etc/hostname && echo TEST_OK\n"
-        "[ 10 -gt 5 ] && echo BRACKET_OK\n"
-        "kill -l",
-        delay=0.7,
+    mon.send_cmd_wait(proc, "sleep 2 &", prompt_prefix="keira:/", timeout=5.0, delay=0.4)
+    mon.send_cmd_wait(proc, "jobs", marker="Running", timeout=5.0, delay=0.4)
+    mon.send_cmd_wait(proc, "fg 1", prompt_prefix="keira:/", timeout=8.0, delay=0.4)
+    mon.send_cmd_wait(proc, "lsmod", prompt_prefix="keira:/", timeout=5.0, delay=0.4)
+    mon.send_cmd_wait(proc, "insmod user_mod 8192", prompt_prefix="keira:/", timeout=5.0, delay=0.4)
+    ok_mod, vga_mod = mon.send_cmd_wait(proc, "lsmod", marker="user_mod", timeout=5.0, delay=0.4)
+    mon.send_cmd_wait(proc, "rmmod user_mod", prompt_prefix="keira:/", timeout=5.0, delay=0.4)
+    ok_tst, vga_tst = mon.send_cmd_wait(
+        proc, "/bin/test -f /etc/hostname && echo TEST_OK", marker="TEST_OK", timeout=5.0
     )
-    time.sleep(1.0)
+    ok_brk, vga_brk = mon.send_cmd_wait(
+        proc, "[ 10 -gt 5 ] && echo BRACKET_OK", marker="BRACKET_OK", timeout=5.0
+    )
+    mon.send_cmd_wait(proc, "kill -l", prompt_prefix="keira:/", timeout=5.0, delay=0.4)
     mon.capture_screenshot("user_scripting_modules", "x86_64")
+    if not (ok_mod and ok_tst and ok_brk):
+        print(
+            f"  [FAIL] Userland jobs/modules/test checks failed "
+            f"(mod={ok_mod} tst={ok_tst} brk={ok_brk})\n{vga_mod}\n{vga_tst}\n{vga_brk}"
+        )
+        proc.kill()
+        mon.close()
+        return False
 
     print("  [STEP 5] Exiting to Ring 0 supervisor console...")
     mon.send_cmd_wait(proc, "exit", marker="ring0@keira:", timeout=5.0, delay=0.7)
@@ -383,14 +439,25 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
         mon.close()
         return False
 
-    mon.send_lines(proc, "run /bin/uname -a", delay=0.6)
+    ok_r64, _ = mon.send_cmd_wait(proc, "run /bin/uname -a", marker="0.11.0", timeout=6.0)
     mon.capture_screenshot("sup_run_bin", "x86_64")
+    ok_sh64, _ = mon.send_cmd_wait(proc, "sh", prompt_prefix="keira:/", timeout=6.0, delay=0.6)
+    ok_ex64, _ = mon.send_cmd_wait(proc, "exit", marker="ring0@keira:", timeout=5.0, delay=0.6)
+    if not (ok_r64 and ok_sh64 and ok_ex64):
+        print(f"  [FAIL] Ring 0 run/sh transition failed (r={ok_r64} sh={ok_sh64} ex={ok_ex64})")
+        proc.kill()
+        mon.close()
+        return False
     mon.send_lines(proc, "sync", delay=0.6)
     mon.send_lines(proc, "poweroff", delay=0.5)
     time.sleep(0.8)
+    vga_off64 = mon.get_vga_text()
     mon.capture_screenshot("poweroff", "x86_64")
     proc.kill()
     mon.close()
+    if "Powering off Keira Kernel" not in vga_off64:
+        print(f"  [FAIL] x86_64 Ring 0 poweroff message missing:\n{vga_off64}")
+        return False
 
     fsck = subprocess.run(["e2fsck", "-fn", ext4_disk], capture_output=True, text=True, check=False)
     if fsck.returncode != 0:
@@ -433,7 +500,13 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         "run /bin/cat /proc/buddyinfo", "run /bin/cat /proc/workqueues",
         "run /bin/grep localhost /etc/hosts", "run /bin/wc -l /etc/hosts",
         "run /bin/head -n 2 /etc/hosts", "run /bin/tail -n 1 /etc/hosts",
-        "run /bin/lsmod", "run /bin/test_job_control", "run /bin/test_pipe",
+        "run /bin/lsmod", "run /bin/mkdir -p /tmp/e2e_32", "run /bin/touch /tmp/e2e_32/f.txt",
+        "run /bin/ln -s /tmp/e2e_32/f.txt /tmp/e2e_32/l.txt",
+        "run /bin/chmod 640 /tmp/e2e_32/f.txt", "run /bin/chown 0:0 /tmp/e2e_32/f.txt",
+        "run /bin/ls -l /tmp/e2e_32", "run /bin/rm /tmp/e2e_32/l.txt",
+        "run /bin/mkdir -p /tmp/e2e_m32", "run /bin/mount -t tmpfs none /tmp/e2e_m32",
+        "run /bin/umount /tmp/e2e_m32",
+        "run /bin/test_job_control", "run /bin/test_pipe",
         "run /bin/test_poll", "run /bin/test_select", "run /bin/test_threads",
         "run /bin/test_modules", "run /bin/test_sh_scripting", "run /bin/test_abi",
     ):
@@ -473,9 +546,28 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         mon.close()
         return False
 
+    ok_ifc32, vga_ifc32 = mon.send_cmd_wait(
+        proc, "run /bin/ifconfig eth0 10.0.2.15 255.255.255.0 10.0.2.2",
+        marker="eth0:", timeout=5.0, delay=0.5,
+    )
+    ok_ifs32, vga_ifs32 = mon.send_cmd_wait(
+        proc, "run /bin/ifconfig -s", marker="Iface", timeout=5.0, delay=0.5
+    )
+    ok_iw32, vga_iw32 = mon.send_cmd_wait(
+        proc, "run /bin/iw status", marker="Inter-|", timeout=5.0, delay=0.5
+    )
+    ok_png32, vga_png32 = mon.send_cmd_wait(
+        proc, "run /bin/ping -c 1 10.0.2.2", marker="packets transmitted", timeout=8.0, delay=0.6
+    )
+    if not (ok_ifc32 and ok_ifs32 and ok_iw32 and ok_png32):
+        print(
+            f"  [FAIL] i686 netutils failed (ifc={ok_ifc32} ifs={ok_ifs32} iw={ok_iw32} "
+            f"png={ok_png32})\n{vga_ifc32}\n{vga_ifs32}\n{vga_iw32}\n{vga_png32}"
+        )
+        proc.kill()
+        mon.close()
+        return False
     for nc in (
-        "run /bin/ifconfig eth0 10.0.2.15 255.255.255.0 10.0.2.2",
-        "run /bin/ping -c 1 10.0.2.2",
         "run /bin/arp -a",
         "run /bin/route",
         "run /bin/netstat",
@@ -554,11 +646,23 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         return False
     mon.capture_screenshot("fuzz_abi", "i686")
 
+    ok_sh32, _ = mon.send_cmd_wait(proc, "sh", prompt_prefix="keira:/", timeout=6.0, delay=0.6)
+    ok_ex32, _ = mon.send_cmd_wait(proc, "exit", marker="ring0@keira:", timeout=5.0, delay=0.6)
+    if not (ok_sh32 and ok_ex32):
+        print(f"  [FAIL] i686 Ring 0 sh transition failed (sh={ok_sh32} ex={ok_ex32})")
+        proc.kill()
+        mon.close()
+        return False
+
     mon.send_lines(proc, "sync\npoweroff", delay=0.5)
     time.sleep(0.8)
+    vga_off32 = mon.get_vga_text()
     mon.capture_screenshot("poweroff", "i686")
     proc.kill()
     mon.close()
+    if "Powering off Keira Kernel" not in vga_off32:
+        print(f"  [FAIL] i686 Ring 0 poweroff message missing:\n{vga_off32}")
+        return False
 
     fsck = subprocess.run(["e2fsck", "-fn", ext4_disk], capture_output=True, text=True, check=False)
     if fsck.returncode != 0:
