@@ -96,7 +96,7 @@ When ``RDRAND`` is supported, entropy generation executes hardware instructions:
 - On ``x86_64``: ``rdrand rax`` with carry flag retry loops.
 - On ``i686``: ``rdrand eax`` with carry flag retry loops.
 
-When running on virtual machines or CPUs without silicon RNG, ``get_entropy_fallback()`` harvests high-resolution cycle jitter from ``rdtsc`` and passes the seed through a freestanding SplitMix64 mixing function.
+When running on virtual machines or CPUs without silicon RNG, ``fallback_mix_u64()`` and ``fallback_mix_u32()`` harvest high-resolution cycle jitter from ``rdtsc`` and pass the seed through a freestanding SplitMix64 mixing function.
 
 B. ASLR Engine & Offset Generation (crates/task/src/aslr/engine.rs)
 -------------------------------------------------------------------

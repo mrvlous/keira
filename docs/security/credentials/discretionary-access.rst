@@ -78,6 +78,6 @@ Technical Specifications
 - **Kernel Crates Modified**: ``crates/fs``, ``crates/syscall``
 - **Userland Components Added**: ``userland/coreutils/chmod.c``, ``userland/coreutils/chown.c``, ``userland/libc/src/unistd/chown.c``
 - **Userland Components Updated**: ``userland/coreutils/ls.c``, ``userland/shell/sh.c``, ``userland/libc/src/stat/chmod.c``, ``userland/libc/src/stat/stat.c``, ``userland/libc/src/syscall/file.c``, ``userland/libc/include/sys/stat.h``, ``userland/libc/include/sys/syscall.h``, ``userland/libc/include/unistd.h``, ``userland/Makefile``
-- **Total Registered System Calls**: 99 system call vectors
-- **Total Userland Core Utilities**: 41 native ELF executables
+- **Total Registered System Calls**: 99 vectors at Milestone 38 (111 active vectors in ``v0.11.0``)
+- **Total Userland Utilities**: 41 binaries at Milestone 38 (54 binaries in ``v0.11.0``)
 - **Hardware Architecture Parity**: 100% verified on both ``x86_64`` and ``i686``

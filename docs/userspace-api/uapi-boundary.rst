@@ -187,9 +187,9 @@ Following the Linux kernel configuration design, Keira uses a file-based configu
 
 When ``CONFIG_USERLAND=n``, the kernel is compiled completely freestanding:
 
-1. No userland C binaries or libraries are compiled.
-2. The root filesystem contains only minimal system logs and configuration files.
-3. The kernel boots directly into the built-in Ring 0 supervisor console (``sh``), giving instant interactive command execution.
+1. No userland C binaries or libraries are compiled and no disk image is packaged.
+2. VFS initializes only in-kernel pseudo-filesystems (``/proc`` and ``/dev``).
+3. The kernel boots directly into the built-in Ring 0 supervisor console (``ring0@keira:/#``), giving instant interactive command execution.
 
 6. Build Orchestration & Delegation
 ===================================

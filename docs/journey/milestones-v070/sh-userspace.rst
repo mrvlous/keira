@@ -55,8 +55,8 @@ Milestone 20 resolves this architectural challenge through a dual-layer approach
 Technical Implementation
 ========================
 
-1. Standalone Userspace Shell (userland/sysutils/sh.c)
-------------------------------------------------------
+1. Standalone Userspace Shell (userland/shell/sh.c)
+---------------------------------------------------
 
 The userspace shell is written in freestanding C and links against the kernel's freestanding C standard library (``libc.a``).
 
@@ -75,8 +75,8 @@ Key features include:
 
 - **Binary Resolution & Execution**: Commands that are not built-ins are resolved against ``/bin/<cmd>`` and ``/bin/<cmd>.elf``. The shell forks a child process with ``fork()``, invokes ``execve()`` and awaits completion via ``waitpid()``.
 
-2. Standard C Library Enhancements (userland/libc/include/unistd.h and userland/libc/src/unistd/fs/fs.c)
---------------------------------------------------------------------------------------------------------
+2. Standard C Library Enhancements (userland/libc/include/unistd.h and userland/libc/src/unistd/fs.c)
+-----------------------------------------------------------------------------------------------------
 
 To support binary resolution in the userspace shell, the ``access()`` POSIX system call wrapper was declared in ``userland/libc/include/unistd.h`` and implemented in ``userland/libc/src/unistd/fs.c``:
 
