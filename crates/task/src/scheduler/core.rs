@@ -318,9 +318,8 @@ pub mod hooks {
             let has_vma_root = task.pml4_phys != 0;
 
             if has_vma_root {
-                let mut vmas = [keira_mem::Vma::empty(); keira_mem::MAX_VMAS];
-                let count = keira_mem::get_vmas_for_pml4(task.pml4_phys, &mut vmas);
-                for vma in &vmas[..count] {
+                // SAFETY: Callback writes formatted text to local buffer without re-entering VMM.
+                keira_mem::for_each_vma_for_pml4(task.pml4_phys, |vma| {
                     write_vaddr_range(&mut writer, vma.start, vma.end);
                     let r = if (vma.prot & keira_mem::PROT_READ) != 0 {
                         'r'
@@ -348,7 +347,7 @@ pub mod hooks {
                         " {}{}{}{} {:08x} 00:00 0                  {}",
                         r, w, x, p, vma.file_offset, path
                     );
-                }
+                });
             }
 
             // 5. User Stack segment
@@ -392,9 +391,9 @@ pub mod state {
     }
 
     #[cfg(target_arch = "x86_64")]
-    pub const TASK_STACK_PAGES: usize = 4;
+    pub const TASK_STACK_PAGES: usize = 8;
     #[cfg(not(target_arch = "x86_64"))]
-    pub const TASK_STACK_PAGES: usize = 2;
+    pub const TASK_STACK_PAGES: usize = 4;
 
     pub const TASK_STACK_SIZE: u64 = (TASK_STACK_PAGES as u64) * keira_mem::pmm::PAGE_SIZE;
 

@@ -287,7 +287,7 @@ pub mod spawn {
     use crate::types::{FileDescriptor, InterruptContext, Task, TaskState, MAX_FDS};
 
     #[cfg(test)]
-    static mut TEST_TASK_STACKS: [[u8; 16384]; 16] = [[0; 16384]; 16];
+    static mut TEST_TASK_STACKS: [[u8; 32768]; 16] = [[0; 32768]; 16];
 
     /// Creates and enqueues a new Ring 0 kernel thread starting at `entry_point`.
     ///
@@ -325,7 +325,7 @@ pub mod spawn {
             Some(f) => (f, f + TASK_STACK_SIZE),
             None => {
                 let base = TEST_TASK_STACKS[slot_idx % 16].as_mut_ptr() as u64;
-                (base, base + 16384)
+                (base, base + TASK_STACK_SIZE)
             }
         };
         #[cfg(not(test))]
@@ -485,7 +485,7 @@ pub mod spawn {
             Some(f) => (f, f + TASK_STACK_SIZE),
             None => {
                 let base = TEST_TASK_STACKS[slot_idx % 16].as_mut_ptr() as u64;
-                (base, base + 16384)
+                (base, base + TASK_STACK_SIZE)
             }
         };
         #[cfg(not(test))]
