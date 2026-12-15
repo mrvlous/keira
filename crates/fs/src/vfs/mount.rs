@@ -456,6 +456,20 @@ pub mod table {
         offset
     }
 
+    /// Iterates active VFS mount entries without copying `MountTable` onto the kernel stack.
+    pub fn for_each_active_mount<F>(mut f: F)
+    where
+        F: FnMut(&MountEntry),
+    {
+        ensure_mount_table_initialized();
+        let table = MOUNT_TABLE.lock();
+        for entry in table.entries.iter() {
+            if entry.is_active {
+                f(entry);
+            }
+        }
+    }
+
     pub fn get_active_mounts() -> ([MountEntry; MAX_MOUNTS], usize) {
         ensure_mount_table_initialized();
         let table = MOUNT_TABLE.lock();

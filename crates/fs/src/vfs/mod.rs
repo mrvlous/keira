@@ -27,10 +27,10 @@ pub mod types;
 mod tests;
 
 pub use self::mount::{
-    clear_tmpfs, ensure_mount_table_initialized, format_proc_mounts, get_active_mounts,
-    get_tmpfs_entry, lookup_mount, mount as vfs_mount, umount as vfs_umount, MountEntry,
-    MountTable, MAX_MOUNTS, MS_BIND, MS_DIRSYNC, MS_MANDLOCK, MS_NOATIME, MS_NODEV, MS_NODIRATIME,
-    MS_NOEXEC, MS_NOSUID, MS_RDONLY, MS_REMOUNT, MS_SYNCHRONOUS,
+    clear_tmpfs, ensure_mount_table_initialized, for_each_active_mount, format_proc_mounts,
+    get_active_mounts, get_tmpfs_entry, lookup_mount, mount as vfs_mount, umount as vfs_umount,
+    MountEntry, MountTable, MAX_MOUNTS, MS_BIND, MS_DIRSYNC, MS_MANDLOCK, MS_NOATIME, MS_NODEV,
+    MS_NODIRATIME, MS_NOEXEC, MS_NOSUID, MS_RDONLY, MS_REMOUNT, MS_SYNCHRONOUS,
 };
 pub use self::ops::{
     check_access, create_dir, create_file, create_symlink, exists, get_file_size, get_metadata,
