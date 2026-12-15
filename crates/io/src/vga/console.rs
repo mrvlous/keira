@@ -941,6 +941,17 @@ pub mod print {
         f()
     }
 
+    /// Forces immediate presentation of all buffered dirty shadow cells to the active display.
+    pub fn flush() {
+        let _guard = CONSOLE_LOCK.lock();
+        // SAFETY: `CONSOLE_LOCK` is held while presenting dirty shadow cells to VRAM/framebuffer.
+        unsafe {
+            VGA_BUSY = true;
+            flush_dirty_cells();
+            VGA_BUSY = false;
+        }
+    }
+
     /// Clears the display and resets cursor/shadow state without acquiring `CONSOLE_LOCK`.
     ///
     /// # Safety

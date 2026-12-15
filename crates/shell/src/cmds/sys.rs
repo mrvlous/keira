@@ -47,6 +47,7 @@ pub mod control {
                 {
                     vga::set_color(vga::Color::Yellow, vga::Color::Black);
                     vga::print_str("Powering off Keira Kernel via ACPI S5 Soft-Off...\n");
+                    vga::flush();
                     keira_arch::power::acpi::poweroff();
                 }
             } else if let Some("reboot") | Some("restart") | Some("reset") = sub {
@@ -55,6 +56,7 @@ pub mod control {
                     vga::print_str(
                         "[acpi/reset] Syncing kernel subsystems and asserting hardware reset...\n",
                     );
+                    vga::flush();
                     keira_arch::power::acpi::reboot();
                 }
             }
@@ -162,6 +164,7 @@ pub mod control {
                 "[acpi/reset] Syncing kernel subsystems and asserting hardware reset...\n",
             );
             vga::set_color(vga::Color::LightGrey, vga::Color::Black);
+            vga::flush();
             #[cfg(target_os = "none")]
             keira_arch::power::acpi::reboot();
         }
