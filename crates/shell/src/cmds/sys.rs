@@ -3114,7 +3114,7 @@ pub mod info {
         use crate::args::CliArgs;
         use keira_io::vga;
         use keira_mem::{
-            get_vmas_for_pml4, total_active_vmas, MAP_SHARED, MAX_VMAS, PROT_EXEC, PROT_READ,
+            for_each_vma_for_pml4, total_active_vmas, MAP_SHARED, MAX_VMAS, PROT_EXEC, PROT_READ,
             PROT_WRITE,
         };
         use keira_task::scheduler::{CURRENT_TASK_IDX, TASKS};
@@ -3219,9 +3219,7 @@ pub mod info {
 
                     // Dynamic VMAs from VMA_TABLE
                     if task.pml4_phys != 0 {
-                        let mut vmas = [keira_mem::Vma::empty(); MAX_VMAS];
-                        let count = get_vmas_for_pml4(task.pml4_phys, &mut vmas);
-                        for vma in &vmas[..count] {
+                        for_each_vma_for_pml4(task.pml4_phys, |vma| {
                             let mut prot = [b'-'; 4];
                             if (vma.prot & PROT_READ) != 0 {
                                 prot[0] = b'r';
@@ -3246,7 +3244,7 @@ pub mod info {
                             let path = vma.file_path_str().unwrap_or("[anon]");
                             print_vma_line(vma.start, vma.end, prot_str, flags_str, path);
                             total_regions += 1;
-                        }
+                        });
                     }
 
                     // Stack

@@ -188,7 +188,11 @@ pub mod modules {
     }
 
     pub mod insmod {
+        use keira_core::sync::IrqSpinLock;
         use keira_io::vga;
+
+        static INSMOD_BUF_LOCK: IrqSpinLock = IrqSpinLock::new();
+        static mut INSMOD_FILE_BUF: [u8; 16384] = [0u8; 16384];
 
         pub fn run(parts: &mut core::str::SplitWhitespace) {
             let target = match parts.next() {
@@ -207,8 +211,10 @@ pub mod modules {
 
             // Attempt reading and dynamically linking as an ELF .ko object if file exists or ends with .ko
             if target.ends_with(".ko") || keira_fs::vfs::exists(target) {
-                let mut file_buf = [0u8; 16384];
-                if let Ok(bytes_read) = keira_fs::vfs::read_file_offset(target, 0, &mut file_buf) {
+                let _buf_guard = INSMOD_BUF_LOCK.lock();
+                // SAFETY: `INSMOD_BUF_LOCK` serializes exclusive access to `INSMOD_FILE_BUF`.
+                let file_buf = unsafe { &mut *core::ptr::addr_of_mut!(INSMOD_FILE_BUF) };
+                if let Ok(bytes_read) = keira_fs::vfs::read_file_offset(target, 0, file_buf) {
                     if bytes_read >= 16 && file_buf[0..4] == [0x7F, b'E', b'L', b'F'] {
                         let mod_name = target
                             .rsplit('/')

@@ -236,7 +236,7 @@ pub mod icache {
 
 pub mod mount {
     use crate::args::CliArgs;
-    use keira_fs::vfs::{get_active_mounts, vfs_mount, FilesystemType};
+    use keira_fs::vfs::{for_each_active_mount, vfs_mount, FilesystemType};
     use keira_io::vga;
 
     /// Entry point for supervisor `mount` command.
@@ -256,13 +256,12 @@ pub mod mount {
         let pos1 = args.positional(1);
 
         if pos0.is_none() {
-            let (mounts, count) = get_active_mounts();
             vga::set_color(vga::Color::White, vga::Color::Black);
             vga::print_str("Active VFS Filesystem Mount Points:\n\n");
             vga::print_str("  DEVICE               MOUNT POINT          TYPE      OPTIONS\n");
             vga::set_color(vga::Color::LightGrey, vga::Color::Black);
 
-            for m in mounts[..count].iter() {
+            for_each_active_mount(|m| {
                 vga::print_str("  ");
                 let src = m.source_str();
                 vga::print_str(src);
@@ -288,7 +287,7 @@ pub mod mount {
                     vga::print_str(flg);
                 }
                 vga::print_str("\n");
-            }
+            });
             return;
         }
 
