@@ -252,9 +252,11 @@ int main(int argc, char **argv) {
             print_usage();
             return 0;
         } else if (strcmp(arg, "-t") == 0 || strcmp(arg, "--table") == 0) {
-            if (i + 1 < argc) {
-                table = argv[++i];
+            if (i + 1 >= argc) {
+                fprintf(stderr, "iptables: option '%s' requires an argument\n", arg);
+                return 1;
             }
+            table = argv[++i];
         } else if (strcmp(arg, "-L") == 0 || strcmp(arg, "--list") == 0) {
             mode_list = 1;
             if (i + 1 < argc && argv[i + 1][0] != '-') {
@@ -272,42 +274,64 @@ int main(int argc, char **argv) {
             }
         } else if (strcmp(arg, "-A") == 0 || strcmp(arg, "--append") == 0) {
             mode_append = 1;
-            if (i + 1 < argc) {
-                chain = argv[++i];
+            if (i + 1 >= argc) {
+                fprintf(stderr, "iptables: option '%s' requires a chain name\n", arg);
+                return 1;
             }
+            chain = argv[++i];
         } else if (strcmp(arg, "-D") == 0 || strcmp(arg, "--delete") == 0) {
             mode_delete = 1;
-            if (i + 1 < argc) {
-                chain = argv[++i];
+            if (i + 1 >= argc) {
+                fprintf(stderr, "iptables: option '%s' requires a chain name\n", arg);
+                return 1;
             }
+            chain = argv[++i];
             if (i + 1 < argc && argv[i + 1][0] != '-') {
                 rule_num = atoi(argv[++i]);
+                if (rule_num <= 0) {
+                    fprintf(stderr, "iptables: invalid rule number '%s'\n", argv[i]);
+                    return 1;
+                }
             }
         } else if (strcmp(arg, "--status") == 0) {
             mode_status = 1;
         } else if (strcmp(arg, "-p") == 0 || strcmp(arg, "--proto") == 0) {
-            if (i + 1 < argc) {
-                proto = argv[++i];
+            if (i + 1 >= argc) {
+                fprintf(stderr, "iptables: option '%s' requires an argument\n", arg);
+                return 1;
             }
+            proto = argv[++i];
         } else if (strcmp(arg, "-s") == 0 || strcmp(arg, "--source") == 0) {
-            if (i + 1 < argc) {
-                src = argv[++i];
+            if (i + 1 >= argc) {
+                fprintf(stderr, "iptables: option '%s' requires an argument\n", arg);
+                return 1;
             }
+            src = argv[++i];
         } else if (strcmp(arg, "-d") == 0 || strcmp(arg, "--destination") == 0) {
-            if (i + 1 < argc) {
-                dst = argv[++i];
+            if (i + 1 >= argc) {
+                fprintf(stderr, "iptables: option '%s' requires an argument\n", arg);
+                return 1;
             }
+            dst = argv[++i];
         } else if (strcmp(arg, "--dport") == 0) {
-            if (i + 1 < argc) {
-                dport = atoi(argv[++i]);
+            if (i + 1 >= argc) {
+                fprintf(stderr, "iptables: option '%s' requires a port number\n", arg);
+                return 1;
+            }
+            dport = atoi(argv[++i]);
+            if (dport <= 0 || dport > 65535) {
+                fprintf(stderr, "iptables: invalid destination port '%s'\n", argv[i]);
+                return 1;
             }
         } else if (strcmp(arg, "-j") == 0 || strcmp(arg, "--jump") == 0) {
-            if (i + 1 < argc) {
-                target = argv[++i];
+            if (i + 1 >= argc) {
+                fprintf(stderr, "iptables: option '%s' requires an argument\n", arg);
+                return 1;
             }
+            target = argv[++i];
         } else if (arg[0] == '-' && arg[1] != '\0') {
-            printf("iptables: unknown option \"%s\"\n", arg);
-            puts("Try 'iptables --help' for more information.");
+            fprintf(stderr, "iptables: unknown option \"%s\"\n", arg);
+            fprintf(stderr, "Try 'iptables --help' for more information.\n");
             return 1;
         }
     }

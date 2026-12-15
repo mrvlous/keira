@@ -131,18 +131,18 @@ static void dump_sock_file(const char *proto, const char *path, int only_listeni
     }
 }
 
-static void show_routing_table(void) {
+static int show_routing_table(void) {
     int fd = open("/proc/net/route", O_RDONLY, 0);
     if (fd < 0) {
         fprintf(stderr, "netstat: cannot open /proc/net/route\n");
-        return;
+        return 1;
     }
 
     char buf[1024];
     ssize_t n = read(fd, buf, sizeof(buf) - 1);
     close(fd);
     if (n <= 0) {
-        return;
+        return 0;
     }
     buf[n] = '\0';
 
@@ -195,13 +195,14 @@ static void show_routing_table(void) {
         }
         line = strtok(NULL, "\n");
     }
+    return 0;
 }
 
-static void show_statistics(void) {
+static int show_statistics(void) {
     int fd = open("/proc/net/sockstat", O_RDONLY, 0);
     if (fd < 0) {
         fprintf(stderr, "netstat: cannot open /proc/net/sockstat\n");
-        return;
+        return 1;
     }
 
     char buf[1024];
@@ -211,6 +212,7 @@ static void show_statistics(void) {
         buf[n] = '\0';
         printf("%s", buf);
     }
+    return 0;
 }
 
 int main(int argc, char **argv) {
@@ -248,17 +250,21 @@ int main(int argc, char **argv) {
             show_tcp = 1;
             show_udp = 1;
             only_listening = 1;
+        } else if (arg[0] == '-' && arg[1] != '\0') {
+            fprintf(stderr, "netstat: invalid option '%s'\n", arg);
+            return 1;
+        } else {
+            fprintf(stderr, "netstat: unexpected argument '%s'\n", arg);
+            return 1;
         }
     }
 
     if (show_route) {
-        show_routing_table();
-        return 0;
+        return show_routing_table();
     }
 
     if (show_stats) {
-        show_statistics();
-        return 0;
+        return show_statistics();
     }
 
     if (show_all || (!show_tcp && !show_udp && !show_raw)) {

@@ -1854,7 +1854,7 @@ int main(int argc, char **argv) {
 
     if (argc >= 2 && strcmp(argv[1], "-c") == 0) {
         if (argc < 3) {
-            printf("sh: -c: option requires an argument\n");
+            fprintf(stderr, "sh: -c: option requires an argument\n");
             return 2;
         }
         sh_argc = 1;
@@ -1870,6 +1870,11 @@ int main(int argc, char **argv) {
         sh_argv[sh_argc] = NULL;
 
         return run_command_string(argv[2]);
+    }
+
+    if (argc >= 2 && argv[1][0] == '-' && argv[1][1] != '\0') {
+        fprintf(stderr, "sh: invalid option '%s'\n", argv[1]);
+        return 2;
     }
 
     if (argc >= 2 && argv[1][0] != '-') {
