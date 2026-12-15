@@ -33,12 +33,8 @@ In ``crates/io/src/bus/pci.rs``:
 
 .. code-block:: rust
 
-   for dev in pci::scan_bus() {
-       if dev.vendor_id == 0x8086 && dev.device_id == 0x100E {
-           // Intel 82540EM Gigabit Ethernet NIC detected
-           e1000::init(dev);
-       }
-   }
+   pci::scanner::init();
+   // Query discovered PCI devices registered in PCI_DEVICES (up to 32 slots)
 
 3. Step 2: Mapping MMIO & Allocating DMA
 ========================================
@@ -49,6 +45,7 @@ Device registers are mapped into kernel virtual address space:
 
    use keira_mem::dma::alloc_dma_buffer;
    use keira_mem::vmm::mapping::map_page;
+   use keira_mem::vmm::table::{PAGE_NO_CACHE, PAGE_PRESENT, PAGE_WRITABLE};
 
    pub struct MyDriver {
        mmio_base: u64,
@@ -60,7 +57,11 @@ Device registers are mapped into kernel virtual address space:
        pub fn new(bar0_phys: u64) -> Result<Self, &'static str> {
            // 1. Map physical MMIO frame with Cache-Disable flags
            let mmio_virt = bar0_phys;
-           map_page(mmio_virt, bar0_phys, true)?;
+           let flags = PAGE_PRESENT | PAGE_WRITABLE | PAGE_NO_CACHE;
+           // SAFETY: Valid identity-mapped kernel page tables and exclusive MMIO range.
+           unsafe {
+               map_page(mmio_virt, bar0_phys, flags)?;
+           }
 
            // 2. Allocate physically contiguous 32-bit DMA ring buffer
            let dma = alloc_dma_buffer(8192)?;
@@ -83,13 +84,21 @@ If writing a block storage driver (e.g. NVMe, AHCI, Ramdisk), implement ``BlockD
    use keira_io::storage::block::BlockDevice;
 
    impl BlockDevice for MyDriver {
-       fn read_sector(&mut self, lba: u64, buf: &mut [u8; 512]) -> Result<(), &'static str> {
+       fn read_sector(&self, sector: u32, buffer: &mut [u8; 512]) -> Result<(), &'static str> {
            // Device-specific DMA command dispatch
            Ok(())
        }
 
-       fn write_sector(&mut self, lba: u64, buf: &[u8; 512]) -> Result<(), &'static str> {
+       fn write_sector(&self, sector: u32, buffer: &[u8; 512]) -> Result<(), &'static str> {
            Ok(())
+       }
+
+       fn get_size_sectors(&self) -> u32 {
+           0
+       }
+
+       fn get_name(&self) -> &'static str {
+           "mydev0"
        }
    }
 

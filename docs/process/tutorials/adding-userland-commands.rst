@@ -13,7 +13,7 @@ Commands in Keira execute directly in kernel context within the shell subsystem 
 .. code-block:: text
 
    graph TD
-       Input["Terminal Input: 'sysinfo --all'"] --> Parser["crates/shell/src/terminal/input.rs"]
+       Input["Terminal Input: 'system -v'"] --> Parser["crates/shell/src/terminal/input.rs"]
        Parser --> Dispatch["crates/shell/src/executor/dispatch.rs"]
        Dispatch --> CliArgs["crates/shell/src/args/parser.rs"]
        CliArgs --> Handler["crates/shell/src/cmds/sys.rs"]
@@ -24,11 +24,11 @@ Commands in Keira execute directly in kernel context within the shell subsystem 
 
 Native commands are organized into 5 functional category modules inside ``crates/shell/src/cmds/``:
 
-* ``sys.rs``: System diagnostics, hardware telemetry, APIC, time, reboot.
-* ``fs.rs``: Filesystem navigation, directory listing, file inspection, disk operations.
-* ``proc.rs``: Task scheduling, cgroups, process trees, execution.
-* ``dev.rs``: Hardware device queries, PCI scanning, ATA/AHCI, virtio.
-* ``util.rs``: String manipulation, checksums, editor, calculators.
+* ``sys.rs``: System configuration, telemetry, services and power commands.
+* ``fs.rs``: Filesystem and storage mount shell commands.
+* ``proc.rs``: Process and task execution shell commands.
+* ``dev.rs``: Hardware devices and peripheral driver commands.
+* ``util.rs``: Emergency diagnostic and help utilities.
 
 Add your command handler function to ``crates/shell/src/cmds/<category>.rs`` (for example, ``crates/shell/src/cmds/util.rs``):
 
@@ -47,7 +47,7 @@ Add your command handler function to ``crates/shell/src/cmds/<category>.rs`` (fo
    use keira_io::vga;
 
    /// Executes the 'banner' command.
-   pub fn run(parts: &mut core::str::SplitWhitespace) {
+   pub fn cmd_banner(parts: &mut core::str::SplitWhitespace) {
        let args = CliArgs::parse(parts);
 
        // 1. Handle help flag (-h, --help)

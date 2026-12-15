@@ -170,7 +170,7 @@ The ``Makefile`` defines a complete developer interface for compilation, emulati
      - Diagnostic checklist of all 16 build, emulation, formatting and linting tools with copy-paste installation commands on missing items.
      - None
    * - ``make run``
-     - Boots active architecture in QEMU with AHCI SATA, IDE, HDA sound, multi-core SMP (``-smp 2``) and serial redirection.
+     - Boots active architecture in QEMU with AHCI SATA, Intel e1000 networking, multi-core SMP (``-smp 2``) and serial redirection.
      - ``preflight-qemu``
    * - ``make run-32``
      - Boots pure 32-bit ``i686`` kernel in QEMU.
