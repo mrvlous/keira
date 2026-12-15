@@ -109,13 +109,12 @@ static int chmod_path(const char *path, const char *mode_str, int is_octal, mode
                       int recursive, int verbose) {
     struct stat st;
     if (stat(path, &st) != 0) {
-        printf("chmod: cannot access '%s': ", path);
         if (errno == ENOENT) {
-            puts("No such file or directory");
+            fprintf(stderr, "chmod: cannot access '%s': No such file or directory\n", path);
         } else if (errno == EACCES) {
-            puts("Permission denied");
+            fprintf(stderr, "chmod: cannot access '%s': Permission denied\n", path);
         } else {
-            puts("Error accessing file");
+            fprintf(stderr, "chmod: cannot access '%s': Error accessing file\n", path);
         }
         return 1;
     }
@@ -125,19 +124,18 @@ static int chmod_path(const char *path, const char *mode_str, int is_octal, mode
         target_mode = octal_val;
     } else {
         if (apply_symbolic_mode(mode_str, st.st_mode, &target_mode) != 0) {
-            printf("chmod: invalid mode: '%s'\n", mode_str);
+            fprintf(stderr, "chmod: invalid mode: '%s'\n", mode_str);
             return 1;
         }
     }
 
     if (chmod(path, target_mode) != 0) {
-        printf("chmod: changing permissions of '%s': ", path);
         if (errno == EPERM) {
-            puts("Operation not permitted");
+            fprintf(stderr, "chmod: changing permissions of '%s': Operation not permitted\n", path);
         } else if (errno == EACCES) {
-            puts("Permission denied");
+            fprintf(stderr, "chmod: changing permissions of '%s': Permission denied\n", path);
         } else {
-            puts("Failed to change mode");
+            fprintf(stderr, "chmod: changing permissions of '%s': Failed to change mode\n", path);
         }
         return 1;
     }
@@ -146,26 +144,30 @@ static int chmod_path(const char *path, const char *mode_str, int is_octal, mode
         printf("mode of '%s' changed to %04o\n", path, (unsigned int)(target_mode & 07777));
     }
 
+    int rc = 0;
     if (recursive && S_ISDIR(st.st_mode)) {
         DIR *dir = opendir(path);
-        if (dir) {
-            struct dirent *ent;
-            char subpath[256];
-            while ((ent = readdir(dir)) != NULL) {
-                if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) {
-                    continue;
-                }
-                size_t plen = strlen(path);
-                int has_slash = (plen > 0 && path[plen - 1] == '/');
-                snprintf(subpath, sizeof(subpath), "%s%s%s", path, has_slash ? "" : "/",
-                         ent->d_name);
-                chmod_path(subpath, mode_str, is_octal, octal_val, recursive, verbose);
-            }
-            closedir(dir);
+        if (!dir) {
+            fprintf(stderr, "chmod: cannot open directory '%s'\n", path);
+            return 1;
         }
+        struct dirent *ent;
+        char subpath[256];
+        while ((ent = readdir(dir)) != NULL) {
+            if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) {
+                continue;
+            }
+            size_t plen = strlen(path);
+            int has_slash = (plen > 0 && path[plen - 1] == '/');
+            snprintf(subpath, sizeof(subpath), "%s%s%s", path, has_slash ? "" : "/", ent->d_name);
+            if (chmod_path(subpath, mode_str, is_octal, octal_val, recursive, verbose) != 0) {
+                rc = 1;
+            }
+        }
+        closedir(dir);
     }
 
-    return 0;
+    return rc;
 }
 
 int main(int argc, char **argv) {
@@ -187,6 +189,9 @@ int main(int argc, char **argv) {
             recursive = 1;
         } else if (strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--verbose") == 0) {
             verbose = 1;
+        } else if (argv[i][0] == '-' && argv[i][1] == '-' && argv[i][2] != '\0') {
+            fprintf(stderr, "chmod: unrecognized option '%s'\n", argv[i]);
+            return 1;
         } else if (!mode_str) {
             mode_str = argv[i];
             file_idx = i + 1;

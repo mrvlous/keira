@@ -74,7 +74,7 @@ int main(int argc, char **argv) {
     int arg_start = 1;
 
     while (arg_start < argc && argv[arg_start][0] == '-' && argv[arg_start][1] != '\0') {
-        if (strcmp(argv[arg_start], "--help") == 0) {
+        if (strcmp(argv[arg_start], "-h") == 0 || strcmp(argv[arg_start], "--help") == 0) {
             print_usage();
             return 0;
         }

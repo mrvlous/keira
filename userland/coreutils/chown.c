@@ -113,13 +113,13 @@ static int chown_path(const char *path, uid_t uid, gid_t gid, int recursive, int
     }
 
     if (chown(path, uid, gid) != 0) {
-        printf("chown: changing ownership of '%s': ", path);
         if (errno == EPERM) {
-            puts("Operation not permitted");
+            fprintf(stderr, "chown: changing ownership of '%s': Operation not permitted\n", path);
         } else if (errno == EACCES) {
-            puts("Permission denied");
+            fprintf(stderr, "chown: changing ownership of '%s': Permission denied\n", path);
         } else {
-            puts("Failed to change ownership");
+            fprintf(stderr, "chown: changing ownership of '%s': Failed to change ownership\n",
+                    path);
         }
         return 1;
     }
@@ -130,26 +130,30 @@ static int chown_path(const char *path, uid_t uid, gid_t gid, int recursive, int
                (unsigned int)(gid == (gid_t)-1 ? st.st_gid : gid));
     }
 
+    int rc = 0;
     if (recursive && S_ISDIR(st.st_mode)) {
         DIR *dir = opendir(path);
-        if (dir) {
-            struct dirent *ent;
-            char subpath[256];
-            while ((ent = readdir(dir)) != NULL) {
-                if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) {
-                    continue;
-                }
-                size_t plen = strlen(path);
-                int has_slash = (plen > 0 && path[plen - 1] == '/');
-                snprintf(subpath, sizeof(subpath), "%s%s%s", path, has_slash ? "" : "/",
-                         ent->d_name);
-                chown_path(subpath, uid, gid, recursive, verbose);
-            }
-            closedir(dir);
+        if (!dir) {
+            fprintf(stderr, "chown: cannot open directory '%s'\n", path);
+            return 1;
         }
+        struct dirent *ent;
+        char subpath[256];
+        while ((ent = readdir(dir)) != NULL) {
+            if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) {
+                continue;
+            }
+            size_t plen = strlen(path);
+            int has_slash = (plen > 0 && path[plen - 1] == '/');
+            snprintf(subpath, sizeof(subpath), "%s%s%s", path, has_slash ? "" : "/", ent->d_name);
+            if (chown_path(subpath, uid, gid, recursive, verbose) != 0) {
+                rc = 1;
+            }
+        }
+        closedir(dir);
     }
 
-    return 0;
+    return rc;
 }
 
 int main(int argc, char **argv) {
@@ -171,6 +175,9 @@ int main(int argc, char **argv) {
             recursive = 1;
         } else if (strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--verbose") == 0) {
             verbose = 1;
+        } else if (argv[i][0] == '-' && argv[i][1] != '\0') {
+            fprintf(stderr, "chown: invalid option '%s'\n", argv[i]);
+            return 1;
         } else if (!spec_str) {
             spec_str = argv[i];
             file_idx = i + 1;
@@ -186,7 +193,7 @@ int main(int argc, char **argv) {
     uid_t target_uid;
     gid_t target_gid;
     if (parse_owner_group(spec_str, &target_uid, &target_gid) != 0) {
-        printf("chown: invalid user / group: '%s'\n", spec_str);
+        fprintf(stderr, "chown: invalid user / group: '%s'\n", spec_str);
         return 1;
     }
 

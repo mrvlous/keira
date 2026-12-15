@@ -187,6 +187,7 @@ int main(int argc, char **argv) {
     int files_count = argc - file_start;
     int print_prefix = (files_count > 1);
     int exit_status = 1;
+    int had_error = 0;
 
     if (files_count == 0) {
         if (isatty(STDIN_FILENO)) {
@@ -210,6 +211,7 @@ int main(int argc, char **argv) {
             int fd = open(argv[i], O_RDONLY, 0);
             if (fd < 0) {
                 fprintf(stderr, "grep: %s: No such file or directory\n", argv[i]);
+                had_error = 1;
                 continue;
             }
 
@@ -221,5 +223,5 @@ int main(int argc, char **argv) {
         }
     }
 
-    return exit_status;
+    return had_error ? 2 : exit_status;
 }

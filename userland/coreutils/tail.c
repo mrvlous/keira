@@ -121,11 +121,18 @@ int main(int argc, char **argv) {
             print_usage();
             return 0;
         }
+        if (strcmp(argv[i], "--") == 0) {
+            if (i + 1 < argc) {
+                file_start = i + 1;
+            }
+            break;
+        }
         if (strcmp(argv[i], "-n") == 0) {
             if (i + 1 < argc) {
-                max_lines = atol(argv[++i]);
-                if (max_lines <= 0) {
-                    fprintf(stderr, "tail: invalid number of lines: '%s'\n", argv[i]);
+                const char *num = argv[++i];
+                max_lines = atol(num);
+                if (*num == '\0' || num[strspn(num, "0123456789")] != '\0' || max_lines <= 0) {
+                    fprintf(stderr, "tail: invalid number of lines: '%s'\n", num);
                     return 1;
                 }
             } else {
@@ -133,11 +140,15 @@ int main(int argc, char **argv) {
                 return 1;
             }
         } else if (argv[i][0] == '-' && argv[i][1] >= '0' && argv[i][1] <= '9') {
-            max_lines = atol(argv[i] + 1);
-            if (max_lines <= 0) {
-                fprintf(stderr, "tail: invalid number of lines: '%s'\n", argv[i] + 1);
+            const char *num = argv[i] + 1;
+            max_lines = atol(num);
+            if (num[strspn(num, "0123456789")] != '\0' || max_lines <= 0) {
+                fprintf(stderr, "tail: invalid number of lines: '%s'\n", num);
                 return 1;
             }
+        } else if (argv[i][0] == '-' && argv[i][1] != '\0') {
+            fprintf(stderr, "tail: invalid option -- '%s'\n", argv[i]);
+            return 1;
         } else {
             file_start = i;
             break;
