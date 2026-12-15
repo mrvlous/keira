@@ -88,7 +88,7 @@ Critical Tag Types Handled:
      - Comprehensive physical memory layout (Usable, Reserved, ACPI)
    * - ``8``
      - Framebuffer Info
-     - VESA/EFI linear framebuffer address, resolution, pitch and pixel format
+     - VESA/EFI linear framebuffer address, resolution, pitch and pixel format (validated for RGB ``type == 1`` and 32-bpp; non-RGB modes fall back to ``0xB8000`` VGA text)
    * - ``9``
      - ELF Symbols
      - Kernel symbol table for stack unwinding
@@ -98,3 +98,8 @@ Critical Tag Types Handled:
    * - ``15``
      - ACPI New RSDP
      - ACPI 2.0+ Extended System Description Pointer address
+
+Bounds Checks:
+--------------
+
+``parse_multiboot2()`` validates the MBI header ``total_size`` before iterating and requires ``tag_size >= 8`` as well as per-tag payload bounds (e.g. ``tag_size >= 30`` for framebuffer tags) to guard against malformed boot tables.

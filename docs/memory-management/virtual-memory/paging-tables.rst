@@ -46,7 +46,7 @@ Each entry in all page table levels is 64 bits wide:
      - ``0`` = Ring 0 only; ``1`` = Userland Ring 3 accessible
    * - ``3``
      - **PWT (Write-Through)**
-     - ``1`` = Write-through caching; ``0`` = Write-back caching
+     - ``1`` = Selects ``IA32_PAT`` ``PA1`` (configured to Write-Combining ``0x01`` for framebuffer BARs); ``0`` = Write-back caching
    * - ``4``
      - **PCD (Cache Disable)**
      - ``1`` = Cache disabled (used for MMIO device registers)
@@ -65,3 +65,8 @@ Each entry in all page table levels is 64 bits wide:
    * - ``63``
      - **NX (No-Execute)**
      - ``1`` = Instruction fetches forbidden (enforces W^X security)
+
+3. Huge-Page Splitting on 4 KiB Remap
+======================================
+
+When ``map_page_in_pml4()`` encounters an existing ``PAGE_HUGE`` mapping (such as the early-boot 2 MiB identity map below 1 GiB), it splits the region into finer tables via ``split_1g_pdpt_entry()`` (1 GiB -> 512 × 2 MiB) and ``split_2m_pd_entry()`` (2 MiB -> 512 × 4 KiB) while preserving existing permission and cache attributes.

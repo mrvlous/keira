@@ -31,4 +31,4 @@ EXT4 replaces indirect block pointers with extent trees for high-speed linear da
    |                           |    - Physical Block (48-bit)
    +---------------------------+---------------------------+
 
-Leaf extents describe contiguous runs of up to 32,768 physical blocks with zero metadata overhead.
+Leaf extents describe contiguous runs of up to 32,768 physical blocks with zero metadata overhead. Block-level metadata updates, bitmap scans and extent splits acquire 4 KiB buffers from a 16-slot static ``Ext4ScratchBlock`` pool (``acquire_scratch_block()``) instead of placing 4 KiB arrays on per-task kernel stacks.

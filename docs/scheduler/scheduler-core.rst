@@ -77,5 +77,5 @@ When the Local APIC timer fires an interrupt:
 2. The ISR saves general-purpose registers and invokes ``schedule_tick(current_rsp)`` in ``crates/task/src/scheduler/dispatch.rs``.
 3. ``pick_next_task()`` in ``crates/task/src/scheduler/work_stealing.rs`` selects the next ``Ready`` task from the local runqueue or steals from another core.
 4. If switching address spaces, ``CR3`` is reloaded with the target task's ``pml4_phys`` page table root.
-5. The TSS ``RSP0`` pointer is updated via ``set_kernel_stack()`` to the target task's kernel stack top.
+5. The TSS ``RSP0`` pointer is updated via ``set_kernel_stack()`` to the target task's kernel stack top (``TASK_STACK_PAGES = 8`` for 32 KiB on ``x86_64``, ``TASK_STACK_PAGES = 4`` for 16 KiB on ``i686``).
 6. The ISR restores registers from the returned stack pointer and executes ``iretq`` to resume the new task.
