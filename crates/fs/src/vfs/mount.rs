@@ -333,26 +333,33 @@ pub mod table {
         }
 
         let mut table = MOUNT_TABLE.lock();
-        for entry in table.entries.iter_mut() {
-            if entry.is_active
+        let hit_idx = table.entries.iter().position(|entry| {
+            entry.is_active
                 && (entry.target_str() == clean_target || entry.source_str() == clean_target)
-            {
-                if entry.fs_type == FilesystemType::Tmpfs {
+        });
+        if let Some(idx) = hit_idx {
+            let fs_type = table.entries[idx].fs_type;
+            table.entries[idx].is_active = false;
+            if fs_type == FilesystemType::Tmpfs {
+                let any_tmpfs_left = table
+                    .entries
+                    .iter()
+                    .any(|e| e.is_active && e.fs_type == FilesystemType::Tmpfs);
+                if !any_tmpfs_left {
                     super::tmpfs::clear_all();
-                } else if entry.fs_type == FilesystemType::Ext4 {
-                    // SAFETY: `MOUNT_TABLE` is locked while `kflushd_step` flushes dirty pages.
-                    unsafe {
-                        let _ = crate::cache::kflushd_step();
-                    }
-                    let _ = crate::ext4::sync_filesystem();
                 }
-                entry.is_active = false;
-                // SAFETY: `MOUNT_TABLE` is locked and `dcache_clear` acquires `DENTRY_CACHE_LOCK`.
+            } else if fs_type == FilesystemType::Ext4 {
+                // SAFETY: `MOUNT_TABLE` is locked while `kflushd_step` flushes dirty pages.
                 unsafe {
-                    crate::cache::dcache_clear();
+                    let _ = crate::cache::kflushd_step();
                 }
-                return Ok(());
+                let _ = crate::ext4::sync_filesystem();
             }
+            // SAFETY: `MOUNT_TABLE` is locked and `dcache_clear` acquires `DENTRY_CACHE_LOCK`.
+            unsafe {
+                crate::cache::dcache_clear();
+            }
+            return Ok(());
         }
 
         Err("No such file or directory: mount point not found")
