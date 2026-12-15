@@ -118,9 +118,12 @@ In ``userland/libc/arch/x86/x86_64/crt0.asm`` and ``userland/libc/arch/x86/i686/
 
 .. code-block:: text
 
-   .found_random:
-       mov r10, [rdi+8]            ; Pointer to 16 bytes of hardware entropy
-       mov r10, [r10]              ; Dereference 64-bit hardware entropy value
+   .scan_auxv:
+       mov r8, [rcx]
+       cmp r8, 25
+       jne .next_auxv
+       mov r9, [rcx + 8]           ; Pointer to 16 bytes of hardware entropy
+       mov r10, [r9]               ; Dereference 64-bit hardware entropy value
        mov [rel __stack_chk_guard], r10
 
 This guarantees that ``__stack_chk_guard`` is seeded with true silicon entropy before any userland function executes.

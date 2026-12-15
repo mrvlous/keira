@@ -37,6 +37,33 @@ i686 Implementation (userland/libc/arch/x86/i686/crt0.asm)
 
        mov [environ], ecx
 
+       ; Scan past envp to locate auxv table
+       mov esi, ecx
+   .find_auxv:
+       cmp dword [esi], 0
+       lea esi, [esi + 4]
+       jne .find_auxv
+
+       ; Scan auxv pairs for AT_RANDOM (25)
+   .scan_auxv:
+       mov edi, [esi]
+       test edi, edi
+       jz .auxv_done
+       cmp edi, 25
+       jne .next_auxv
+       mov ebx, [esi + 4]
+       test ebx, ebx
+       jz .auxv_done
+       mov ebx, [ebx]
+       test ebx, ebx
+       jz .auxv_done
+       mov [__stack_chk_guard], ebx
+       jmp .auxv_done
+   .next_auxv:
+       add esi, 8
+       jmp .scan_auxv
+   .auxv_done:
+
        ; Align stack pointer to 16 bytes
        and esp, -16
 
@@ -78,6 +105,33 @@ x86_64 Implementation (userland/libc/arch/x86/x86_64/crt0.asm)
        shl rax, 3
        lea rdx, [rsi + rax]    ; envp -> 3rd arg (RDX)
        mov [rel environ], rdx
+
+       ; Scan past envp to locate auxv table
+       mov rcx, rdx
+   .find_auxv:
+       cmp qword [rcx], 0
+       lea rcx, [rcx + 8]
+       jne .find_auxv
+
+       ; Scan auxv pairs for AT_RANDOM (25)
+   .scan_auxv:
+       mov r8, [rcx]
+       test r8, r8
+       jz .auxv_done
+       cmp r8, 25
+       jne .next_auxv
+       mov r9, [rcx + 8]
+       test r9, r9
+       jz .auxv_done
+       mov r10, [r9]
+       test r10, r10
+       jz .auxv_done
+       mov [rel __stack_chk_guard], r10
+       jmp .auxv_done
+   .next_auxv:
+       add rcx, 16
+       jmp .scan_auxv
+   .auxv_done:
 
        ; 16-byte stack alignment
        and rsp, -16

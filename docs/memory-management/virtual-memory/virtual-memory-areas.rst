@@ -18,18 +18,24 @@ VMA Properties & Invariants
    * - Field
      - Type
      - Description & Invariants
+   * - ``pml4_phys``
+     - ``u64``
+     - Root page-table physical address owning this mapping (or 0 for shared template).
    * - ``start``
      - ``u64``
      - Page-aligned starting virtual address of the mapping.
    * - ``end``
      - ``u64``
      - Page-aligned exclusive ending virtual address of the mapping.
+   * - ``prot``
+     - ``u32``
+     - Hardware protection bitmask (``PROT_READ``, ``PROT_WRITE``, ``PROT_EXEC``).
    * - ``flags``
      - ``u32``
-     - Hardware permission bitmask (``PROT_READ``, ``PROT_WRITE``, ``PROT_EXEC``).
-   * - ``vma_type``
-     - ``VmaType``
-     - Classification (Anonymous RAM, File-backed or Memory-mapped I/O).
+     - Mapping visibility and behavior flags (``MAP_SHARED``, ``MAP_PRIVATE``, ``MAP_ANONYMOUS``).
+   * - ``file_backed``
+     - ``bool``
+     - Distinguishes file-backed mappings (using ``file_path``, ``file_offset`` and ``file_size``) from anonymous RAM.
 
 Strict W^X Enforcement
 ----------------------

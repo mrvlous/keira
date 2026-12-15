@@ -3,7 +3,7 @@
 Hierarchical Per-CPU Magazine-Style Slab Allocator
 ==================================================
 
-The Keira Kernel Slab subsystem (``crates/mem/src/slab/``) provides a high-performance, low-latency object caching allocator for fixed-size kernel descriptors (``task_struct``, ``vfs_inode``, ``file_desc``, ``vma_area``). Based on Jeff Bonwick's magazine-layer caching architecture and integrated with compile-time Epoch-Based Reclamation (EBR), it eliminates lock contention across symmetric multiprocessing (SMP) CPU cores, enabling :math:`O(1)` zero-lock, zero-atomic allocations and deallocations.
+The Keira Kernel Slab subsystem (``crates/mem/src/slab/``) provides a high-performance, low-latency object caching allocator for fixed-size kernel descriptors (``task_struct``, ``inode_cache``, ``file_desc_cache``, ``vma_cache`` and ``dentry_cache``). Based on Jeff Bonwick's magazine-layer caching architecture and integrated with compile-time Epoch-Based Reclamation (EBR), it eliminates lock contention across symmetric multiprocessing (SMP) CPU cores, enabling :math:`O(1)` zero-lock, zero-atomic allocations and deallocations.
 
 1. Architectural Overview
 =========================
@@ -128,14 +128,14 @@ The ``KmemCache`` orchestrates per-CPU depots, global depot pools and heap refil
 3. Pre-Allocated Static Kernel Caches
 =====================================
 
-Keira instantiates four primary static caches for critical kernel data structures:
+Keira instantiates five primary static caches for critical kernel data structures:
 
 .. list-table::
    :header-rows: 1
-   :widths: 14 15 11 10 54
+   :widths: 16 18 11 10 49
 
    * - Cache Constant
-     - Descriptor Type
+     - Cache Name
      - Object Size
      - Alignment
      - Purpose
@@ -143,22 +143,27 @@ Keira instantiates four primary static caches for critical kernel data structure
      - ``task_struct``
      - 512 bytes
      - 16 bytes
-     - Process Control Blocks, context registers, credentials
+     - Process Control Blocks, context registers and credentials
    * - ``INODE_CACHE``
-     - ``vfs_inode``
+     - ``inode_cache``
      - 256 bytes
      - 16 bytes
-     - Filesystem metadata, block extent mappings
+     - Filesystem metadata and block extent mappings
    * - ``FD_CACHE``
-     - ``file_desc``
+     - ``file_desc_cache``
      - 64 bytes
      - 16 bytes
      - Process file descriptor table entries
    * - ``VMA_CACHE``
-     - ``vma_area``
+     - ``vma_cache``
      - 128 bytes
      - 16 bytes
      - Virtual memory area ranges and protection flags
+   * - ``DENTRY_CACHE``
+     - ``dentry_cache``
+     - 128 bytes
+     - 16 bytes
+     - VFS directory entry cache descriptors
 
 4. Cache Reaping & Reclamation
 ==============================

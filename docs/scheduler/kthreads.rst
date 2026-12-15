@@ -3,7 +3,7 @@
 Ring 0 Kernel Threads & Background Daemons
 ==========================================
 
-Keira implements native Ring 0 kernel threads (``kthreads``) modeled directly after Linux kernel task infrastructure. Kernel threads execute purely in supervisor mode (Ring 0) using higher-half virtual address mapping and dedicated kernel stack frames without userspace VMAs or memory contexts.
+Keira implements native Ring 0 kernel threads (``kthreads``) modeled directly after Linux kernel task infrastructure. Kernel threads execute purely in supervisor mode (Ring 0) using kernel address space and dedicated page-allocated kernel stacks without userspace VMAs.
 
 1. Architectural Overview & Linux Parity
 ----------------------------------------
@@ -13,7 +13,7 @@ In a monolithic kernel, deferred asynchronous operations such as page reclamatio
 A kernel thread differs from a standard userspace task in several key aspects:
 
 * **Privilege Domain**: Executes permanently in Ring 0 (code segment ``0x08``, data segment ``0x10``).
-* **Address Space**: Shares the active higher-half kernel page table hierarchy (PML4).
+* **Address Space**: Shares the active kernel page table root (PML4 on ``x86_64``) or flat kernel address space (``i686``).
 * **Execution Stack**: Backed by a dedicated page-allocated kernel stack frame.
 * **Introspection**: Identified in ``pidinfo`` and userspace ``ps`` with bracketed command names (``[kthreadd]``, ``[kswapd0]``, ``[kflushd]``, ``[kworker/0:0]``) and an empty ``/proc/<pid>/cmdline``.
 

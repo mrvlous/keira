@@ -66,9 +66,9 @@ The hardware Memory Management Unit (MMU) and CPU privilege rings enforce strict
 
    graph TB
        subgraph Virtual Address Space (x86_64)
-           UserMem["0x00000000_00000000 - 0x00007FFF_FFFFFFFF<br/>User Space (Ring 3 Accessible)<br/>Text, Data, Heap, Stack, mmap"]
-           NonCanonical["0x00008000_00000000 - 0xFFFF7FFF_FFFFFFFF<br/>Non-Canonical Guard Hole (General Protection Fault)"]
-           KernelMem["0xFFFF8000_00000000 - 0xFFFFFFFF_FFFFFFFF<br/>Kernel Space (Supervisor Ring 0 Only)<br/>Direct Map, Page Tables, Heap, VFS, Drivers"]
+           KernelMem["0x0000_0000_0000_0000 - 0x0000_0000_3FFF_FFFF<br/>1 GiB Identity-Mapped Kernel Space (Ring 0 Only, U/S=0)<br/>Kernel Binary, Direct Map, Page Tables, Heap, Drivers"]
+           UserMem["0x0000_0000_4000_0000 - 0x0000_7FFF_FFFF_FFFF<br/>User Space (Ring 3 Accessible, U/S=1)<br/>User ELF, brk Heap, mmap Arena, User Stack"]
+           NonCanonical["0x0000_8000_0000_0000 - 0xFFFF_7FFF_FFFF_FFFF<br/>Non-Canonical Guard Hole (General Protection Fault)"]
        end
 
 Page Table Permissions
@@ -180,9 +180,10 @@ Following the Linux kernel configuration design, Keira uses a file-based configu
    # Inspect or customize options in .config
    CONFIG_ARCH_X86_64=y
    CONFIG_USERLAND=y
-   CONFIG_SMP=2
+   CONFIG_SMP=y
+   CONFIG_MAX_CPUS=2
    CONFIG_DISK_SIZE=32
-   CONFIG_QEMU_MEM=128M
+   CONFIG_QEMU_MEM="128M"
 
 When ``CONFIG_USERLAND=n``, the kernel is compiled completely freestanding:
 

@@ -177,7 +177,7 @@ The configuration system maintains strict dual-architecture parity across
 * **x86_64 Default** (``arch/x86/configs/x86_64_defconfig``): Configures 64-bit
   long mode, 2-core SMP, ASLR, W^X mitigations, userland utilities and compiler.
 * **i686 Default** (``arch/x86/configs/i686_defconfig``): Configures 32-bit
-  protected mode, PAE paging, 2-core SMP, full userland and diagnostic tools.
+  flat Protected Mode (``CR0.PG = 0``), 2-core SMP, full userland and diagnostic tools.
 * **Pure Kernel Default** (``arch/x86/configs/pure_defconfig``): Configures a
   freestanding Ring 0 supervisor console image with all userspace staging
   and ``initramfs.img`` disabled (``CONFIG_USERLAND=n``), producing standalone

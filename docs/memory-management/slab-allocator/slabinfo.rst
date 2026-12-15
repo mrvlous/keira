@@ -49,7 +49,7 @@ Milestone 40 advances Keira's kernel observability and memory accounting without
        end
 
        subgraph Ring0Shell["Ring 0 Supervisor Shell (crates/shell)"]
-           ShellCmd["keira:/# slabinfo [-c|-v]"] --> CmdHandler["slabinfo::run()"]
+           ShellCmd["ring0@keira:/# slabinfo [-c|-v]"] --> CmdHandler["slabinfo::run()"]
            CmdHandler --> SlabRegistry
            CmdHandler --> RenderConsole["Render Monochrome VGA Console"]
        end

@@ -32,5 +32,5 @@ Each VFS inode distinguishes file types and access characteristics:
 * **Regular File**: Byte-stream storage on FAT16, EXT4 or Initrd backends.
 * **Directory**: Hierarchical path container with cluster or record resolution.
 * **Character Device**: Streaming hardware endpoints under ``/dev/`` (e.g. ``tty``, ``urandom``).
-* **Block Device**: Block-addressed storage volumes (e.g. ``ram0``, ``sata0``, ``nvme0``).
+* **Block Device**: Block-addressed storage volumes exposed under ``/dev/`` (e.g. ``sda`` for ``ahci0`` FAT16 and ``sdb`` for ``ahci1`` EXT4).
 * **Pseudo-Nodes**: Dynamic kernel state telemetry endpoints under ``/proc/`` (e.g. ``uptime``, ``meminfo``).

@@ -161,7 +161,7 @@ D. Interactive Line Editing & Command History Navigation
 E. Interactive Shell Idempotency & Clean Exit Semantics
 -------------------------------------------------------
 
-- **Subshell Nesting Prevention**: When running interactively inside ``/bin/sh``, invoking ``sh``, ``sh`` or ``/bin/sh`` with no arguments does not spawn a redundant child process. The shell resets its exit status and displays a fresh prompt in place without consuming scheduler task slots or memory.
+- **Subshell Nesting Prevention**: When running interactively inside ``/bin/sh``, invoking ``sh`` or ``/bin/sh`` with no arguments does not spawn a redundant child process. The shell resets its exit status and displays a fresh prompt in place without consuming scheduler task slots or memory.
 - **Immediate Supervisor Console Return**: Because interactive shells do not nest redundantly when spamming ``sh``, issuing a single ``exit`` command immediately terminates the Ring 3 shell and returns execution directly to the Ring 0 supervisor rescue console.
 - **Child Exit Propagation**: If a nested interactive shell process terminates, the parent shell propagates the exit code and terminates synchronously, ensuring operators never encounter trapped subshell loops.
 
@@ -246,30 +246,30 @@ In interactive mode, when a compound statement block begins (e.g. ``for``, ``if`
 Supervisor Command Bridge (sh)
 ------------------------------
 
-The supervisor console provides a first-class ``sh`` command that launches ``/bin/sh``:
+The Ring 0 supervisor console provides a built-in ``sh`` command to enter ``/bin/sh``; use ``run /bin/sh`` to forward arguments or scripts directly:
 
 .. code-block:: bash
 
-   # Non-interactive command string execution:
-   ring0@keira:/# sh -c echo hello_userspace_shell
+   # Non-interactive command string execution from Ring 0 or inside Ring 3:
+   ring0@keira:/# run /bin/sh -c "echo hello_userspace_shell"
    hello_userspace_shell
 
-   # I/O redirection:
-   ring0@keira:/# sh -c echo m22_success > /tmp/out.txt
-   ring0@keira:/# cat /tmp/out.txt
+   # I/O redirection inside /bin/sh:
+   keira:/$ echo m22_success > /tmp/out.txt
+   keira:/$ cat /tmp/out.txt
    m22_success
 
-   # Conditional chaining:
-   ring0@keira:/# sh -c echo chain_one && echo chain_two
+   # Conditional chaining inside /bin/sh:
+   keira:/$ echo chain_one && echo chain_two
    chain_one
    chain_two
 
-   # Pipelines:
-   ring0@keira:/# sh -c echo streamed_line | cat
+   # Pipelines inside /bin/sh:
+   keira:/$ echo streamed_line | cat
    streamed_line
 
    # Executing shell scripts:
-   ring0@keira:/# sh /etc/init.sh
+   ring0@keira:/# run /bin/sh /etc/init.sh
    [KFS] Initializing userland system environment...
    /
    [SYSINFO] Keira System Telemetry & Hardware Report
@@ -279,12 +279,12 @@ The supervisor console provides a first-class ``sh`` command that launches ``/bi
 Direct $PATH & Shebang Script Execution
 ---------------------------------------
 
-Users can invoke ``sh`` or ``sh`` directly from the supervisor prompt without typing ``run`` and execute ``.sh`` scripts directly via shebang:
+Users can invoke ``sh`` directly from the supervisor prompt to enter ``/bin/sh``, pass arguments with ``run /bin/sh`` or execute ``.sh`` scripts via shebang inside ``/bin/sh``:
 
 .. code-block:: bash
 
-   # Direct binary execution:
-   ring0@keira:/# sh -c 'echo "Keira Standalone Userspace Shell (sh v0.11.0)"'
+   # Direct binary execution with arguments:
+   ring0@keira:/# run /bin/sh -c 'echo "Keira Standalone Userspace Shell (sh v0.11.0)"'
    Keira Standalone Userspace Shell (sh v0.11.0)
 
    # Direct shebang script execution:

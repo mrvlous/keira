@@ -50,30 +50,27 @@ Create or update the handler in ``crates/syscall/src/dispatcher/handlers/system.
    // it under the terms of the GNU General Public License as published by
    // the Free Software Foundation; version 2 of the License.
 
-   use crate::user_copy::validate::checker::validate_user_ptr;
-   use crate::user_copy::buffer::copy_to_user;
-   use crate::user_copy::errno::defs::*;
+   use crate::user_copy::{copy_to_user, errno_to_ret, validate_user_ptr, EFAULT, EINVAL};
    use keira_arch::timers::get_uptime_ms;
 
    /// Handler for SYS_GETUPTIME (syscall 115).
    /// Writes monotonic system uptime in milliseconds to user buffer.
-   pub fn sys_getuptime(user_buf_ptr: usize, len: usize) -> isize {
-       // 1. Defensive parameter verification
+   pub fn sys_getuptime(user_buf_ptr: u64, len: usize) -> u64 {
        if len < core::mem::size_of::<u64>() {
-           return -EINVAL;
+           return errno_to_ret(EINVAL);
        }
 
-       // 2. Validate user pointer boundary (must not overlap kernel memory)
-       if !validate_user_ptr(user_buf_ptr, core::mem::size_of::<u64>(), true) {
-           return -EFAULT;
+       // SAFETY: `validate_user_ptr` checks `[user_buf_ptr, user_buf_ptr + 8)` against VMA bounds.
+       if unsafe { validate_user_ptr(user_buf_ptr, core::mem::size_of::<u64>() as u64, true) }.is_err() {
+           return errno_to_ret(EFAULT);
        }
 
-       let current_uptime_ms = unsafe { get_uptime_ms() };
+       let current_uptime_ms = get_uptime_ms();
 
-       // 3. Copy safely to user memory
-       match copy_to_user(user_buf_ptr, &current_uptime_ms.to_ne_bytes()) {
-           Ok(_) => 0, // Success
-           Err(_) => -EFAULT,
+       // SAFETY: `copy_to_user` re-validates user buffer accessibility before writing 8 bytes.
+       match unsafe { copy_to_user(user_buf_ptr, &current_uptime_ms.to_ne_bytes()) } {
+           Ok(_) => 0,
+           Err(err) => errno_to_ret(err),
        }
    }
 
@@ -84,9 +81,7 @@ Add the match arm to ``crates/syscall/src/dispatcher/router.rs``:
 
 .. code-block:: rust
 
-   SYS_GETUPTIME => {
-       handlers::system::sys_getuptime(arg1 as usize, arg2 as usize) as u64
-   }
+   SYS_GETUPTIME => handlers::system::sys_getuptime(arg1, arg2 as usize),
 
 5. Step 4: Expose in Userland C Headers & Libc
 ==============================================

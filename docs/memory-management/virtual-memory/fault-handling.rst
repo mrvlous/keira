@@ -21,7 +21,7 @@ The VMM telemetry engine (``crates/mem/src/vmm/fault.rs``) tracks hardware page 
 
 * ``vmm_get_fault_stats()``: Computes ``(total_faults, cow_faults, stack_growths, demand_pages, violations, tlb_flushes)``.
 * Tracks Copy-on-Write (COW) duplications, stack expansions, demand paging allocations, protection faults (SIGSEGV) and TLB page invalidations via ``invlpg``.
-* Accessible in userspace via the ``memory -p`` or ``memory --paging`` shell command.
+* Accessible from the Ring 0 supervisor console via ``memory -p`` or ``memory --paging``.
 
 Copy-on-Write (COW) Fault Resolution
 ====================================

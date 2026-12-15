@@ -43,7 +43,7 @@ Add your command handler function to ``crates/shell/src/cmds/<category>.rs`` (fo
    // it under the terms of the GNU General Public License as published by
    // the Free Software Foundation; version 2 of the License.
 
-   use crate::args::parser::cli::CliArgs;
+   use crate::args::CliArgs;
    use keira_io::vga;
 
    /// Executes the 'banner' command.

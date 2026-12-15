@@ -29,9 +29,9 @@ Command Reference
      - Display processor model, feature flags, APIC clock, context switches and ticks
      - ``-h, --help``
    * - ``dcache``
-     - ``dcache``
+     - ``dcache [-c]``
      - Display VFS dentry cache lookup metrics, positive/negative hits and capacity
-     - ``-h, --help``
+     - ``-c, --clear``: Flush dentry cache ``-h, --help``: Usage info
    * - ``daemons``
      - ``daemons [-h] [-f] [-r]``
      - Display runtime operational telemetry for Ring 0 background kernel daemons (alias: ``kthreads``)
@@ -53,9 +53,9 @@ Command Reference
      - List all available Ring 0 supervisor console commands and interactive usage
      - None
    * - ``icache``
-     - ``icache``
+     - ``icache [-c|-f]``
      - Display VFS inode cache telemetry, active entries and allocation statistics
-     - ``-h, --help``
+     - ``-c, --clear``: Clear inode cache ``-f, --flush``: Flush dirty inodes ``-h, --help``: Usage info
    * - ``insmod``
      - ``insmod <file.ko | name> [size]``
      - Load a Ring 0 relocatable ELF kernel module (``.ko``) or register a named module slot
@@ -102,7 +102,7 @@ Command Reference
      - ``-h, --help``
    * - ``reset``
      - ``reset``
-     - Reboot kernel and motherboard via PS/2 controller pulse (alias: ``reboot``)
+     - Reboot system via ACPI reset register, PS/2 pulse and triple-fault fallback (alias: ``reboot``)
      - ``-h, --help``
    * - ``rlimit``
      - ``rlimit [-v]``
@@ -130,12 +130,12 @@ Command Reference
      - ``-h, --help``
    * - ``sh``
      - ``sh``
-     - Launch an interactive Ring 3 userspace shell session
+     - Launch an interactive Ring 3 userspace shell session (``/bin/sh``); use ``run /bin/sh ...`` to pass arguments
      - None
    * - ``slabinfo``
-     - ``slabinfo``
+     - ``slabinfo [-c|-v]``
      - Display kernel slab allocator caches, object sizes and active memory allocations (alias: ``slab``)
-     - ``-h, --help``
+     - ``-c, --cpu``: Per-CPU depot counters ``-v, --verbose``: Cache tunables ``-h, --help``: Usage info
    * - ``smp``
      - ``smp``
      - Inspect multi-core APIC topology and secondary processor status

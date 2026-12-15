@@ -40,7 +40,7 @@ Milestone 39 establishes two major milestones in Keira's progression as a freest
                                                             '-- Missing --> dcache_add_negative()
 
    Ring 0 Supervisor Console
-     '-- keira:/# dcache --> dcache_stats() --> Print Hit Ratio, Slots and Memory Usage
+     '-- ring0@keira:/# dcache --> dcache_stats() --> Print Hit Ratio, Slots and Memory Usage
 
 3. Implementation Details
 -------------------------
@@ -61,7 +61,7 @@ Century Syscall 100 (SYS_FSTAT)
 - Registered in ``crates/syscall/src/table/numbers/io.rs``: ``pub const SYS_FSTAT: u64 = 100;``.
 - Implemented in ``crates/syscall/src/dispatcher/handlers/fs.rs``: ``handle_fstat(arg1, arg2)``.
 - Dispatched via ``crates/syscall/src/dispatcher/router.rs``: Vector 100.
-- C standard library wrapper in ``userland/libc/src/stat/query/stat.c`` invoking ``sys_fstat()``.
+- C standard library wrapper in ``userland/libc/src/stat/stat.c`` invoking ``sys_fstat()``.
 - Validated via userland test harness ``userland/tests/test_abi/fs/tests.c`` (Section 38).
 
 Ring 0 Supervisor Telemetry (crates/shell/src/cmds/fs.rs)

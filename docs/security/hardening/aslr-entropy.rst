@@ -103,9 +103,9 @@ B. ASLR Engine & Offset Generation (crates/task/src/aslr/engine.rs)
 
 Address offsets are generated per process during initial spawn and binary execution (``execve``), ensuring all offsets align to physical page boundaries (4096 bytes):
 
-- **Stack Offset**: Up to 64 pages (256 KiB) subtracted from the canonical user stack ceiling (``0x00007FFFFFFFE000`` on x86_64).
-- **Mmap Offset**: Up to 4096 pages (16 MiB) added to the base mmap allocation window (``0x0000700000000000`` on x86_64).
-- **Heap Break Offset**: Up to 32 pages (128 KiB) added to the initial user heap break (``USER_DEFAULT_BRK``).
+- **Stack Offset**: Up to 64 pages (256 KiB) subtracted from ``USER_STACK_TOP`` (``0x7FFF_FFE0_0000`` on ``x86_64``).
+- **Mmap Offset**: Up to 4096 pages (16 MiB) added to ``MMAP_START`` (``0x5000_0000_0000`` on ``x86_64``).
+- **Heap Break Offset**: Up to 32 pages (128 KiB) added to the initial user heap break.
 
 C. CoW Coherence & Fork Semantics (crates/task/src/scheduler/process.rs)
 ------------------------------------------------------------------------
@@ -142,5 +142,5 @@ With ``-v`` (``--verbose``), displays the active task memory randomization table
 
      Active Task Address Space Randomization:
        PID   COMM             STACK OFFSET  MMAP OFFSET   BRK OFFSET
-       0     kernel_shell     0x0           0x0           0x0
-       1     sh           0x1b000       0x420000      0x8000
+       0     idle             0x0           0x0           0x0
+       1     sh               0x1b000       0x420000      0x8000

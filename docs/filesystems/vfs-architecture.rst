@@ -32,7 +32,7 @@ The Ring 0 supervisor console provides diagnostic tools to inspect real-time cac
 
 .. code-block:: text
 
-   keira:/# dcache
+   ring0@keira:/# dcache
    VFS Dentry Cache (dcache) Telemetry:
      Total Capacity:     64 slots
      Active Entries:     18 (positive: 15, negative: 3)
@@ -42,7 +42,7 @@ The Ring 0 supervisor console provides diagnostic tools to inspect real-time cac
      LRU Evictions:      0
      Lookup Hit Ratio:   89%
 
-   keira:/# icache
+   ring0@keira:/# icache
    VFS Inode Cache (icache) Telemetry:
      Total Capacity:     64 slots
      Active Inodes:      12 descriptors

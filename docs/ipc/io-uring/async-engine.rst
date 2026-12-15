@@ -26,7 +26,7 @@ To protect kernel memory from unauthorized user mutation, Keira enforces strict 
 Supported Operations & Opcodes
 ------------------------------
 
-The submission engine processes operations in FIFO order:
+The submission engine processes active opcodes in FIFO order:
 
 .. list-table::
    :header-rows: 1
@@ -38,18 +38,17 @@ The submission engine processes operations in FIFO order:
    * - ``IORING_OP_NOP``
      - 0
      - Non-operational probe used for benchmarking submission queue latency.
-   * - ``IORING_OP_READ``
-     - 1
-     - Asynchronous file descriptor read into validated user-space destination buffer.
-   * - ``IORING_OP_WRITE``
-     - 2
-     - Asynchronous file descriptor write from validated user-space source buffer.
    * - ``IORING_OP_FSYNC``
      - 3
      - Barrier writeback of modified page cache lines to underlying physical storage.
    * - ``IORING_OP_CLOSE``
-     - 4
+     - 19
      - Asynchronous descriptor reclamation, pipe reference decrement and advisory lock release.
-   * - ``IORING_OP_SPLICE``
-     - 5
-     - Zero-copy stream transfer between pipe channels and block files.
+   * - ``IORING_OP_READ``
+     - 22
+     - Asynchronous file descriptor read into validated user-space destination buffer.
+   * - ``IORING_OP_WRITE``
+     - 23
+     - Asynchronous file descriptor write from validated user-space source buffer.
+
+Additional Linux-compatible SQE constants (``IORING_OP_READV = 1``, ``IORING_OP_WRITEV = 2``, ``IORING_OP_POLL_ADD = 6``, ``IORING_OP_TIMEOUT = 11`` and ``IORING_OP_STATX = 21``) are declared in ``crates/ipc/src/uring/engine.rs``.

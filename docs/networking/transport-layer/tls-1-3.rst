@@ -20,4 +20,4 @@ Keira implements a freestanding RFC 8446 TLS 1.3 protocol engine inside ``crates
 3. Transparent Socket Slot Multiplexing
 =======================================
 
-Upon handshake completion, ``SocketTable::upgrade_socket_tls()`` binds a slot in ``TLS_SESSIONS`` to ``SocketEntry::tls_slot``. Subsequent ``send()``, ``recv()`` and ``close()`` system calls transparently wrap and unwrap ``TLSInnerPlaintext`` records using ``ContentType 0x17``.
+Upon handshake completion, ``upgrade_socket_tls()`` in ``crates/net/src/socket/table.rs`` binds a slot in ``TLS_SESSIONS`` to ``SocketEntry::tls_slot``. Subsequent ``send()``, ``recv()`` and ``close()`` system calls transparently wrap and unwrap ``TLSInnerPlaintext`` records using ``ContentType 0x17``.

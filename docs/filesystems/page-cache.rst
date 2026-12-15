@@ -76,8 +76,8 @@ The ``disk`` shell command displays live telemetry metrics for both the low-leve
 
 .. code-block:: text
 
-   keira:/# disk
-   Active Drive (ahci0) Size: 10 MB (20480 sectors)
+   ring0@keira:/# disk
+   Active Drive (ahci0) Size: 32 MB (65536 sectors)
    Filesystem:    FAT16
    Cluster Size:  2048 bytes (4 sectors)
    Reserved Secs: 4
@@ -85,11 +85,11 @@ The ``disk`` shell command displays live telemetry metrics for both the low-leve
    LRU Cache:     5/16 slots (Hits: 1, Misses: 5, Evictions: 0, Hit Ratio: 16%)
    Page Cache:    3/32 pages (Hits: 8, Misses: 3, Evictions: 0, Writebacks: 0, Hit Ratio: 72%)
 
-   keira:/# view /etc/hostname
+   ring0@keira:/# run /bin/cat /etc/hostname
    keira
 
-   keira:/# disk
-   Active Drive (ahci0) Size: 10 MB (20480 sectors)
+   ring0@keira:/# disk
+   Active Drive (ahci0) Size: 32 MB (65536 sectors)
    Filesystem:    FAT16
    Cluster Size:  2048 bytes (4 sectors)
    Reserved Secs: 4
@@ -103,4 +103,4 @@ The ``disk`` shell command displays live telemetry metrics for both the low-leve
 Milestone 17 is verified across both supported bare-metal targets:
 
 1. **x86_64 Long Mode**: 4 KiB page boundaries align with PML4/PDPT/PD/PT page table mappings, enabling zero-copy page frame sharing.
-2. **i686 Protected Mode**: Operates identically on 32-bit two-level paging without memory overhead or architecture-specific assumptions.
+2. **i686 Protected Mode**: Operates in 32-bit flat Protected Mode (``CR0.PG = 0``) while maintaining identical 4 KiB page-cache buffering without architecture-specific storage assumptions.

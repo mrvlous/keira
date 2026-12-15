@@ -20,5 +20,5 @@ Initialization Sequence
    - Displays system banner and telemetry (``uname -a``).
 
 4. Upon successful completion of ``/etc/init.sh``, PID 1 terminates cleanly, allowing the kernel to launch the canonical Ring 3 interactive shell (``/bin/sh``).
-5. In pure kernel mode (``USERLAND=0`` or ``make run-bare``), the kernel bypasses userland init and drops immediately into the Ring 0 emergency supervisor console (``keira:/#`` ).
+5. In pure kernel mode (``USERLAND=0`` or ``make run-bare``), the kernel bypasses userland init and drops immediately into the Ring 0 emergency supervisor console (``ring0@keira:/#``).
 6. Orphaned processes in userland are re-parented and reaped via ``waitpid()``.

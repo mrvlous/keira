@@ -18,7 +18,7 @@ Telemetry & Capacity Accounting
 The kernel heap metrics engine (``crates/mem/src/heap/pool.rs``) tracks allocation patterns and fragmentation:
 
 * ``heap_get_telemetry()``: Computes total capacity, active allocated bytes, unallocated free bytes, peak usage watermark, active block count and fragmentation percentage against arena allocations.
-* Displayed in userspace via the ``memory`` shell command.
+* Displayed in the Ring 0 supervisor console via the ``memory`` command.
 
 Bare-Metal Stress Testing
 =========================

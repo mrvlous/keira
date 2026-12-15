@@ -6,7 +6,7 @@ POSIX System Call Error Numbers & Mapping
 Error Model Architecture
 ------------------------
 
-System calls in Keira return standardized POSIX error codes defined in ``crates/syscall/src/user_copy.rs``. On ``x86_64`` and ``i686``, successful system calls return non-negative integer values (:math:`\ge 0`), while failed system calls return negated error numbers (``-errno``).
+System calls in Keira return standardized POSIX error codes defined in ``crates/syscall/src/user_copy/errno.rs``. On ``x86_64`` and ``i686``, successful system calls return non-negative integer values (:math:`\ge 0`), while failed system calls return negated error numbers (``-errno``).
 
 Standard Error Definitions
 --------------------------

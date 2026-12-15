@@ -25,15 +25,15 @@ Physical page frames (4 KB base size) are organized into discrete order levels r
    * - 1
      - 2
      - 8 KB
-     - Kernel thread stacks and double-page buffers
+     - Double-page buffers and DMA descriptors
    * - 2
      - 4
      - 16 KB
-     - Medium slab caches and file descriptors
+     - ``i686`` kernel task stacks and medium slab buffers
    * - 3
      - 8
      - 32 KB
-     - Network receive queues and pipe buffers
+     - ``x86_64`` kernel task stacks and network receive queues
    * - 4
      - 16
      - 64 KB
