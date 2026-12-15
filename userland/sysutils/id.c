@@ -89,7 +89,23 @@ int main(int argc, char **argv) {
             gid = 0;
             egid = 0;
         } else {
-            uid = (uid_t)atoi(target);
+            if (*target == '\0') {
+                fprintf(stderr, "id: '%s': no such user\n", target);
+                return 1;
+            }
+            unsigned long parsed_uid = 0;
+            for (const char *p = target; *p; p++) {
+                if (*p < '0' || *p > '9') {
+                    fprintf(stderr, "id: '%s': no such user\n", target);
+                    return 1;
+                }
+                parsed_uid = parsed_uid * 10 + (unsigned long)(*p - '0');
+                if (parsed_uid > 0xFFFFFFFFUL) {
+                    fprintf(stderr, "id: '%s': numeric user ID out of range\n", target);
+                    return 1;
+                }
+            }
+            uid = (uid_t)parsed_uid;
             euid = uid;
             gid = (gid_t)uid;
             egid = (gid_t)uid;

@@ -88,7 +88,23 @@ int main(int argc, char **argv) {
             target_uid = 0;
             target_gid = 0;
         } else {
-            target_uid = (uid_t)atoi(arg);
+            if (*arg == '\0') {
+                fprintf(stderr, "su: user '%s' does not exist\n", arg);
+                return 1;
+            }
+            unsigned long parsed_uid = 0;
+            for (const char *p = arg; *p; p++) {
+                if (*p < '0' || *p > '9') {
+                    fprintf(stderr, "su: user '%s' does not exist\n", arg);
+                    return 1;
+                }
+                parsed_uid = parsed_uid * 10 + (unsigned long)(*p - '0');
+                if (parsed_uid > 0xFFFFFFFFUL) {
+                    fprintf(stderr, "su: user '%s' ID out of range\n", arg);
+                    return 1;
+                }
+            }
+            target_uid = (uid_t)parsed_uid;
             target_gid = (gid_t)target_uid;
         }
         break;

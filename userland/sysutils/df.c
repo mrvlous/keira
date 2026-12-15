@@ -77,9 +77,15 @@ static unsigned long get_partition_blocks(const char *dev_name) {
 
 int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
+        if (strcmp(argv[i], "--help") == 0) {
             print_usage();
             return 0;
+        } else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--human-readable") == 0) {
+            continue;
+        } else if (argv[i][0] == '-' && argv[i][1] != '\0') {
+            fprintf(stderr, "df: invalid option '%s'\n", argv[i]);
+            fprintf(stderr, "Try 'df --help' for more information.\n");
+            return 1;
         }
     }
 

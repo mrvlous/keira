@@ -15,10 +15,29 @@
 #include "sysinfo.h"
 
 #include <stdio.h>
+#include <string.h>
+
+static void print_usage(void) {
+    puts("Usage: sysinfo [OPTIONS]");
+    puts("");
+    puts("Description:");
+    puts("  Display Ring 3 system architecture, kernel version and uptime.");
+    puts("");
+    puts("Options:");
+    puts("  -h, --help  Display this help reference and exit");
+}
 
 int main(int argc, char **argv) {
-    (void)argc;
-    (void)argv;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
+            print_usage();
+            return 0;
+        }
+        if (argv[i][0] == '-' && argv[i][1] != '\0') {
+            fprintf(stderr, "sysinfo: invalid option '%s'\n", argv[i]);
+            return 1;
+        }
+    }
 
     puts("Keira Ring 3 Diagnostic Utility (sysinfo)");
 

@@ -84,9 +84,17 @@ int main(int argc, char **argv) {
         if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
             print_usage();
             return 0;
-        } else if (strcmp(argv[i], "-t") == 0 && i + 1 < argc) {
+        } else if (strcmp(argv[i], "-t") == 0 || strcmp(argv[i], "--type") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "mount: option '%s' requires an argument\n", argv[i]);
+                return 1;
+            }
             fstype = argv[++i];
-        } else if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
+        } else if (strcmp(argv[i], "-o") == 0 || strcmp(argv[i], "--options") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "mount: option '%s' requires an argument\n", argv[i]);
+                return 1;
+            }
             options = argv[++i];
         } else if (argv[i][0] == '-') {
             fprintf(stderr, "mount: unrecognized option '%s'\n", argv[i]);

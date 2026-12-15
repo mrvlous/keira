@@ -37,6 +37,24 @@ static void list_signals(void) {
     puts("15) SIGTERM     17) SIGCHLD     18) SIGCONT     19) SIGSTOP");
 }
 
+static int parse_int_strict(const char *s, int *out_val) {
+    if (!s || *s == '\0') {
+        return -1;
+    }
+    long val = 0;
+    for (const char *p = s; *p; p++) {
+        if (*p < '0' || *p > '9') {
+            return -1;
+        }
+        val = val * 10 + (*p - '0');
+        if (val > 2147483647L) {
+            return -1;
+        }
+    }
+    *out_val = (int)val;
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc < 2) {
         print_usage();
@@ -56,14 +74,12 @@ int main(int argc, char **argv) {
             return 0;
         }
         if (argv[i][0] == '-') {
-            sig = atoi(argv[i] + 1);
-            if (sig <= 0 || sig > 32) {
+            if (parse_int_strict(argv[i] + 1, &sig) != 0 || sig <= 0 || sig > 32) {
                 fprintf(stderr, "kill: invalid signal number '%s'\n", argv[i]);
                 return 1;
             }
         } else {
-            target_pid = atoi(argv[i]);
-            if (target_pid < 0) {
+            if (parse_int_strict(argv[i], &target_pid) != 0 || target_pid <= 0) {
                 fprintf(stderr, "kill: invalid process id '%s'\n", argv[i]);
                 return 1;
             }

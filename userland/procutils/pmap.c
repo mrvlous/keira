@@ -172,6 +172,24 @@ static void dump_process_maps(int pid) {
     printf("total kB         %7llu\n", (unsigned long long)total_kb);
 }
 
+static int parse_pid_str(const char *s, int *out_pid) {
+    if (!s || *s == '\0') {
+        return -1;
+    }
+    long val = 0;
+    for (const char *p = s; *p; p++) {
+        if (*p < '0' || *p > '9') {
+            return -1;
+        }
+        val = val * 10 + (*p - '0');
+        if (val > 2147483647L) {
+            return -1;
+        }
+    }
+    *out_pid = (int)val;
+    return 0;
+}
+
 int main(int argc, char **argv) {
     int pids[32];
     int pid_count = 0;
@@ -183,9 +201,16 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "-x") == 0 || strcmp(argv[i], "--extended") == 0 ||
                    strcmp(argv[i], "-d") == 0 || strcmp(argv[i], "--device") == 0) {
             continue;
+        } else if (argv[i][0] == '-' && argv[i][1] != '\0') {
+            fprintf(stderr, "pmap: invalid option '%s'\n", argv[i]);
+            return 1;
         } else {
-            int pid = atoi(argv[i]);
-            if (pid >= 0 && pid_count < 32) {
+            int pid = 0;
+            if (parse_pid_str(argv[i], &pid) != 0) {
+                fprintf(stderr, "pmap: invalid process id '%s'\n", argv[i]);
+                return 1;
+            }
+            if (pid_count < 32) {
                 pids[pid_count++] = pid;
             }
         }

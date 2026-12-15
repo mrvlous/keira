@@ -37,6 +37,14 @@ int main(int argc, char **argv) {
             print_usage();
             return 0;
         }
+        if (argv[1][0] == '-') {
+            fprintf(stderr, "hostname: invalid option '%s'\n", argv[1]);
+            return 1;
+        }
+        if (argc > 2) {
+            fprintf(stderr, "hostname: extra operand '%s'\n", argv[2]);
+            return 1;
+        }
 
         const char *new_name = argv[1];
         int fd = open(HOSTNAME_PATH, O_WRONLY | O_CREAT | O_TRUNC, 0644);
