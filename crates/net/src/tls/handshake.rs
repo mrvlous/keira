@@ -1215,9 +1215,7 @@ pub mod client {
         }
     }
 
-    /// Standalone TLS 1.3 session setup compatibility entry point.
-    pub fn tls_connect(hostname: &str) -> Result<TlsSession, &'static str> {
-        let mut session = TlsSession::new();
+    fn tls_handshake_probe(session: &mut TlsSession, hostname: &str) -> Result<(), &'static str> {
         let mut hello_buf = [0u8; 512];
         let hello_len = session.build_client_hello(&mut hello_buf, hostname);
         if hello_len == 0 {
@@ -1240,6 +1238,29 @@ pub mod client {
 
         session.derive_keys(&server_pub_key);
         session.complete_handshake();
+        Ok(())
+    }
+
+    /// Establish a standalone TLS 1.3 probe session in static storage without stack bloat.
+    #[inline(never)]
+    pub fn tls_probe_connect(hostname: &str) -> Result<(), &'static str> {
+        static PROBE_LOCK: keira_core::sync::IrqSpinLock = keira_core::sync::IrqSpinLock::new();
+        static mut PROBE_SESSION: TlsSession = TlsSession::empty();
+
+        let _guard = PROBE_LOCK.lock();
+        // SAFETY: `PROBE_LOCK` serializes exclusive mutable access to `PROBE_SESSION`.
+        let session = unsafe { &mut *core::ptr::addr_of_mut!(PROBE_SESSION) };
+        session.reset_keys();
+        let res = tls_handshake_probe(session, hostname);
+        session.clear_in_place();
+        res
+    }
+
+    /// Standalone TLS 1.3 session setup compatibility entry point.
+    #[inline(never)]
+    pub fn tls_connect(hostname: &str) -> Result<TlsSession, &'static str> {
+        let mut session = TlsSession::new();
+        tls_handshake_probe(&mut session, hostname)?;
         Ok(session)
     }
 }

@@ -19,13 +19,15 @@ pub mod record;
 pub mod x509;
 
 pub use handshake::{
-    build_hkdf_label, tls_attach_tcp, tls_close_slot, tls_connect, tls_recv_slot, tls_send_slot,
+    build_hkdf_label, tls_attach_tcp, tls_close_slot, tls_connect, tls_probe_connect,
+    tls_recv_slot, tls_send_slot,
 };
 pub use record::*;
 
 pub mod native {
     pub use super::handshake::{
-        build_hkdf_label, tls_attach_tcp, tls_close_slot, tls_connect, tls_recv_slot, tls_send_slot,
+        build_hkdf_label, tls_attach_tcp, tls_close_slot, tls_connect, tls_probe_connect,
+        tls_recv_slot, tls_send_slot,
     };
     pub use super::record::*;
 }

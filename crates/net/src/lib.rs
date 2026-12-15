@@ -96,7 +96,7 @@ pub use tcp::{
     TCP_FLAG_FIN, TCP_FLAG_PSH, TCP_FLAG_RST, TCP_FLAG_SYN,
 };
 pub use tls::native::{
-    tls_attach_tcp, tls_close_slot, tls_connect, tls_recv_slot, tls_send_slot, TlsSession,
-    TlsState, TLS_AES_128_GCM_SHA256, TLS_CONTENT_APPLICATION_DATA, TLS_CONTENT_HANDSHAKE,
-    TLS_VERSION_12, TLS_VERSION_13,
+    tls_attach_tcp, tls_close_slot, tls_connect, tls_probe_connect, tls_recv_slot, tls_send_slot,
+    TlsSession, TlsState, TLS_AES_128_GCM_SHA256, TLS_CONTENT_APPLICATION_DATA,
+    TLS_CONTENT_HANDSHAKE, TLS_VERSION_12, TLS_VERSION_13,
 };

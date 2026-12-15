@@ -168,7 +168,7 @@ pub fn handle_tls_connect(arg1: u64, arg2: u64, arg3: u64) -> u64 {
         Err(e) => return errno_to_ret(e),
     };
     if let Ok(host_str) = core::str::from_utf8(&host_buf[..len]) {
-        if keira_net::tls::tls_connect(host_str).is_ok() {
+        if keira_net::tls::tls_probe_connect(host_str).is_ok() {
             0
         } else {
             errno_to_ret(EIO)
