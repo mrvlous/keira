@@ -89,7 +89,13 @@ pub fn enter_main_loop() -> ! {
         }
     } else {
         vga::set_color(vga::Color::LightGreen, vga::Color::Black);
-        vga::print_str("[kernel] Pure freestanding Ring 0 mode (CONFIG_USERLAND=n).\n");
+        if cfg!(kconfig_userland) {
+            vga::print_str(
+                "[kernel] Pure freestanding Ring 0 mode (console=ring0 boot parameter).\n",
+            );
+        } else {
+            vga::print_str("[kernel] Pure freestanding Ring 0 mode (CONFIG_USERLAND=n).\n");
+        }
         vga::print_str(
             "[kernel] Entering supervisor console (Ring 0). Type 'help' for diagnostics.\n\n",
         );

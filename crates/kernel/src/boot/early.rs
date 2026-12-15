@@ -26,13 +26,16 @@ pub fn early_bringup() {
     vga::init();
     init_logging_sink();
 
+    let boot_profile = if cfg!(kconfig_userland) {
+        " booting (freestanding Ring 0 + userland)"
+    } else {
+        " booting (pure freestanding Ring 0)"
+    };
     pr_info!(
         "x86/boot",
-        concat!(
-            "Keira Kernel v",
-            env!("CARGO_PKG_VERSION"),
-            " booting (pure freestanding Ring 0)"
-        )
+        "Keira Kernel v{}{}",
+        env!("CARGO_PKG_VERSION"),
+        boot_profile
     );
 
     #[cfg(target_os = "none")]
