@@ -80,7 +80,10 @@ def parse_address_spec(spec):
         addr = int(spec, 16)
         return {"type": "direct", "address": addr, "spec": spec}
 
-    sym_pattern = re.match(r"^([a-zA-Z0-9_:]+)\+(0x[0-9a-fA-F]+|[0-9]+)(?:/(0x[0-9a-fA-F]+|[0-9]+))?$", spec)
+    sym_pattern = re.match(
+        r"^([a-zA-Z0-9_:]+)\+(0x[0-9a-fA-F]+|[0-9]+)(?:/(0x[0-9a-fA-F]+|[0-9]+))?$",
+        spec,
+    )
     if sym_pattern:
         sym_name = sym_pattern.group(1)
         offset_str = sym_pattern.group(2)
@@ -147,10 +150,11 @@ def symbolize(binary_path, spec_str, nm_tool=None, addr2line_tool=None):
     target_addr = base_addr + spec["offset"]
 
     if spec["size"] and sym_size and spec["size"] != sym_size:
-        print(
-            f"faddr2line: warning: specified size ({spec['size']}) does not match symbol size ({sym_size})",
-            file=sys.stderr
+        msg = (
+            f"faddr2line: warning: specified size ({spec['size']}) "
+            f"does not match symbol size ({sym_size})"
         )
+        print(msg, file=sys.stderr)
 
     if sym_size and spec["offset"] >= sym_size:
         print(

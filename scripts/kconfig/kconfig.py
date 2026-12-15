@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
+#
 # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
 #
 # This program is free software; you can redistribute it and/or modify
@@ -321,7 +322,7 @@ class Kconfig:
 
     def write_config(self, config_path):
         with open(config_path, "w", encoding="utf-8") as f:
-            f.write("# SPDX-License-Identifier: GPL-2.0-only\n#\n")
+            f.write("# SPDX-License-Identifier: GPL-2.0-only\n\n")
             f.write(f"# {self.mainmenu} Specification\n")
             f.write("# Automatically generated file; DO NOT EDIT.\n#\n")
 

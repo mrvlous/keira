@@ -265,7 +265,9 @@ def main():
     parser.add_argument("file1", help="Baseline ELF binary or nm symbol dump")
     parser.add_argument("file2", help="Modified ELF binary or nm symbol dump")
     parser.add_argument("-c", "--compact", action="store_true", help="Print compact summary only")
-    parser.add_argument("-n", "--limit", type=int, default=50, help="Max symbol rows to display (0 for all)")
+    parser.add_argument(
+        "-n", "--limit", type=int, default=50, help="Max symbol rows to display (0 for all)"
+    )
     parser.add_argument("--tool", help="Specify custom nm binary path")
     parser.add_argument("--test", action="store_true", help="Execute built-in unit tests")
 

@@ -10,6 +10,9 @@ target/
 .rust-analyzer/
 rust-project.json
 *.rlib
+*.rmeta
+*.profraw
+*.profdata
 
 # Master and userland build system output directories
 /build/
@@ -21,8 +24,10 @@ rust-project.json
 *.bin
 !crates/io/src/vga/**/vga_font.bin
 vmkeira
+vmkeira-*
 System.map*
 *.elf
+*.ko
 *.iso
 *.img
 *.qcow2
@@ -40,16 +45,18 @@ System.map*
 /docs/screenshots/
 
 # Python virtual environment, bytecode and linter caches
-/.venv/
-/venv/
-/env/
+.venv/
+venv/
+env/
 __pycache__/
 *.pyc
 *.pyo
 .pylint.d/
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 .coverage
+.coverage.*
 htmlcov/
 
 # Temporary editor files, swaps and backups
@@ -71,9 +78,16 @@ Thumbs.db
 .vscode-test/
 .clangd/
 compile_commands.json
+compile_flags.txt
 .eglot/
 .cache/
 .gdb_history
+tags
+TAGS
+cscope.*
+GPATH
+GRTAGS
+GTAGS
 
 # Linux-style build configuration and exported UAPI headers
 .config

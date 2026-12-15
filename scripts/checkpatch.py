@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
+#
 # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
 #
 # This program is free software; you can redistribute it and/or modify
@@ -259,9 +260,26 @@ def check_paths(paths):
 
     for arg in paths:
         if os.path.isdir(arg):
-            for root, _, files in os.walk(arg):
-                if any(part in root for part in ("target", "build", ".git")):
-                    continue
+            for root, dirnames, files in os.walk(arg):
+                dirnames[:] = [
+                    d
+                    for d in sorted(dirnames)
+                    if d
+                    not in {
+                        "target",
+                        "build",
+                        ".git",
+                        ".venv",
+                        "venv",
+                        "env",
+                        "_build",
+                        ".doctrees",
+                        "__pycache__",
+                        ".mypy_cache",
+                        ".pytest_cache",
+                        ".ruff_cache",
+                    }
+                ]
                 for filename in sorted(files):
                     path = os.path.join(root, filename)
                     errs = check_file(path)
