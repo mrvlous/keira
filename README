@@ -121,7 +121,7 @@ Explore the kernel's core subsystems and design details:
 * Logical Volume Manager & RAID: docs/filesystems/storage-layers/lvm-raid.rst
 * Kernel Privilege & Credentials: docs/userland/system/credentials-and-permissions.rst
 * VFS Modes & Boundaries: docs/userland/system/credentials-and-permissions.rst
-* System Hostname Configuration: docs/userland/system/posix-io.rst
+* System Hostname Configuration: docs/userland/binaries/process-and-system/hostname.rst
 
 Device Driver Developer
 -----------------------

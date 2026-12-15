@@ -54,10 +54,10 @@ The processor hardware enforces privilege separation using x86 Protection Rings.
      - Selector ``0x10`` (GDT index 2), base 0, limit 4GB, DPL 0.
    * - User Code Segment
      - Ring 3 (CPL 3)
-     - Selector ``0x1B`` (GDT index 3, RPL 3), base 0, limit 4GB, DPL 3.
+     - Selector ``0x2B`` (``0x28 | RPL 3``) on ``x86_64``; ``0x1B`` (``0x18 | RPL 3``) on ``i686`` (DPL 3).
    * - User Data Segment
      - Ring 3 (CPL 3)
-     - Selector ``0x23`` (GDT index 4, RPL 3), base 0, limit 4GB, DPL 3.
+     - Selector ``0x23`` (``0x20 | RPL 3``) on both ``x86_64`` and ``i686`` (DPL 3).
    * - Task State Segment (TSS)
      - Ring 0 Hook
      - Stores ``rsp0`` (x86_64) or ``esp0`` (i686) used by CPU hardware on privilege transitions.
@@ -75,19 +75,15 @@ Keira strictly isolates virtual memory spaces between supervisor and userspace:
 .. code-block:: text
 
    x86_64 Virtual Address Space Layout:
-   +--------------------------------------+ 0xFFFF_FFFF_FFFF_FFFF
-   | Higher-Half Kernel Space (Ring 0)    |
-   | - Kernel Image (.text, .rodata, .bss)|
-   | - Direct Physical Map & Page Tables  |
-   | - Kernel Stacks & Heap Allocators    |
-   +--------------------------------------+ 0xFFFF_8000_0000_0000
-   | Non-Canonical Address Hole |
    +--------------------------------------+ 0x0000_7FFF_FFFF_FFFF
-   | User Space Address Range (Ring 3)    |
-   | - User Stack (grows downwards)       |
-   | - Heap Space (brk allocator)         |
-   | - User Code (.text) & Data (.data)   |
-   +--------------------------------------+ 0x0000_0000_0040_0000
+   | User Stack (Ring 3)                  | 0x7FFF_FFD8_0000 .. 0x7FFF_FFE0_0000
+   | VMA / Anonymous mmap Region          | 0x5000_0000_0000 .. 0x7000_0000_0000
+   | User ELF Image & brk Heap (Ring 3)   | 0x0000_0000_4000_0000+
+   +--------------------------------------+ 0x0000_0000_4000_0000
+   | Identity-Mapped Kernel Space (1 GiB) | 0x0000_0000_0010_0000+ (Ring 0)
+   | - Kernel Image (.text, .rodata, .bss)|
+   | - 4-Level Page Tables & Direct Map   |
+   +--------------------------------------+ 0x0000_0000_0000_0000
 
 Memory protection is enforced at the page table level:
 

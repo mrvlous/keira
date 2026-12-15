@@ -40,5 +40,5 @@ Standard Character & Pseudo Devices
 Storage Block Devices
 ---------------------
 
-* ``/dev/sda`` (Inode 8): Primary master IDE/ATA storage block device.
-* ``/dev/sdb`` (Inode 9): Secondary IDE storage device hosting EXT4 persistent filesystem.
+* ``/dev/sda`` (Inode 8): Primary ATA/AHCI boot storage device (``ahci0``, FAT16 root image).
+* ``/dev/sdb`` (Inode 9): Secondary AHCI storage device (``ahci1``) hosting the read-write EXT4 persistent filesystem.

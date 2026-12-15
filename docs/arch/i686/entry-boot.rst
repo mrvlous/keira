@@ -23,15 +23,14 @@ The 32-bit entry sequence is implemented in ``arch/x86/i686/boot/entry.asm``:
 .. code-block:: text
 
    graph TD
-       BootASM["arch/x86/common/boot/multiboot2_header.asm & boot/entry.asm"] --> EarlySerial["UART 16550 Serial Init (0x3F8)"]
-       EarlySerial --> EarlyVGA["VGA 80x25 Console Init"]
-       EarlyVGA --> PMMBoot["PMM Bootstrap (Multiboot Memory Tag Parse)"]
-       PMMBoot --> VMMInit["VMM Page Directory & Kernel Remap"]
-       VMMInit --> RustMain["kernel_main() Entry in crates/kernel/"]
-       RustMain --> CoreSubsystems["GDT, IDT, APIC and HPET Bringup"]
-       CoreSubsystems --> DriversInit["PCI, Storage and Network Drivers"]
-       DriversInit --> VFSInit["VFS Mount (/, /dev, /proc)"]
-       VFSInit --> ShellTask["Spawn Shell / Init Process (PID 1)"]
+       BootASM["arch/x86/common/boot/multiboot2_header.asm & boot/entry.asm"] --> RustMain["kernel_main() Entry in crates/kernel/"]
+       RustMain --> EarlySerial["UART 16550 Serial Init (0x3F8)"]
+       EarlySerial --> EarlyVGA["VGA / Framebuffer Console Init"]
+       EarlyVGA --> PMMBoot["PMM & Buddy Zone Initialization"]
+       PMMBoot --> CoreSubsystems["GDT, TSS, IDT, APIC & Timers"]
+       CoreSubsystems --> DriversInit["PCI, Storage & Network Drivers"]
+       DriversInit --> VFSInit["VFS Mount (/, /dev, /proc, /sys)"]
+       VFSInit --> ShellTask["Supervisor Shell or Userland /sbin/init"]
 
 3. Low-Level Subsystem Initialization Checklist
 ===============================================
@@ -48,9 +47,9 @@ Inside ``crates/kernel/src/lib.rs``:
    * Maps physical memory regions from Multiboot memory map.
    * Initializes frame allocation bitmap.
 
-3. **Virtual Memory Manager (VMM)**:
+3. **VMA & Flat Address Accounting**:
 
-   * Identity maps early boot pages and maps higher-half kernel space (``0xC0000000``).
+   * Tracks userland ELF, heap and anonymous ``mmap`` regions under ``i686`` flat Protected Mode (``CR0.PG = 0``).
 
 4. **Segmentation & Interrupts**:
 

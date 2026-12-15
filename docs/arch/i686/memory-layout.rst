@@ -1,37 +1,37 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-i686 Protected Mode Memory Layout & 3G/1G Split
-===============================================
+i686 Protected Mode Flat Memory Layout
+========================================
 
 Address Space Organization
 --------------------------
 
-On 32-bit i686 systems, the 4 GiB virtual address space is partitioned according to the standard 3G/1G UNIX split:
+On 32-bit i686 systems, Keira operates in flat 32-bit Protected Mode (``CR0.PE = 1``, ``CR0.PG = 0``) with identity physical addressing across the lower address space:
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 25 50
+   :widths: 30 25 45
 
-   * - Virtual Address Range
+   * - Linear Address Range
      - Designation
-     - Usage & Access Permissions
-   * - ``0x00000000 .. 0x0000FFFF``
-     - Zero-Page Guard
-     - Unmapped 64 KiB boundary trapping null pointer dereferences.
-   * - ``0x00010000 .. 0xBFFFFFFF``
-     - User Space (Ring 3)
-     - 3 GiB userland region for execution binaries, heap and stack.
-   * - ``0xC0000000 .. 0xF7FFFFFF``
-     - Kernel Direct Mapping
-     - 896 MiB physical direct mapping (LowMem) for kernel allocations.
-   * - ``0xF8000000 .. 0xFFFFFFFF``
-     - Kernel HighMem & MMIO
-     - 128 MiB dynamic window for high physical frames and device I/O.
+     - Usage & Access Model
+   * - ``0x0000_0000 .. 0x0000_FFFF``
+     - Low IVT / Guard Region
+     - Real-mode BIOS vectors, BDA and unmapped null guard (``USER_MIN_ADDR = 0x10000``).
+   * - ``0x0010_0000 .. 0x00FF_FFFF``
+     - Kernel Text, Data & Heap
+     - Freestanding 32-bit kernel image linked at ``1 MiB`` (``arch/x86/i686/linker.ld``).
+   * - ``0x0100_0000 .. 0x03FF_FFFF``
+     - User ELF & Heap (Ring 3)
+     - 32-bit Ring 3 binaries linked at ``0x0100_0000`` (16 MiB) and ``brk`` heap.
+   * - ``0x0400_0000 .. 0x06FF_FFFF``
+     - VMA ``mmap`` Arena
+     - Dynamic userland ``mmap`` allocations (``MMAP_START .. MMAP_END``).
+   * - ``0x07F8_0000 .. 0x07FF_F000``
+     - User Stack Window
+     - Ring 3 user stack region (``USER_STACK_BOTTOM .. USER_STACK_TOP``).
 
-Two-Level Paging Architecture
------------------------------
+Segmentation & Privilege Enforcement
+------------------------------------
 
-On i686 with standard 32-bit paging, address translation utilizes two table levels:
-
-1. **Page Directory (PD)**: Root table anchored by the ``CR3`` register, containing 1024 entries of 4 bytes each (indexing bits 31:22).
-2. **Page Table (PT)**: Second-level table containing 1024 entries of 4 bytes each (indexing bits 21:12), referencing 4 KiB physical page frames.
+Because hardware paging is disabled in the ``i686`` target profile, isolation and privilege transitions rely on flat 32-bit GDT segments (Ring 0 selectors ``0x08``/``0x10``; Ring 3 selectors ``0x1B``/``0x23``), ``TSS.esp0`` stack switching and software pointer bounds checks in ``validate_user_ptr()``.

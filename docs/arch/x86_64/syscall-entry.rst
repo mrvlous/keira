@@ -50,4 +50,4 @@ Conforming to the AMD64 ABI:
 3. Subsystem Handler Dispatch
 =============================
 
-Upon entering Ring 0, ``syscall_entry`` validates user pointers, saves user context, switches to the kernel stack and branches into ``sys_call_table`` in ``crates/syscall/src/dispatcher/router.rs``.
+Upon entering Ring 0, ``syscall_entry`` in ``arch/x86/x86_64/kernel/syscall.asm`` preserves user context via ``swapgs``, switches to the per-CPU kernel stack and calls ``syscall_dispatcher`` in ``crates/syscall/src/dispatcher/router.rs``.

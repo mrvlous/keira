@@ -1,122 +1,38 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-Interrupt Descriptor Table (IDT) & Hardware Exceptions
+Interrupt Service Routines (ISRs) & IRQ Dispatch Stubs
 ======================================================
 
-The Interrupt Descriptor Table (IDT) maps hardware interrupts, CPU faults and software system call traps to kernel handlers.
+Low-level exception and hardware IRQ entry trampolines on ``x86_64`` are implemented in ``arch/x86/x86_64/kernel/isr.asm``, bridging CPU hardware frames to the Rust trap and IRQ handlers.
 
-1. IDT Gate Descriptor Layout
-=============================
+1. Unified Exception & IRQ Stack Frame
+======================================
 
-On ``x86_64``, each IDT entry is 16 bytes:
+Whenever the CPU dispatches an IDT gate on ``x86_64``, hardware pushes ``SS``, ``RSP``, ``RFLAGS``, ``CS`` and ``RIP``. Vectors without a hardware error code push a synthetic ``0`` before pushing the vector number and saving all 15 general-purpose registers via ``pushaq``:
 
 .. code-block:: text
 
-    127                                                          96
+   Unified Frame Passed to Ring 0 Handlers (136+ bytes):
    +---------------------------------------------------------------+
-   |                           Reserved                            |
+   | CPU Hardware Frame: SS, RSP, RFLAGS, CS, RIP                  |
    +---------------------------------------------------------------+
-    95                                                           64
+   | Hardware Error Code (or dummy 0 pushed by macro)              | [rsp + 128]
    +---------------------------------------------------------------+
-   |                       Offset 63..32                           |
+   | Interrupt Vector Number (0..255)                              | [rsp + 120]
    +---------------------------------------------------------------+
-    63       48 47       40 39 38 37 36 35 32 31                 16
-   +-----------+-----------+--+-----+--+-----+---------------------+
-   |Offset31:16|Access Byte| 0| Rsv | 0| IST |     Selector        |
-   +-----------+-----------+--+-----+--+-----+---------------------+
-    15                                                            0
-   +---------------------------------------------------------------+
-   |                       Offset 15..0                            |
+   | Saved GPRs (RAX..R15 via pushaq / popaq)                      | [rsp + 0..119]
    +---------------------------------------------------------------+
 
-2. Standard CPU Exception Vectors (0--31)
-=========================================
+2. SwapGS Privilege Guard Protocol
+==================================
 
-.. list-table::
-   :header-rows: 1
-   :widths: 10 10 26 10 32
+Because hardware interrupts can arrive either while running Ring 3 userland code or inside Ring 0 kernel execution, the common stubs inspect the saved ``CS`` selector privilege bits (``CS & 3``) before and after calling into Rust:
 
-   * - Vector
-     - Mnemonic
-     - Exception Name
-     - Error Code
-     - Action in Keira
-   * - ``0x00``
-     - ``#DE``
-     - Divide Error
-     - No
-     - Deliver ``SIGFPE`` or Kernel Panic
-   * - ``0x01``
-     - ``#DB``
-     - Debug Exception
-     - No
-     - GDB Stub Breakpoint
-   * - ``0x02``
-     - ``NMI``
-     - Non-Maskable Interrupt
-     - No
-     - Hardware Error / Panic
-   * - ``0x03``
-     - ``#BP``
-     - Breakpoint (``INT 3``)
-     - No
-     - GDB Debugger Trap
-   * - ``0x04``
-     - ``#OF``
-     - Overflow (``INTO``)
-     - No
-     - Trap
-   * - ``0x05``
-     - ``#BR``
-     - BOUND Range Exceeded
-     - No
-     - Deliver ``SIGSEGV``
-   * - ``0x06``
-     - ``#UD``
-     - Invalid Opcode
-     - No
-     - Deliver ``SIGILL``
-   * - ``0x07``
-     - ``#NM``
-     - Device Not Available (FPU)
-     - No
-     - Lazy FPU State Restore
-   * - ``0x08``
-     - ``#DF``
-     - Double Fault
-     - Yes (0)
-     - Dedicated IST Stack / Panic
-   * - ``0x0D``
-     - ``#GP``
-     - General Protection Fault
-     - Yes
-     - Deliver ``SIGSEGV`` or Panic
-   * - ``0x0E``
-     - ``#PF``
-     - Page Fault
-     - Yes
-     - Demand Paging / VMM Handler
+- **Ring 3 Entry (``CS & 3 != 0``)**: Executes ``swapgs`` on entry to restore the kernel per-CPU ``GS`` base and executes a matching ``swapgs`` immediately before ``iretq``.
+- **Ring 0 Entry (``CS & 3 == 0``)**: Skips ``swapgs`` so active kernel per-CPU state is preserved without corruption.
 
-3. Page Fault (#PF) Analysis
-============================
+3. Vector Ranges & Rust Entrypoints
+===================================
 
-When Vector ``14`` (``#PF``) triggers:
-
-1. The CPU stores the faulting linear memory address in register ``CR2``.
-2. An error code is pushed onto the stack:
-
-   * **Bit 0 (P)**: ``0`` = Page not present; ``1`` = Protection violation.
-   * **Bit 1 (W/R)**: ``0`` = Read operation; ``1`` = Write operation.
-   * **Bit 2 (U/S)**: ``0`` = Kernel mode; ``1`` = User mode (Ring 3).
-   * **Bit 3 (RSVD)**: ``1`` = Reserved bit set in page table entry.
-   * **Bit 4 (I/D)**: ``1`` = Instruction fetch fault (NX bit violation).
-
-4. Interrupt & Exception Telemetry Accounting
-=============================================
-
-The architecture layer actively tracks hardware interrupts and CPU exception dispatch events:
-
-* **Per-Vector IRQ Hit Counters (``IRQ_HIT_COUNTERS[0..256]``)**: Atomic counters updated within ``isr_handler()`` across all hardware IRQs and software vectors.
-* ``irq_get_counter(vector: usize) -> u64``: Queries total hits for a given interrupt vector.
-* ``irq_get_total() -> u64``: Computes cumulative interrupt counts across all vectors.
-* ``get_cpu_exception_count() -> u64``: Returns total trapped CPU exceptions handled by ``exception_dispatcher()``.
+* **CPU Exceptions (Vectors ``0..31``)**: Individual stubs push the error code (if omitted by hardware) and vector index, then branch to the common exception path invoking ``isr_handler``.
+* **External Hardware IRQs (Vectors ``32..47`` and LAPIC vectors)**: Save full register context, invoke the Rust IRQ dispatcher for timer ticks, keyboard, mouse, serial COM1 and NIC interrupts and issue APIC/PIC End-Of-Interrupt (EOI) before restoring context via ``popaq`` and ``iretq``.

@@ -24,7 +24,7 @@ Keira boots all Application Processors (APs) using an assembly real-mode trampol
        Trampoline->>AP: Load 32-bit GDT & transition to Protected Mode
        Trampoline->>AP: Enable PAE & 4-level paging (CR3)
        Trampoline->>AP: Switch to Long Mode (EFER.LME) / 32-bit Paging
-       Trampoline->>AP: Allocate private stack & call ap_kernel_entry
+       Trampoline->>AP: Allocate private stack & call ap_main
        AP->>BSP: Atomic increment active_cpu_count
 
 2. Real-Mode Trampoline Placement (0x8000)
@@ -46,7 +46,7 @@ Vector ``0x08`` maps directly to physical address ``0x00008000``, located safely
 3. **Paging Setup**: Loads BSP kernel page directory pointer into ``CR3``.
 4. **64-bit Long Mode Transition (on x86_64)**: Sets ``CR4.PAE = 1``, ``EFER.LME = 1`` and enables paging ``CR0.PG = 1``.
 5. **Private Stack Allocation**: Reads CPU Local APIC ID, indexes into per-CPU stack array and loads stack pointer (``RSP`` / ``ESP``).
-6. **Kernel Entry**: Calls ``ap_startup_entry()`` in Rust kernel core.
+6. **Kernel Entry**: Calls ``ap_main(core_id)`` in ``crates/arch/src/interrupts/smp.rs``.
 
 4. Rendezvous Barrier Synchronization
 =====================================

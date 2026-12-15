@@ -3,7 +3,7 @@
 Journey Milestone 16: Canonical UNIX FHS & Root Control Plane
 =============================================================
 
-Milestone 16 establishes the architectural foundation for the Keira Kernel ``v0.8.0`` development cycle. It transforms Keira into an authentic, freestanding UNIX-grade monolithic kernel by permanently purging all legacy distribution path prefixes, standardizing the runtime Virtual Filesystem (VFS) to the canonical Filesystem Hierarchy Standard (FHS) and configuring the bootloader and shell control plane to land directly into the root directory (``/``) with the prompt ``keira:/#`` .
+Milestone 16 establishes the architectural foundation for Keira's FHS Virtual Filesystem (VFS) layout, updated through the current ``v0.11.0`` release. It standardizes the runtime VFS hierarchy and configures userspace execution to start in the root directory (``/``) with the Ring 3 prompt ``keira:/#`` (and the Ring 0 supervisor prompt ``ring0@keira:/#``).
 
 1. Architectural Motivation
 ===========================
@@ -77,43 +77,28 @@ Milestone 16 refactors the entire VFS router, pseudo-filesystems (ProcFS and Dev
 
    Keira Kernel 0.11.0 (x86_64)
 
-   keira:/# system
+   ring0@keira:/# system
    Keira Monolithic Kernel v0.11.0
    Target Architecture : x86_64-unknown-none (64-Bit Long Mode)
    SMP Cores Active    : 2 Cores Online (APIC Preemption @ 1000 Hz)
    Memory Total / Free : 256 MiB / 238 MiB
    Active VFS Mounts   : Standard UNIX FHS (/bin, /dev, /proc, /sys, /etc, /include, /lib, /tmp, /var/log)
-   Security Enclaves   : TPM 2.0 TIS (Active), eBPF VM (Active), Seccomp (Enabled)
    System Status       : UP & RUNNING [OK]
 
-   keira:/# drives
-   NAME       TYPE       SIZE (KB)   STATUS
-   ----       ----       ---------   ------
-   ahci0      SATA Disk 10240        [Mounted]
-
-   keira:/# disk
-   Active Drive (ahci0) Size: 10 MB (20480 sectors)
+   ring0@keira:/# disk
+   Active Drive (ahci0) Size: 32 MB (65536 sectors)
    Filesystem:    FAT16
    Cluster Size:  2048 bytes (4 sectors)
-   Reserved Secs: 4
-   Root Directory: 512 entries (start sector: 132)
-   LRU Cache:     5/16 slots (Hits: 1, Misses: 5, Evictions: 0, Hit Ratio: 16%)
 
-   keira:/# list /etc
-   Directory of IDE disk:
-     [file] hostname
-     [file] hosts
+   ring0@keira:/# run /bin/ls /etc
+   hostname  hosts
 
-   keira:/# view /etc/hostname
+   ring0@keira:/# run /bin/cat /etc/hostname
    keira
 
-   keira:/# run /bin/sysinfo
-   Loading ELF binary: /bin/sysinfo
-   --- Keira System Telemetry Utility ---
-   Kernel Version : Keira 0.6.0 (x86_64)
-   Online Processors: 2 Cores Active
-   Physical Memory : 256 MiB Total (238 MiB Free)
-   VFS Root Path   : /
+   ring0@keira:/# run /bin/sysinfo
+   Keira Kernel Version : 0.11.0 (x86_64)
+   Online Processors    : 2 Cores Active
    Program exited normally.
 
 4. Cross-Architecture Verification

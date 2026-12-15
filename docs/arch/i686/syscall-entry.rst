@@ -36,10 +36,11 @@ Return codes are placed back into ``EAX`` before returning via ``iret``.
 2. Subsystem Handler Routing
 ============================
 
-The master router arm dispatches the syscall number to specialized subsystem handlers:
+``syscall_dispatcher`` in ``crates/syscall/src/dispatcher/router.rs`` routes the syscall number to modular subsystem handlers under ``crates/syscall/src/dispatcher/handlers/``:
 
 * Filesystem handlers (``fs.rs``)
-* Process & Task handlers (``proc.rs``)
-* Network handlers (``net.rs``)
-* IPC handlers (``ipc.rs``)
-* System info handlers (``sys.rs``)
+* Process handlers (``process.rs``)
+* Memory management handlers (``memory.rs``)
+* Networking handlers (``net.rs``)
+* Multiplexing handlers (``poll.rs`` and ``select.rs``)
+* IPC, signal, resource and system handlers (``ipc.rs``, ``signal.rs``, ``resource.rs`` and ``system.rs``)
