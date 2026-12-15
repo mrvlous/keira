@@ -268,7 +268,7 @@ pub mod lookup {
             return Err("EXT4: Target inode is not a directory");
         }
         let num_blocks = dir_inode.file_size().div_ceil(4096).max(1) as u32;
-        let mut blk = [0u8; 4096];
+        let mut blk = crate::ext4::superblock::acquire_scratch_block()?;
 
         for lblk in 0..num_blocks {
             let phys = match crate::ext4::inode::resolve_logical_block_disk(&dir_inode, lblk)? {
@@ -372,7 +372,7 @@ pub mod lookup {
             return Err("EXT4: Parent is not a directory");
         }
         let num_blocks = parent_inode.file_size().div_ceil(4096).max(1) as u32;
-        let mut blk = [0u8; 4096];
+        let mut blk = crate::ext4::superblock::acquire_scratch_block()?;
 
         for lblk in 0..num_blocks {
             let phys = match crate::ext4::inode::resolve_logical_block_disk(&parent_inode, lblk)? {
@@ -442,7 +442,7 @@ pub mod lookup {
             return Err("EXT4: Parent is not a directory");
         }
         let num_blocks = parent_inode.file_size().div_ceil(4096).max(1) as u32;
-        let mut blk = [0u8; 4096];
+        let mut blk = crate::ext4::superblock::acquire_scratch_block()?;
 
         for lblk in 0..num_blocks {
             let phys = match crate::ext4::inode::resolve_logical_block_disk(&parent_inode, lblk)? {
@@ -501,7 +501,7 @@ pub mod lookup {
             return Err("EXT4: Target is not a directory");
         }
         let num_blocks = dir_inode.file_size().div_ceil(4096).max(1) as u32;
-        let mut blk = [0u8; 4096];
+        let mut blk = crate::ext4::superblock::acquire_scratch_block()?;
         let mut cur = 0usize;
 
         for lblk in 0..num_blocks {

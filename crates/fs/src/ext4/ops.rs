@@ -28,7 +28,8 @@ use crate::ext4::inode::{
     EXT4_S_IFREG,
 };
 use crate::ext4::superblock::{
-    get_ext4_superblock, is_disk_mounted, read_block_4k, sync_superblock, write_block_4k,
+    acquire_scratch_block, get_ext4_superblock, is_disk_mounted, read_block_4k, sync_superblock,
+    write_block_4k,
 };
 use keira_core::sync::{IrqSpinLock, LockRank};
 
@@ -130,7 +131,7 @@ pub fn ext4_create_dir(path: &str) -> Result<(), &'static str> {
     init_inode_extent_header(&mut child);
     let dir_phys = alloc_and_map_block_disk(child_ino, &mut child, 0)?;
 
-    let mut blk = [0u8; 4096];
+    let mut blk = acquire_scratch_block()?;
     blk[0..4].copy_from_slice(&child_ino.to_le_bytes());
     blk[4..6].copy_from_slice(&12u16.to_le_bytes());
     blk[6] = 1;
@@ -232,7 +233,7 @@ pub fn ext4_read_file_offset(
 
     let total_to_read = core::cmp::min(buf.len() as u64, file_size - offset) as usize;
     let mut read_done = 0usize;
-    let mut blk_buf = [0u8; PAGE_SIZE];
+    let mut blk_buf = acquire_scratch_block()?;
 
     while read_done < total_to_read {
         let pos = offset.saturating_add(read_done as u64);
@@ -303,7 +304,7 @@ fn ext4_write_file_offset_locked(
     }
 
     let mut written = 0usize;
-    let mut blk_buf = [0u8; PAGE_SIZE];
+    let mut blk_buf = acquire_scratch_block()?;
 
     while written < content.len() {
         let pos = offset
@@ -412,10 +413,16 @@ fn writeback_page_locked(inode_num: u32, page_index: u32, data: &[u8]) -> Result
     }
     let phys_block = alloc_and_map_block_disk(inode_num, &mut inode, page_index)?;
 
-    let mut blk_buf = [0u8; 4096];
     let copy_len = data.len().min(4096);
-    blk_buf[..copy_len].copy_from_slice(&data[..copy_len]);
-    write_block_4k(phys_block, &blk_buf)?;
+    if copy_len == 4096 {
+        if let Ok(exact_blk) = <&[u8; 4096]>::try_from(&data[..4096]) {
+            write_block_4k(phys_block, exact_blk)?;
+        }
+    } else {
+        let mut blk_buf = acquire_scratch_block()?;
+        blk_buf[..copy_len].copy_from_slice(&data[..copy_len]);
+        write_block_4k(phys_block, &blk_buf)?;
+    }
 
     let end_byte = ((page_index as u64) * 4096).saturating_add(copy_len as u64);
     if end_byte > inode.file_size() {

@@ -14,7 +14,9 @@
 //! Ext4 physical block bitmap and inode bitmap allocators.
 
 use crate::ext4::bgdt::{read_group_desc, write_group_desc};
-use crate::ext4::superblock::{read_block_4k, write_block_4k, MOUNTED_EXT4};
+use crate::ext4::superblock::{
+    acquire_scratch_block, read_block_4k, write_block_4k, MOUNTED_EXT4, ZERO_BLOCK_4K,
+};
 
 /// Allocate a single free 4 KiB physical block across EXT4 block groups and zero it.
 pub fn alloc_data_block() -> Result<u64, &'static str> {
@@ -29,7 +31,7 @@ pub fn alloc_data_block() -> Result<u64, &'static str> {
         )
     };
 
-    let mut bmp = [0u8; 4096];
+    let mut bmp = acquire_scratch_block()?;
     for group in 0..groups_count {
         let mut bgd = read_group_desc(group)?;
         if bgd.bg_free_blocks_count_lo == 0 {
@@ -64,8 +66,7 @@ pub fn alloc_data_block() -> Result<u64, &'static str> {
                 }
 
                 let phys_block = group_start + (bit as u64);
-                let zeros = [0u8; 4096];
-                write_block_4k(phys_block, &zeros)?;
+                write_block_4k(phys_block, &ZERO_BLOCK_4K)?;
                 return Ok(phys_block);
             }
         }
@@ -98,7 +99,7 @@ pub fn free_data_block(phys_block: u64) -> Result<(), &'static str> {
     }
 
     let mut bgd = read_group_desc(group)?;
-    let mut bmp = [0u8; 4096];
+    let mut bmp = acquire_scratch_block()?;
     read_block_4k(bgd.bg_block_bitmap_lo as u64, &mut bmp)?;
 
     let byte_idx = bit / 8;
@@ -133,7 +134,7 @@ pub fn alloc_inode(is_dir: bool) -> Result<u32, &'static str> {
         )
     };
 
-    let mut bmp = [0u8; 4096];
+    let mut bmp = acquire_scratch_block()?;
     for group in 0..groups_count {
         let mut bgd = read_group_desc(group)?;
         if bgd.bg_free_inodes_count_lo == 0 {
@@ -198,7 +199,7 @@ pub fn free_inode(inode_num: u32, is_dir: bool) -> Result<(), &'static str> {
     }
 
     let mut bgd = read_group_desc(group)?;
-    let mut bmp = [0u8; 4096];
+    let mut bmp = acquire_scratch_block()?;
     read_block_4k(bgd.bg_inode_bitmap_lo as u64, &mut bmp)?;
 
     let byte_idx = bit / 8;

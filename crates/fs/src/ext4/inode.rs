@@ -411,7 +411,7 @@ pub mod lookup {
     /// Read an EXT4 inode directly from its physical on-disk inode table block.
     pub fn read_inode_disk(inode_num: u32) -> Result<Ext4Inode, &'static str> {
         let (block_num, off, size) = inode_table_location(inode_num)?;
-        let mut blk = [0u8; 4096];
+        let mut blk = crate::ext4::superblock::acquire_scratch_block()?;
         crate::ext4::superblock::read_block_4k(block_num, &mut blk)?;
         parse_inode_from_bytes(&blk[off..off + size])
     }
@@ -419,7 +419,7 @@ pub mod lookup {
     /// Write updated EXT4 inode fields back into its on-disk inode table block.
     pub fn write_inode_disk(inode_num: u32, inode: &Ext4Inode) -> Result<(), &'static str> {
         let (block_num, off, size) = inode_table_location(inode_num)?;
-        let mut blk = [0u8; 4096];
+        let mut blk = crate::ext4::superblock::acquire_scratch_block()?;
         crate::ext4::superblock::read_block_4k(block_num, &mut blk)?;
         let target = &mut blk[off..off + size];
         target[0x00..0x02].copy_from_slice(&inode.i_mode.to_le_bytes());
@@ -506,7 +506,7 @@ pub mod lookup {
                 Some(v) => v,
                 None => return Ok(None),
             };
-            let mut leaf_blk = [0u8; 4096];
+            let mut leaf_blk = crate::ext4::superblock::acquire_scratch_block()?;
             crate::ext4::superblock::read_block_4k(idx.leaf_block(), &mut leaf_blk)?;
             let leaf_hdr = super::extent::Ext4ExtentHeader::from_bytes(&leaf_blk[..12])
                 .ok_or("EXT4: Corrupt leaf extent header")?;
@@ -621,7 +621,7 @@ pub mod lookup {
 
             // Promote full inline leaf header into depth-1 external extent leaf block
             let leaf_block_phys = crate::ext4::bitmap::alloc_data_block()?;
-            let mut leaf_buf = [0u8; 4096];
+            let mut leaf_buf = crate::ext4::superblock::acquire_scratch_block()?;
             let leaf_hdr = super::extent::Ext4ExtentHeader {
                 eh_magic: super::extent::EXT4_EXTENT_HEADER_MAGIC,
                 eh_entries: hdr.eh_entries + 1,
@@ -676,7 +676,7 @@ pub mod lookup {
                 super::extent::Ext4ExtentIdx::from_bytes(&inode.i_block[idx_off..idx_off + 12])
                     .ok_or("EXT4: Corrupt root extent index")?;
             let leaf_phys = idx.leaf_block();
-            let mut leaf_buf = [0u8; 4096];
+            let mut leaf_buf = crate::ext4::superblock::acquire_scratch_block()?;
             crate::ext4::superblock::read_block_4k(leaf_phys, &mut leaf_buf)?;
             let mut leaf_hdr = super::extent::Ext4ExtentHeader::from_bytes(&leaf_buf[..12])
                 .ok_or("EXT4: Corrupt leaf extent header")?;
@@ -718,7 +718,7 @@ pub mod lookup {
                 let new_leaf_phys = crate::ext4::bitmap::alloc_data_block()?;
                 let split_idx = entries / 2;
                 let right_count = entries - split_idx;
-                let mut right_buf = [0u8; 4096];
+                let mut right_buf = crate::ext4::superblock::acquire_scratch_block()?;
                 let right_bytes = right_count * 12;
                 right_buf[12..12 + right_bytes]
                     .copy_from_slice(&leaf_buf[12 + split_idx * 12..12 + entries * 12]);
@@ -800,7 +800,7 @@ pub mod lookup {
             }
         } else if hdr.eh_depth == 1 {
             let idx_count = (hdr.eh_entries as usize).min(4);
-            let mut leaf_buf = [0u8; 4096];
+            let mut leaf_buf = crate::ext4::superblock::acquire_scratch_block()?;
             for i in 0..idx_count {
                 let off = 12 + i * 12;
                 if let Some(idx) =

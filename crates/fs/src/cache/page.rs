@@ -218,21 +218,24 @@ pub unsafe fn read_page(
     Some(to_copy)
 }
 
-struct EvictedDirtyPage {
+struct EvictedDirtyMeta {
     inode: u32,
     page_index: u32,
     valid_len: usize,
-    data: [u8; PAGE_SIZE],
 }
+
+static WRITEBACK_BUF_LOCK: IrqSpinLock = IrqSpinLock::with_rank(LockRank::None);
+static mut WRITEBACK_BUF: [u8; PAGE_SIZE] = [0u8; PAGE_SIZE];
 
 /// Allocates a slot in the page cache, evicting an existing page via LRU if necessary.
 ///
-/// Returns `(slot_index, evicted_dirty_ext4)` so callers can flush dirty EXT4 victims
-/// after releasing `PAGE_CACHE_LOCK`.
+/// Copies any dirty evicted EXT4 victim into `WRITEBACK_BUF` under `WRITEBACK_BUF_LOCK`
+/// and returns its metadata so callers can flush after releasing `PAGE_CACHE_LOCK`.
 ///
 /// # Safety
-/// Caller must hold `PAGE_CACHE_LOCK` with exclusive access to `PAGE_CACHE`.
-unsafe fn allocate_slot() -> (usize, Option<EvictedDirtyPage>) {
+/// Caller must hold both `WRITEBACK_BUF_LOCK` and `PAGE_CACHE_LOCK` with exclusive access
+/// to `WRITEBACK_BUF` and `PAGE_CACHE`.
+unsafe fn allocate_slot() -> (usize, Option<EvictedDirtyMeta>) {
     // 1. Look for an empty slot
     for (idx, entry) in PAGE_CACHE.iter().enumerate() {
         if !entry.is_valid() {
@@ -256,13 +259,11 @@ unsafe fn allocate_slot() -> (usize, Option<EvictedDirtyPage>) {
     if evict_entry.is_dirty() {
         if evict_entry.device == EXT4_CACHE_DEV_ID {
             let valid_len = evict_entry.valid_len.min(PAGE_SIZE);
-            let mut data = [0u8; PAGE_SIZE];
-            data[..valid_len].copy_from_slice(&evict_entry.data[..valid_len]);
-            evicted = Some(EvictedDirtyPage {
+            WRITEBACK_BUF[..valid_len].copy_from_slice(&evict_entry.data[..valid_len]);
+            evicted = Some(EvictedDirtyMeta {
                 inode: evict_entry.inode,
                 page_index: evict_entry.page_index,
                 valid_len,
-                data,
             });
         }
         PAGE_WRITEBACKS = PAGE_WRITEBACKS.wrapping_add(1);
@@ -291,6 +292,7 @@ pub unsafe fn insert_page_with_wb<F>(
 where
     F: FnMut(u32, u32, &[u8]) -> Result<(), &'static str>,
 {
+    let _wb_guard = WRITEBACK_BUF_LOCK.lock();
     let (slot, evicted) = {
         let _guard = PAGE_CACHE_LOCK.lock();
         PAGE_CLOCK = PAGE_CLOCK.wrapping_add(1);
@@ -335,7 +337,7 @@ where
     };
 
     if let Some(ev) = evicted {
-        let _ = wb_fn(ev.inode, ev.page_index, &ev.data[..ev.valid_len]);
+        let _ = wb_fn(ev.inode, ev.page_index, &WRITEBACK_BUF[..ev.valid_len]);
     }
 
     slot
@@ -384,6 +386,7 @@ where
         return Err("Page cache write offset exceeds 4096-byte page boundary");
     }
 
+    let _wb_guard = WRITEBACK_BUF_LOCK.lock();
     let (to_write, evicted) = {
         let _guard = PAGE_CACHE_LOCK.lock();
         PAGE_CLOCK = PAGE_CLOCK.wrapping_add(1);
@@ -421,7 +424,7 @@ where
     };
 
     if let Some(ev) = evicted {
-        let _ = wb_fn(ev.inode, ev.page_index, &ev.data[..ev.valid_len]);
+        let _ = wb_fn(ev.inode, ev.page_index, &WRITEBACK_BUF[..ev.valid_len]);
     }
 
     Ok(to_write)
@@ -458,6 +461,7 @@ pub unsafe fn flush_dirty_pages<F>(mut flush_fn: F) -> usize
 where
     F: FnMut(u8, u32, u32, &[u8]) -> Result<(), &'static str>,
 {
+    let _wb_guard = WRITEBACK_BUF_LOCK.lock();
     let mut flushed_count = 0;
 
     #[allow(clippy::needless_range_loop)]
@@ -467,17 +471,16 @@ where
             let entry = &mut PAGE_CACHE[idx];
             if entry.is_valid() && entry.is_dirty() {
                 entry.flags = (entry.flags | PAGE_FLAG_LOCKED) & !PAGE_FLAG_DIRTY;
-                let mut buf = [0u8; PAGE_SIZE];
                 let vlen = entry.valid_len.min(PAGE_SIZE);
-                buf[..vlen].copy_from_slice(&entry.data[..vlen]);
-                Some((entry.device, entry.inode, entry.page_index, vlen, buf))
+                WRITEBACK_BUF[..vlen].copy_from_slice(&entry.data[..vlen]);
+                Some((entry.device, entry.inode, entry.page_index, vlen))
             } else {
                 None
             }
         };
 
-        if let Some((device, inode, page_index, vlen, buf)) = snapshot {
-            let res = flush_fn(device, inode, page_index, &buf[..vlen]);
+        if let Some((device, inode, page_index, vlen)) = snapshot {
+            let res = flush_fn(device, inode, page_index, &WRITEBACK_BUF[..vlen]);
             let _guard = PAGE_CACHE_LOCK.lock();
             let entry = &mut PAGE_CACHE[idx];
             entry.flags &= !PAGE_FLAG_LOCKED;

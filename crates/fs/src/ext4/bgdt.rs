@@ -13,7 +13,9 @@
 
 //! Ext4 Block Group Descriptor Table (BGDT) parser and persistence helpers.
 
-use crate::ext4::superblock::{get_ext4_superblock, read_block_4k, write_block_4k};
+use crate::ext4::superblock::{
+    acquire_scratch_block, get_ext4_superblock, read_block_4k, write_block_4k,
+};
 
 /// On-disk Block Group Descriptor metadata fields.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
@@ -92,7 +94,7 @@ fn bgdt_location(group: u32) -> Result<(u64, usize, usize), &'static str> {
 /// Read Block Group Descriptor `group` from the mounted EXT4 volume.
 pub fn read_group_desc(group: u32) -> Result<Ext4GroupDesc, &'static str> {
     let (block_num, off, desc_size) = bgdt_location(group)?;
-    let mut block_buf = [0u8; 4096];
+    let mut block_buf = acquire_scratch_block()?;
     read_block_4k(block_num, &mut block_buf)?;
     Ext4GroupDesc::parse_from_bytes(&block_buf[off..off + desc_size])
 }
@@ -100,7 +102,7 @@ pub fn read_group_desc(group: u32) -> Result<Ext4GroupDesc, &'static str> {
 /// Persist updated Block Group Descriptor `group` back to disk.
 pub fn write_group_desc(group: u32, desc: &Ext4GroupDesc) -> Result<(), &'static str> {
     let (block_num, off, desc_size) = bgdt_location(group)?;
-    let mut block_buf = [0u8; 4096];
+    let mut block_buf = acquire_scratch_block()?;
     read_block_4k(block_num, &mut block_buf)?;
     desc.patch_bytes(&mut block_buf[off..off + desc_size]);
     write_block_4k(block_num, &block_buf)

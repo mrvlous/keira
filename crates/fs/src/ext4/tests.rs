@@ -277,3 +277,20 @@ fn test_ext4_rw_kflushd_extents_and_unlink() {
     assert_eq!(final_sb.free_blocks_count_lo, 53);
     assert_eq!(final_sb.free_inodes_count, 53);
 }
+
+#[test]
+fn test_ext4_scratch_block_pool_lifecycle() {
+    let mut b1 = superblock::acquire_scratch_block().expect("acquire scratch block 1");
+    let mut b2 = superblock::acquire_scratch_block().expect("acquire scratch block 2");
+    assert!(b1.iter().all(|&byte| byte == 0));
+    assert!(b2.iter().all(|&byte| byte == 0));
+
+    b1[0] = 0xAA;
+    b2[0] = 0x55;
+    assert_eq!(b1[0], 0xAA);
+    assert_eq!(b2[0], 0x55);
+
+    drop(b1);
+    let b3 = superblock::acquire_scratch_block().expect("re-acquire scratch block");
+    assert!(b3.iter().all(|&byte| byte == 0));
+}

@@ -205,6 +205,78 @@ pub mod parser {
         }
     }
 
+    pub static ZERO_BLOCK_4K: [u8; 4096] = [0u8; 4096];
+
+    const SCRATCH_POOL_COUNT: usize = 16;
+    static SCRATCH_POOL_LOCK: keira_core::sync::IrqSpinLock = keira_core::sync::IrqSpinLock::new();
+    static mut SCRATCH_POOL_BUSY: u16 = 0;
+    static mut SCRATCH_POOL_DATA: [[u8; 4096]; SCRATCH_POOL_COUNT] =
+        [[0u8; 4096]; SCRATCH_POOL_COUNT];
+
+    /// RAII handle to an exclusively owned 4 KiB scratch block in static BSS storage.
+    pub struct Ext4ScratchBlock {
+        slot: usize,
+    }
+
+    impl Ext4ScratchBlock {
+        /// Acquires and zeroes an unused 4 KiB buffer slot from the EXT4 scratch pool.
+        pub fn acquire() -> Result<Self, &'static str> {
+            let slot = {
+                let _guard = SCRATCH_POOL_LOCK.lock();
+                // SAFETY: `SCRATCH_POOL_LOCK` serializes exclusive inspection and claiming of `SCRATCH_POOL_BUSY`.
+                unsafe {
+                    let mut chosen = None;
+                    for i in 0..SCRATCH_POOL_COUNT {
+                        if (SCRATCH_POOL_BUSY & (1u16 << i)) == 0 {
+                            SCRATCH_POOL_BUSY |= 1u16 << i;
+                            chosen = Some(i);
+                            break;
+                        }
+                    }
+                    chosen
+                }
+            }
+            .ok_or("EXT4: Scratch block pool exhausted")?;
+
+            // SAFETY: `slot` is exclusively owned by this guard until `Drop` clears its busy bit.
+            unsafe {
+                SCRATCH_POOL_DATA[slot].fill(0);
+            }
+            Ok(Self { slot })
+        }
+    }
+
+    impl core::ops::Deref for Ext4ScratchBlock {
+        type Target = [u8; 4096];
+
+        fn deref(&self) -> &Self::Target {
+            // SAFETY: `self.slot` is exclusively owned while this guard is alive.
+            unsafe { &SCRATCH_POOL_DATA[self.slot] }
+        }
+    }
+
+    impl core::ops::DerefMut for Ext4ScratchBlock {
+        fn deref_mut(&mut self) -> &mut Self::Target {
+            // SAFETY: `self.slot` is exclusively owned while this guard is alive.
+            unsafe { &mut SCRATCH_POOL_DATA[self.slot] }
+        }
+    }
+
+    impl Drop for Ext4ScratchBlock {
+        fn drop(&mut self) {
+            let _guard = SCRATCH_POOL_LOCK.lock();
+            // SAFETY: `SCRATCH_POOL_LOCK` serializes clearing `self.slot` in `SCRATCH_POOL_BUSY`.
+            unsafe {
+                SCRATCH_POOL_BUSY &= !(1u16 << self.slot);
+            }
+        }
+    }
+
+    /// Acquire a zero-initialized 4 KiB EXT4 scratch block without consuming kernel stack.
+    pub fn acquire_scratch_block() -> Result<Ext4ScratchBlock, &'static str> {
+        Ext4ScratchBlock::acquire()
+    }
+
     /// Return a copy of the active EXT4 superblock if mounted.
     pub fn get_ext4_superblock() -> Option<Ext4Superblock> {
         // SAFETY: Callers hold `EXT4_LOCK` or run single-threaded when reading `MOUNTED_EXT4`.
