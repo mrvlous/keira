@@ -49,4 +49,14 @@ pub mod test {
         assert_eq!(cli.positional(2), Some("extra.txt"));
         assert_eq!(cli.positional(3), None);
     }
+
+    #[test]
+    fn test_cli_args_value_options_skipped_from_positionals() {
+        let mut parts = "-t tmpfs --zone DMA none /mnt".split_whitespace();
+        let cli = CliArgs::parse(&mut parts);
+        assert_eq!(cli.get_opt('t', "type"), Some("tmpfs"));
+        assert_eq!(cli.get_opt('z', "zone"), Some("DMA"));
+        assert_eq!(cli.first_positional(), Some("none"));
+        assert_eq!(cli.second_positional(), Some("/mnt"));
+    }
 }

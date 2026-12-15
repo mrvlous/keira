@@ -90,35 +90,26 @@ pub mod cli {
             None
         }
 
+        fn takes_value_arg(tok: &str) -> bool {
+            matches!(
+                tok,
+                "-n" | "-p"
+                    | "-u"
+                    | "-s"
+                    | "-d"
+                    | "-t"
+                    | "-z"
+                    | "--zone"
+                    | "--type"
+                    | "--limit"
+                    | "--pid"
+                    | "--name"
+            )
+        }
+
         /// Retrieve the first positional argument that is not a flag/option.
         pub fn first_positional(&self) -> Option<&'a str> {
-            let mut skip_next = false;
-            for i in 0..self.token_count {
-                let tok = self.tokens[i];
-                if skip_next {
-                    skip_next = false;
-                    continue;
-                }
-
-                if tok.starts_with('-') {
-                    if !tok.contains('=') && tok.len() == 2 && i + 1 < self.token_count {
-                        let next = self.tokens[i + 1];
-                        if !next.starts_with('-')
-                            && (tok == "-n"
-                                || tok == "-p"
-                                || tok == "-u"
-                                || tok == "-s"
-                                || tok == "-d")
-                        {
-                            skip_next = true;
-                        }
-                    }
-                    continue;
-                }
-
-                return Some(tok);
-            }
-            None
+            self.positional(0)
         }
 
         /// Retrieve the N-th positional argument that is not a flag/option.
@@ -132,15 +123,9 @@ pub mod cli {
                     continue;
                 }
                 if tok.starts_with('-') {
-                    if !tok.contains('=') && tok.len() == 2 && i + 1 < self.token_count {
+                    if !tok.contains('=') && i + 1 < self.token_count {
                         let next = self.tokens[i + 1];
-                        if !next.starts_with('-')
-                            && (tok == "-n"
-                                || tok == "-p"
-                                || tok == "-u"
-                                || tok == "-s"
-                                || tok == "-d")
-                        {
+                        if !next.starts_with('-') && Self::takes_value_arg(tok) {
                             skip_next = true;
                         }
                     }

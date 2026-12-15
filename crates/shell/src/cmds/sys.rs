@@ -59,6 +59,16 @@ pub mod control {
                     vga::flush();
                     keira_arch::power::acpi::reboot();
                 }
+            } else if let Some(unknown) = sub {
+                if unknown != "status" && unknown != "acpi" {
+                    vga::set_color(vga::Color::LightRed, vga::Color::Black);
+                    vga::print_str("power: unknown subcommand '");
+                    vga::print_str(unknown);
+                    vga::print_str("'\n");
+                    vga::set_color(vga::Color::LightGrey, vga::Color::Black);
+                    vga::print_str("Try 'power --help' for usage.\n");
+                    return;
+                }
             }
 
             {
@@ -2568,12 +2578,13 @@ pub mod info {
                 return;
             }
 
+            let zone_filter = args.get_opt('z', "zone");
             if args.has_flag('v', "verbose") {
-                display_verbose_buddyinfo();
+                display_verbose_buddyinfo(zone_filter);
                 return;
             }
 
-            display_standard_buddyinfo(args.get_opt('z', "zone"));
+            display_standard_buddyinfo(zone_filter);
         }
 
         fn display_standard_buddyinfo(zone_filter: Option<&str>) {
@@ -2598,7 +2609,7 @@ pub mod info {
             }
         }
 
-        fn display_verbose_buddyinfo() {
+        fn display_verbose_buddyinfo(zone_filter: Option<&str>) {
             vga::set_color(vga::Color::White, vga::Color::Black);
             vga::print_str("Buddy Allocator Order Hierarchy & Sizes:\n");
             vga::print_str("ORDER  CHUNK SIZE  PAGES  DMA CHUNKS  NORMAL CHUNKS  HIGHMEM CHUNKS\n");
@@ -2641,6 +2652,12 @@ pub mod info {
                 }
 
                 for zone in zones {
+                    if let Some(target) = zone_filter {
+                        if !zone.name.eq_ignore_ascii_case(target) {
+                            vga::print_str("   -          ");
+                            continue;
+                        }
+                    }
                     let count = zone.free_areas[order].nr_free;
                     print_padded_order_num(count);
                     vga::print_str("     ");
@@ -2827,7 +2844,7 @@ pub mod info {
                     vga::print_str(ARCH_NAME);
                     vga::print_str("-unknown-none)\n");
                     vga::set_color(vga::Color::LightGrey, vga::Color::Black);
-                    vga::print_str("Compiled with rustc 1.85+ (LLVM 19), GPL-2.0-only\n");
+                    vga::print_str("Compiled with Nightly Rust (no_std), GPL-2.0-only\n");
                     vga::print_str("Author: Moh. Ananda Firmansyah Putra\n");
                     return;
                 }

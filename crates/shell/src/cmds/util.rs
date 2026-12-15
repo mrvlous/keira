@@ -17,7 +17,23 @@ pub mod misc {
     pub mod help {
         use keira_io::vga;
 
-        pub fn run(_parts: &mut core::str::SplitWhitespace) {
+        pub fn run(parts: &mut core::str::SplitWhitespace) {
+            if let Some(arg) = parts.next() {
+                if arg == "-h" || arg == "--help" {
+                    vga::print_str("Usage: help [-h]\n\n");
+                    vga::print_str(
+                        "Description:\n  List built-in Ring 0 supervisor commands and aliases.\n\n",
+                    );
+                    vga::print_str("Options:\n  -h, --help    Show this help reference and exit\n");
+                    return;
+                }
+                vga::set_color(vga::Color::LightGrey, vga::Color::Black);
+                vga::print_str("Type '");
+                vga::print_str(arg);
+                vga::print_str(" --help' for command-specific options.\n");
+                return;
+            }
+
             let bg = vga::Color::Black;
             let fg = vga::Color::White;
 
@@ -53,7 +69,8 @@ pub mod misc {
                 "  syslog, dmesg  Circular kernel logging buffer messages\n",
                 "  sync, wipe     Flush dirty cache buffers and clear VGA console\n",
                 "  sh, run <elf>  Launch Ring 3 shell or execute ELF binary\n",
-                "  reset, power   ACPI reboot or power off system\n\n",
+                "  reset, reboot  ACPI/PS2 reboot system\n",
+                "  power, poweroff, shutdown  Query ACPI state or power off system\n\n",
                 "Type '<cmd> --help' for options. Press Tab for completion.\n"
             ));
         }
