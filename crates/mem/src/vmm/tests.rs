@@ -799,6 +799,13 @@ fn test_vma_retrieval_and_fork_cloning() {
         assert_eq!(vmas[0].start, MMAP_START);
         assert_eq!(vmas[1].start, MMAP_START + 0x2000);
 
+        let mut iter_count = 0usize;
+        for_each_vma_for_pml4(parent_pml4, |vma| {
+            assert_eq!(vma.start, vmas[iter_count].start);
+            iter_count += 1;
+        });
+        assert_eq!(iter_count, 2);
+
         // Clone to child
         let clone_res = clone_vmas_for_pml4(parent_pml4, child_pml4);
         assert!(clone_res.is_ok());
@@ -928,4 +935,51 @@ fn test_init_populated_frame_zeros_and_reads_file() {
         // Remaining bytes beyond EOF are zero-initialized rather than keeping 0xAA.
         assert!(frame_buf[104..].iter().all(|&b| b == 0));
     }
+}
+
+#[test]
+fn test_split_2m_and_1g_huge_page_entries() {
+    #[repr(C, align(4096))]
+    struct AlignedPageTable([u64; 512]);
+
+    let mut pd_table = AlignedPageTable([0; 512]);
+    let mut pt_table = AlignedPageTable([0; 512]);
+
+    let huge_1g_entry =
+        0x4000_0000u64 | PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER | PAGE_HUGE | PAGE_NO_EXECUTE;
+    unsafe {
+        mapping::split_1g_pdpt_entry(huge_1g_entry, pd_table.0.as_mut_ptr() as u64);
+    }
+    assert_eq!(
+        pd_table.0[0],
+        0x4000_0000u64 | PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER | PAGE_HUGE | PAGE_NO_EXECUTE
+    );
+    assert_eq!(
+        pd_table.0[511],
+        (0x4000_0000u64 + (511 << 21))
+            | PAGE_PRESENT
+            | PAGE_WRITABLE
+            | PAGE_USER
+            | PAGE_HUGE
+            | PAGE_NO_EXECUTE
+    );
+
+    let huge_2m_entry = 0x0020_0000u64
+        | PAGE_PRESENT
+        | PAGE_WRITABLE
+        | PAGE_WRITE_THROUGH
+        | PAGE_HUGE
+        | (1 << 12)
+        | PAGE_NO_EXECUTE;
+    unsafe {
+        mapping::split_2m_pd_entry(huge_2m_entry, pt_table.0.as_mut_ptr() as u64);
+    }
+    // 4 KiB PTE maps bit 12 huge PAT into bit 7 (`PAGE_HUGE`) without setting PD huge semantics.
+    let expected_flags =
+        PAGE_PRESENT | PAGE_WRITABLE | PAGE_WRITE_THROUGH | PAGE_HUGE | PAGE_NO_EXECUTE;
+    assert_eq!(pt_table.0[0], 0x0020_0000u64 | expected_flags);
+    assert_eq!(
+        pt_table.0[511],
+        (0x0020_0000u64 + (511 << 12)) | expected_flags
+    );
 }

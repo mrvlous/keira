@@ -406,6 +406,27 @@ pub mod table {
         }
     }
 
+    /// Invokes `f` for each active VMA descriptor belonging to `pml4_phys` without stack copying.
+    ///
+    /// # Safety
+    ///
+    /// Callers must ensure `f` does not re-enter `VMA_TABLE` or acquire `VMA_LOCK`, as this
+    /// function holds `VMA_LOCK` while yielding shared references.
+    pub unsafe fn for_each_vma_for_pml4<F>(pml4_phys: u64, mut f: F)
+    where
+        F: FnMut(&Vma),
+    {
+        if pml4_phys == 0 && !cfg!(target_arch = "x86") {
+            return;
+        }
+        let _guard = VMA_LOCK.lock();
+        for vma in VMA_TABLE.iter() {
+            if vma.is_active && vma.pml4_phys == pml4_phys {
+                f(vma);
+            }
+        }
+    }
+
     /// Copies active VMA descriptors for `pml4_phys` into `out_vmas` and returns the count.
     ///
     /// # Safety

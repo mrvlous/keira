@@ -61,9 +61,9 @@ pub use swap::{
 };
 pub use vmm::{
     active_pml4, boot_pml4, cleanup_vmas_for_pml4, clone_kernel_pml4, clone_user_address_space,
-    clone_user_address_space_cow, clone_vmas_for_pml4, find_free_mmap_range, free_and_unmap_page,
-    free_user_pages, get_file_read_hook, get_file_sync_hook, get_kaslr_offset, get_phys_addr,
-    get_phys_addr_in_pml4, get_pte_in_pml4, get_vmas_for_pml4, init_boot_pml4,
+    clone_user_address_space_cow, clone_vmas_for_pml4, find_free_mmap_range, for_each_vma_for_pml4,
+    free_and_unmap_page, free_user_pages, get_file_read_hook, get_file_sync_hook, get_kaslr_offset,
+    get_phys_addr, get_phys_addr_in_pml4, get_pte_in_pml4, get_vmas_for_pml4, init_boot_pml4,
     is_page_mapped_in_pml4, madvise_pages, map_huge_2m_page, map_page, mmap_anonymous,
     mprotect_pages, munmap_pages, register_file_backing_hooks, register_mmap_aslr_hook,
     switch_address_space, sys_mmap, sys_mmap_file, sys_mprotect, sys_msync, sys_munmap,
