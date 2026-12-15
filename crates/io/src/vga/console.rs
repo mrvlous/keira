@@ -69,10 +69,50 @@ pub mod buffer {
     static mut LAST_DRAW_CURSOR_Y: u32 = 0;
     static mut LAST_DRAW_CURSOR_VISIBLE: bool = false;
 
+    /// Validates linear framebuffer address, pitch, resolution and 32-bpp format.
+    #[inline(always)]
+    pub const fn is_valid_framebuffer_geometry(
+        addr: u64,
+        pitch: u32,
+        width: u32,
+        height: u32,
+        bpp: u8,
+    ) -> bool {
+        if addr == 0 || bpp != 32 || width < 8 || height < 16 {
+            return false;
+        }
+        let Some(min_pitch) = width.checked_mul(4) else {
+            return false;
+        };
+        if pitch < min_pitch {
+            return false;
+        }
+        let Some(fb_size) = (height as u64).checked_mul(pitch as u64) else {
+            return false;
+        };
+        if cfg!(target_arch = "x86") {
+            match addr.checked_add(fb_size) {
+                Some(end) => end <= (u32::MAX as u64),
+                None => false,
+            }
+        } else {
+            addr.checked_add(fb_size).is_some()
+        }
+    }
+
     #[inline(always)]
     pub fn fb_active() -> bool {
-        // SAFETY: Reads framebuffer readiness flags without creating aliasing references.
-        unsafe { FRAMEBUFFER_ADDR != 0 && FRAMEBUFFER_MAPPED }
+        // SAFETY: Reads framebuffer readiness and geometry fields without creating aliasing refs.
+        unsafe {
+            FRAMEBUFFER_MAPPED
+                && is_valid_framebuffer_geometry(
+                    FRAMEBUFFER_ADDR,
+                    FRAMEBUFFER_PITCH,
+                    FRAMEBUFFER_WIDTH,
+                    FRAMEBUFFER_HEIGHT,
+                    FRAMEBUFFER_BPP,
+                )
+        }
     }
 
     #[inline(always)]
@@ -1444,5 +1484,36 @@ mod tests {
         }
         super::print::set_color(Color::White, Color::Black);
         super::print::init();
+    }
+
+    #[test]
+    fn test_framebuffer_geometry_validation() {
+        assert!(super::buffer::is_valid_framebuffer_geometry(
+            0xFD00_0000,
+            4096,
+            1024,
+            768,
+            32
+        ));
+        assert!(!super::buffer::is_valid_framebuffer_geometry(
+            0, 4096, 1024, 768, 32
+        ));
+        assert!(!super::buffer::is_valid_framebuffer_geometry(
+            0xB8000, 160, 80, 25, 16
+        ));
+        assert!(!super::buffer::is_valid_framebuffer_geometry(
+            0xFD00_0000,
+            2048,
+            1024,
+            768,
+            32
+        ));
+        assert!(!super::buffer::is_valid_framebuffer_geometry(
+            0xFD00_0000,
+            4096,
+            4,
+            768,
+            32
+        ));
     }
 }

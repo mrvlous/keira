@@ -60,8 +60,10 @@ pub unsafe fn init_memory(multiboot_info_ptr: usize, initrd_end: u64) {
     let pat_wc = keira_arch::cpu::enable_pat_write_combining();
     let fb_addr = vga::FRAMEBUFFER_ADDR;
     let fb_pitch = vga::FRAMEBUFFER_PITCH;
+    let fb_width = vga::FRAMEBUFFER_WIDTH;
     let fb_height = vga::FRAMEBUFFER_HEIGHT;
-    if fb_addr != 0 {
+    let fb_bpp = vga::FRAMEBUFFER_BPP;
+    if vga::is_valid_framebuffer_geometry(fb_addr, fb_pitch, fb_width, fb_height, fb_bpp) {
         let fb_flags = if pat_wc {
             vmm::PAGE_WRITABLE | vmm::PAGE_WRITE_THROUGH
         } else {
@@ -69,15 +71,23 @@ pub unsafe fn init_memory(multiboot_info_ptr: usize, initrd_end: u64) {
         };
         let fb_size = fb_height as u64 * fb_pitch as u64;
         let page_count = fb_size.div_ceil(4096);
+        let mut mapped_ok = true;
         for i in 0..page_count {
             let offset = i * 4096;
             let phys = fb_addr + offset;
-            let _ = vmm::map_page(phys, phys, fb_flags);
+            if vmm::map_page(phys, phys, fb_flags).is_err() {
+                mapped_ok = false;
+                break;
+            }
         }
-        let fb_width = vga::FRAMEBUFFER_WIDTH;
-        ps2_mouse::set_resolution(fb_width as i32, fb_height as i32);
-        vga::FRAMEBUFFER_MAPPED = true;
-        vga::init();
+        if mapped_ok {
+            ps2_mouse::set_resolution(fb_width as i32, fb_height as i32);
+            vga::FRAMEBUFFER_MAPPED = true;
+            vga::init();
+        } else {
+            vga::FRAMEBUFFER_ADDR = 0;
+            vga::FRAMEBUFFER_MAPPED = false;
+        }
     }
 
     keira_core::pr_info!("pmm", "physical memory frame allocator active");
