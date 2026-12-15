@@ -223,7 +223,8 @@ pub mod router {
             "pollinfo" | "poll" => crate::cmds::sys::info::pollinfo::run(&mut parts),
             "selectinfo" | "select" => crate::cmds::sys::info::selectinfo::run(&mut parts),
             "reset" | "reboot" => crate::cmds::reset::run(&mut parts),
-            "power" | "poweroff" | "shutdown" => crate::cmds::power::run(&mut parts),
+            "power" => crate::cmds::power::run(&mut parts),
+            "poweroff" | "shutdown" => crate::cmds::power::run_poweroff(&mut parts),
             "help" => crate::cmds::help::run(&mut parts),
             _ => {
                 // SAFETY: Supervisor shell queries FAT path lookup synchronously without

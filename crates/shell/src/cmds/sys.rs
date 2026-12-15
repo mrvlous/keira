@@ -18,7 +18,22 @@ pub mod control {
         use keira_io::vga;
 
         pub fn run(parts: &mut core::str::SplitWhitespace) {
-            let sub = parts.next();
+            run_with_action(parts.next());
+        }
+
+        pub fn run_poweroff(parts: &mut core::str::SplitWhitespace) {
+            if let Some("-h") | Some("--help") = parts.next() {
+                vga::print_str("Usage: poweroff [-h]\n\n");
+                vga::print_str(
+                    "Description:\n  Initiate system shutdown via ACPI S5 Soft-Off.\n\n",
+                );
+                vga::print_str("Options:\n  -h, --help    Show this help message and exit\n");
+                return;
+            }
+            run_with_action(Some("poweroff"));
+        }
+
+        fn run_with_action(sub: Option<&str>) {
             if let Some("-h") | Some("--help") = sub {
                 {
                     vga::print_str("Usage: power [status|acpi|shutdown|poweroff|reboot]\n\n");

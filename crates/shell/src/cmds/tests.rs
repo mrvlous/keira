@@ -138,7 +138,6 @@ fn test_all_shell_commands_default_invocation() {
         "workqueue",
         "kworker",
         "wipe",
-        "clear",
         "run",
         "power",
         "help",

@@ -29,6 +29,7 @@ pub mod dcache {
                 vga::print_str("Usage: dcache [-h] [-c]\n\n");
                 vga::print_str("Description:\n  Inspect VFS in-memory dentry cache (dcache) telemetry and hit ratios.\n\n");
                 vga::print_str("Options:\n  -c, --clear   Flush and invalidate all cached directory entries\n  -h, --help    Show this help reference and exit\n");
+                vga::set_color(vga::Color::LightGrey, bg);
                 return;
             }
 
@@ -39,7 +40,7 @@ pub mod dcache {
                 }
                 vga::set_color(vga::Color::LightGreen, bg);
                 vga::print_str("[dcache] In-memory dentry cache successfully flushed.\n");
-                vga::set_color(fg, bg);
+                vga::set_color(vga::Color::LightGrey, bg);
                 return;
             }
         }
@@ -90,6 +91,7 @@ pub mod dcache {
         vga::print_str("  Lookup Hit Ratio:   ");
         print_num(hit_pct);
         vga::print_str("%\n");
+        vga::set_color(vga::Color::LightGrey, bg);
     }
 
     fn print_num(val: u64) {
@@ -164,7 +166,7 @@ pub mod icache {
                 icache_clear();
                 vga::set_color(vga::Color::LightGreen, bg);
                 vga::print_str("[icache] In-memory inode cache successfully cleared.\n");
-                vga::set_color(fg, bg);
+                vga::set_color(vga::Color::LightGrey, bg);
                 return;
             }
 
@@ -174,7 +176,7 @@ pub mod icache {
                 vga::print_str("[icache] Flushed ");
                 print_num(count as u64);
                 vga::print_str(" dirty inodes to storage writeback.\n");
-                vga::set_color(fg, bg);
+                vga::set_color(vga::Color::LightGrey, bg);
                 return;
             }
         }
