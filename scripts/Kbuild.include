@@ -16,7 +16,7 @@ endif
 
 # Probes if the assembler supports a given command-line flag
 # Usage: $(call as-option,-flag-to-test,-fallback-flag)
-as-option = $(shell OUT="/tmp/.nasm_probe_$$$$.o"; \
+as-option = $(shell OUT="$${TMPDIR:-/tmp}/.nasm_probe_$$$$.o"; \
 	if $(ASM) $(1) -o "$$OUT" /dev/null >/dev/null 2>&1; \
 	then rm -f "$$OUT"; echo "$(1)"; else rm -f "$$OUT"; echo "$(2)"; fi)
 

@@ -61,7 +61,8 @@ ifeq ($(ARCH),i686)
     ASM_FLAGS   := -f elf32
     CFLAGS      := -ffreestanding -nostdlib -fno-stack-protector -m32 -O2 \
                    -Wall -Wextra -Werror \
-                   -mno-sse -mno-sse2 -mno-mmx $(DEPFLAGS) \
+                   -mno-sse -mno-sse2 -mno-mmx -mno-sse3 -mno-ssse3 \
+                   -mno-sse4.1 -mno-sse4.2 -mno-avx -mno-avx2 $(DEPFLAGS) \
                    -DKEIRA_VERSION=\"$(VERSION)\" \
                    -I../include \
                    -I$(LIBC_DIR)/include \
@@ -214,14 +215,16 @@ bins: $(BIN_TARGETS) ## Build all user space utility binaries
 
 install: all ## Install userland libraries, headers and binaries into DESTDIR
 	@if [ -z "$(DESTDIR)" ]; then \
-	    $(LOG_ERR) "DESTDIR not specified. Usage: make install DESTDIR=/path/to/fs_root"; \
+	    $(LOG_ERR) "DESTDIR not specified. Usage: make install DESTDIR=/path/to/fs_root" >&2; \
 	    exit 1; \
 	fi
 	@$(LOG_INFO) "Installing userland binaries and runtime to $(DESTDIR)..."
 	$(Q)mkdir -p $(DESTDIR)/bin $(DESTDIR)/lib $(DESTDIR)/include $(DESTDIR)/etc
 	$(Q)cp $(LIBC_A) $(DESTDIR)/lib/libc.a
 	$(Q)cp -r $(LIBC_DIR)/include/* $(DESTDIR)/include/
-	$(Q)cp $(TOOLCHAIN_DIR)/kcc/include/common.h $(DESTDIR)/include/common.h
+	$(Q)if [ "$(CONFIG_USERLAND_COMPILER_KCC)" = "y" ]; then \
+	    cp $(TOOLCHAIN_DIR)/kcc/include/common.h $(DESTDIR)/include/common.h; \
+	fi
 	$(Q)cp $(ETC_DIR)/init.sh $(DESTDIR)/etc/init.sh
 	$(Q)cp $(ETC_DIR)/test_scripting.sh $(DESTDIR)/etc/test_scripting.sh
 	$(Q)for b in $(BINS); do \
@@ -241,7 +244,8 @@ lint: ## Perform static analysis on userland C code using clang-tidy
 	$(Q)set -e; files=$$(find . -path "./build" -prune -o -type f -name "*.c" -print | sort); \
 	clang-tidy --quiet --checks='-*,clang-analyzer-*,-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling' \
 	    --warnings-as-errors='clang-analyzer-*' $$files -- \
-	    -I $(LIBC_DIR)/include -I $(TOOLCHAIN_DIR)/kcc/include -I $(SYS_DIR)/sysinfo/include \
+	    -I ../include -I $(LIBC_DIR)/include -I $(TOOLCHAIN_DIR)/kcc/include \
+	    -I $(SYS_DIR)/sysinfo/include \
 	    -I $(TESTS_DIR)/test_abi/include -I $(TESTS_DIR)/fuzz_abi/include \
 	    -DKEIRA_VERSION=\"$(VERSION)\" -ffreestanding -m$(if $(filter i686,$(ARCH)),32,64)
 	@$(LOG_DONE) "Userland linting complete"
@@ -255,11 +259,17 @@ size: libc bins ## Display sizes of libc.a and all compiled userland ELF binarie
 
 test: libc $(filter %/test_abi %/test_job_control %/test_modules %/test_pipe %/test_poll %/test_select %/test_sh_scripting %/test_threads %/fuzz_abi,$(BIN_TARGETS)) ## Compile and verify userland diagnostic and ABI test binaries
 	@$(LOG_INFO) "Verifying userland test binaries ($(ARCH))..."
-	$(Q)for t in $(BIN_DIR)/test_* $(BIN_DIR)/fuzz_*; do \
+	@FOUND=0; \
+	for t in $(BIN_DIR)/test_* $(BIN_DIR)/fuzz_*; do \
 	    if [ -f "$$t" ]; then \
 	        $(LOG_OK) "$$(basename $$t) (ELF executable verified)"; \
+	        FOUND=$$((FOUND + 1)); \
 	    fi; \
-	done
+	done; \
+	if [ $$FOUND -eq 0 ]; then \
+	    $(LOG_ERR) "No userland test binaries enabled/built (enable CONFIG_USERLAND_TESTS)" >&2; \
+	    exit 1; \
+	fi
 	@$(LOG_DONE) "Userland test verification complete ($(ARCH))"
 
 info: ## Display architecture configuration, compiler flags and binary list

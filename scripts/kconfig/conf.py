@@ -68,23 +68,37 @@ def main():
 
     elif args.savedefconfig:
         kconf.load_config(args.output)
-        with open(args.savedefconfig, "w", encoding="utf-8") as f:
-            f.write("# SPDX-License-Identifier: GPL-2.0-only\n\n")
-            f.write("# Keira Kernel Configuration Baseline (Minimal)\n")
-            f.write("# Automatically generated minimal defconfig; non-default overrides.\n\n")
-            for name, sym in sorted(kconf.symbols.items()):
-                val = sym.get_value(kconf)
-                def_val = sym.get_effective_default(kconf)
-                if val != def_val:
-                    if sym.type == "bool":
-                        if val:
-                            f.write(f"CONFIG_{name}=y\n")
-                        else:
-                            f.write(f"# CONFIG_{name} is not set\n")
-                    elif sym.type == "string":
-                        f.write(f'CONFIG_{name}="{val}"\n')
+        lines = [
+            "# SPDX-License-Identifier: GPL-2.0-only\n",
+            "\n",
+            "# Keira Kernel Configuration Baseline (Minimal)\n",
+            "#\n",
+            "# Automatically generated minimal defconfig; non-default overrides.\n",
+        ]
+        overrides = []
+        for name, sym in sorted(kconf.symbols.items()):
+            if not sym.is_visible(kconf):
+                continue
+            val = sym.get_value(kconf)
+            def_val = sym.get_effective_default(kconf)
+            if val != def_val:
+                if sym.type == "bool":
+                    if val:
+                        overrides.append(f"CONFIG_{name}=y\n")
                     else:
-                        f.write(f"CONFIG_{name}={val}\n")
+                        overrides.append(f"# CONFIG_{name} is not set\n")
+                elif sym.type == "string":
+                    overrides.append(f'CONFIG_{name}="{val}"\n')
+                elif sym.type == "hex":
+                    fmt_val = hex(val) if isinstance(val, int) else val
+                    overrides.append(f"CONFIG_{name}={fmt_val}\n")
+                else:
+                    overrides.append(f"CONFIG_{name}={val}\n")
+        if overrides:
+            lines.append("\n")
+            lines.extend(overrides)
+        with open(args.savedefconfig, "w", encoding="utf-8") as f:
+            f.writelines(lines)
         print(f"[KCONFIG] Saved minimal configuration to {args.savedefconfig}")
 
     elif args.oldconfig:

@@ -35,6 +35,8 @@ const TRACKED_KCONFIG_KEYS: &[&str] = &[
     "NET_STACK",
     "NET_E1000",
     "NET_SOCKETS",
+    "NET_TLS",
+    "NET_WIFI",
     "RLIMIT",
     "CRYPTO_ENTROPY",
 ];

@@ -37,6 +37,10 @@ class Symbol:
         self.menu = None
 
     def get_effective_default(self, kconfig):
+        if self.choice:
+            if self.choice.default_name:
+                return self.name == self.choice.default_name
+            return bool(self.choice.items and self.choice.items[0] == self)
         for val, cond in self.defaults:
             if not cond or kconfig.eval_condition(cond):
                 return val
@@ -323,16 +327,19 @@ class Kconfig:
     def write_config(self, config_path):
         with open(config_path, "w", encoding="utf-8") as f:
             f.write("# SPDX-License-Identifier: GPL-2.0-only\n\n")
-            f.write(f"# {self.mainmenu} Specification\n")
-            f.write("# Automatically generated file; DO NOT EDIT.\n#\n")
+            f.write(f"# {self.mainmenu} Specification\n#\n")
+            f.write("# Automatically generated file; DO NOT EDIT.\n")
 
             def dump_menu(menu):
                 if menu != self.root_menu:
                     f.write(f"\n#\n# {menu.title}\n#\n")
                 for item in menu.items:
                     if isinstance(item, Menu):
-                        dump_menu(item)
+                        if item.is_visible(self):
+                            dump_menu(item)
                     elif isinstance(item, Choice):
+                        if not item.is_visible(self):
+                            continue
                         f.write(f"\n#\n# {item.prompt or 'Choice'}\n#\n")
                         selected = item.get_selected(self)
                         for sym in item.items:
@@ -341,6 +348,8 @@ class Kconfig:
                             else:
                                 f.write(f"# CONFIG_{sym.name} is not set\n")
                     elif isinstance(item, Symbol):
+                        if not item.is_visible(self):
+                            continue
                         val = item.get_value(self)
                         if item.type == "bool":
                             if val:

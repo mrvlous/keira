@@ -30,7 +30,7 @@ endif
 
 # Toolchain executables
 ASM             := nasm
-CC              := gcc
+export CC       := gcc
 LD              := ld
 NM              := nm
 CARGO           := cargo
@@ -55,6 +55,8 @@ STAGING_DIR     := $(BUILD_DIR)/staging
 ifeq ($(CONFIG_USERLAND),y)
     USERLAND    ?= 1
 else ifeq ($(CONFIG_USERLAND),n)
+    USERLAND    ?= 0
+else ifneq ($(wildcard .config),)
     USERLAND    ?= 0
 else
     USERLAND    ?= 1
@@ -93,6 +95,8 @@ else ifeq ($(CONFIG_SMP),n)
     SMP         ?= 1
 else ifdef CONFIG_SMP
     SMP         ?= $(CONFIG_SMP)
+else ifneq ($(wildcard .config),)
+    SMP         ?= 1
 else
     SMP         ?= 2
 endif
@@ -184,12 +188,12 @@ SHELL_CMDS      := system cpu smp memory buddyinfo slabinfo devices drivers \
                    lsmod insmod rmmod modinfo regs irq disk dcache \
                    icache mount pipes daemons sync syslog unwind watchpoint \
                    wipe pidinfo secinfo aslrinfo rnginfo rlimit unixsock vmainfo \
-                   waitqueue workqueue pollinfo selectinfo run sh reset power \
+                   waitqueue workqueue pollinfo selectinfo run sh reset power poweroff \
                    help
 
 # Phony targets declaration
 .PHONY: all full fll run run-64 run-32 run-x86_64 run-i686 run-bare debug clean mrproper distclean rust kernel kernel-iso iso dirs \
-        format lint user libc docs htmldocs docs-clean docs-lint docs-check docs-linkcheck docs-info pdfdocs disk initrd initramfs help info check \
+        format lint user libc docs htmldocs docs-clean docs-lint docs-check docs-linkcheck docs-info docs-venv docs-deps pdfdocs disk initrd initramfs help info check \
         size objdump bloat faddr2line qemu-net test test-all test-e2e test-unit test-kbuild fs-root user-format user-lint user-size user-test user-info \
         preflight preflight-qemu preflight-format preflight-lint menuconfig defconfig full_defconfig pure_defconfig kernel_defconfig savedefconfig oldconfig headers_install test-smoke
 
@@ -198,9 +202,9 @@ SHELL_CMDS      := system cpu smp memory buddyinfo slabinfo devices drivers \
 # Toolchain preflight dependency guards
 preflight: ## Validate presence of all essential build, packaging and filesystem utilities
 	@MISSING=""; \
-	TOOLS="$(ASM) $(LD) $(CARGO) rustc $(GRUB_MKRESCUE) xorriso tar dd"; \
+	TOOLS="$(ASM) $(LD) $(CARGO) rustc $(GRUB_MKRESCUE) xorriso tar dd python3"; \
 	if [ "$(USERLAND)" != "0" ]; then \
-	    TOOLS="$$TOOLS $(CC) mkfs.fat mmd mcopy"; \
+	    TOOLS="$$TOOLS $(CC) mkfs.fat mkfs.ext4 mmd mcopy"; \
 	fi; \
 	for tool in $$TOOLS; do \
 	    if ! command -v $$tool >/dev/null 2>&1; then \
@@ -241,7 +245,8 @@ preflight-qemu: ## Validate presence of QEMU hypervisor for current target archi
 	    printf "    sudo dnf install -y qemu-system-x86\n\n"; \
 	    exit 1; \
 	else \
-	    if ! $(QEMU) -display help 2>&1 | grep -qE 'gtk|sdl'; then \
+	    if ! echo "$(MAKECMDGOALS)" | grep -qE '(^| )(test|test-all|test-e2e)( |$$)' && \
+	       ! $(QEMU) -display help 2>&1 | grep -qE 'gtk|sdl'; then \
 	        printf "\n"; \
 	        $(LOG_WARN) "QEMU graphical desktop backend (GTK/SDL) not detected"; \
 	        $(LOG_INFO) "Install desktop display packages so QEMU window can open:"; \
@@ -373,10 +378,10 @@ pdfdocs: ## Compile PDF technical documentation via LaTeX
 	$(Q)$(MAKE) -C docs pdfdocs V=$(V)
 	@$(LOG_DONE) "Documentation PDF build complete"
 
-user-format: ## Format all userland C source and header files
+user-format: preflight-format ## Format all userland C source and header files
 	$(Q)$(MAKE) -C $(USER_DIR) format V=$(V)
 
-user-lint: ## Perform static analysis on userland C code using clang-tidy
+user-lint: preflight-lint ## Perform static analysis on userland C code using clang-tidy
 	$(Q)$(MAKE) -C $(USER_DIR) lint ARCH=$(ARCH) V=$(V)
 
 user-size: ## Display sizes of userland library and compiled executables
@@ -395,7 +400,7 @@ rust: preflight | dirs ## Build Rust kernel static library
 dirs: preflight include/generated/autoconf.h ## Create architecture-isolated build output directory hierarchy
 	$(Q)mkdir -p $(BUILD_ROOT) $(BUILD_DIR) $(BUILD_DIR)/lib $(BIN_DIR) $(ISO_OUT_DIR) $(DISK_DIR) $(OBJ_DIR) $(STAGING_DIR) include/generated
 
-include/generated/autoconf.h:
+include/generated/autoconf.h: $(wildcard .config)
 	@if [ ! -f .config ]; then \
 	    ARCH=$(ARCH) python3 scripts/kconfig/conf.py --defconfig Kconfig; \
 	fi
@@ -467,9 +472,10 @@ INSTALL_HDR_PATH ?= include/uapi
 headers_install: ## Export Ring 3 userland ABI headers to $(INSTALL_HDR_PATH)
 	@$(LOG_INFO) "Exporting Ring 3 UAPI headers to $(INSTALL_HDR_PATH)..."
 	$(Q)mkdir -p $(INSTALL_HDR_PATH)/sys $(INSTALL_HDR_PATH)/arpa
-	$(Q)cp -u $(USER_DIR)/libc/include/arpa/*.h $(INSTALL_HDR_PATH)/arpa/ 2>/dev/null || cp $(USER_DIR)/libc/include/arpa/*.h $(INSTALL_HDR_PATH)/arpa/
-	$(Q)cp -u $(USER_DIR)/libc/include/sys/*.h $(INSTALL_HDR_PATH)/sys/ 2>/dev/null || cp $(USER_DIR)/libc/include/sys/*.h $(INSTALL_HDR_PATH)/sys/
-	$(Q)cp -u $(USER_DIR)/libc/include/*.h $(INSTALL_HDR_PATH)/ 2>/dev/null || cp $(USER_DIR)/libc/include/*.h $(INSTALL_HDR_PATH)/
+	$(Q)rm -f $(INSTALL_HDR_PATH)/*.h $(INSTALL_HDR_PATH)/sys/*.h $(INSTALL_HDR_PATH)/arpa/*.h
+	$(Q)cp $(USER_DIR)/libc/include/arpa/*.h $(INSTALL_HDR_PATH)/arpa/
+	$(Q)cp $(USER_DIR)/libc/include/sys/*.h $(INSTALL_HDR_PATH)/sys/
+	$(Q)cp $(USER_DIR)/libc/include/*.h $(INSTALL_HDR_PATH)/
 	@$(LOG_DONE) "Ring 3 UAPI headers successfully exported to $(INSTALL_HDR_PATH)"
 
 # Canonical root filesystem & disk image rules
@@ -491,7 +497,7 @@ $(FS_ROOT_STAMP): $(USERLAND_SRCS) Cargo.toml $(USER_DIR)/Makefile $(wildcard .c
 	$(Q)mkdir -p $(FS_ROOT)/etc
 	$(Q)mkdir -p $(FS_ROOT)/include/sys
 	$(Q)mkdir -p $(FS_ROOT)/lib
-	$(Q)mkdir -p $(FS_ROOT)/mnt
+	$(Q)mkdir -p $(FS_ROOT)/mnt/ext4
 	$(Q)mkdir -p $(FS_ROOT)/usr/src
 	$(Q)mkdir -p $(FS_ROOT)/tmp
 	$(Q)mkdir -p $(FS_ROOT)/var/log
@@ -593,9 +599,9 @@ test-e2e: preflight-qemu ## Run full dual-architecture QEMU E2E verification sui
 # Code hygiene, formatting and linting
 clean: ## Remove build directory and compiled artifacts across all subsystems
 	@$(LOG_INFO) "Cleaning build artifacts..."
+	$(Q)if [ -d $(USER_DIR)/build ]; then $(MAKE) -C $(USER_DIR) clean V=$(V); fi
 	$(Q)rm -rf $(BUILD_ROOT)
 	$(Q)$(CARGO) clean
-	$(Q)$(MAKE) -C $(USER_DIR) clean BUILD_DIR=$(CURDIR)/$(BUILD_DIR)/userland V=$(V)
 	$(Q)$(MAKE) -C docs clean V=$(V) 2>/dev/null || true
 	$(Q)rm -rf include/generated
 	$(Q)find . -type f \( -name "*~" -o -name "*.swp" -o -name "*.swo" -o -name "*.bak" -o -name "*.tmp" -o -name "*.pyc" \) -delete 2>/dev/null || true
@@ -606,7 +612,7 @@ mrproper distclean: clean ## Restore repository to pristine state including user
 	$(Q)$(MAKE) -C $(USER_DIR) distclean V=$(V) 2>/dev/null || true
 	$(Q)$(MAKE) -C docs distclean V=$(V) 2>/dev/null || true
 	$(Q)rm -f .config .config.old defconfig
-	$(Q)rm -rf include/generated
+	$(Q)rm -rf include/generated include/uapi
 	@$(LOG_DONE) "Repository cleaned to pristine state (.config removed)"
 
 format: preflight-format ## Format Rust workspace and C userland sources
@@ -638,6 +644,10 @@ bloat: $(KERNEL_BIN) ## Compare kernel binary symbol sizes (PREV=<old_bin> CURR=
 	$(Q)python3 scripts/bloat-o-meter $(if $(PREV),$(PREV),$(KERNEL_BIN)) $(if $(CURR),$(CURR),$(KERNEL_BIN))
 
 faddr2line: $(KERNEL_BIN) ## Translate fault address to source location (ADDR=<addr|sym+offset>)
+	@if [ -z "$(ADDR)" ]; then \
+	    $(LOG_ERR) "Missing ADDR parameter. Usage: make faddr2line ADDR=<addr|sym+offset>"; \
+	    exit 1; \
+	fi
 	@$(LOG_INFO) "Symbolizing fault address $(ADDR) ($(ARCH))..."
 	$(Q)python3 scripts/faddr2line $(if $(BIN),$(BIN),$(KERNEL_BIN)) $(ADDR)
 
