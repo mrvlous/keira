@@ -15,11 +15,62 @@
 
 pub mod map {
     use super::super::table::{
-        active_pml4, PAGE_HUGE, PAGE_PRESENT, PAGE_USER, PAGE_WRITABLE, PTE_ADDR_MASK,
-        PTE_ADDR_MASK_2M,
+        active_pml4, PAGE_ACCESSED, PAGE_COW, PAGE_DIRTY, PAGE_HUGE, PAGE_NO_CACHE,
+        PAGE_NO_EXECUTE, PAGE_PRESENT, PAGE_USER, PAGE_WRITABLE, PAGE_WRITE_THROUGH, PTE_ADDR_MASK,
+        PTE_ADDR_MASK_1G, PTE_ADDR_MASK_2M,
     };
     use crate::pmm;
     use keira_arch::cpu::invlpg;
+
+    const HUGE_PAT_BIT: u64 = 1 << 12;
+
+    /// Splits a 1 GiB huge PDPT entry into 512 × 2 MiB huge PD entries inside `pd_frame`.
+    ///
+    /// # Safety
+    /// `pd_frame` must point to a valid, identity-mapped, writable 4 KiB-aligned page table frame.
+    pub unsafe fn split_1g_pdpt_entry(pdpt_entry: u64, pd_frame: u64) {
+        let base = pdpt_entry & PTE_ADDR_MASK_1G;
+        let preserve_flags = pdpt_entry
+            & (PAGE_PRESENT
+                | PAGE_WRITABLE
+                | PAGE_USER
+                | PAGE_WRITE_THROUGH
+                | PAGE_NO_CACHE
+                | PAGE_ACCESSED
+                | PAGE_DIRTY
+                | HUGE_PAT_BIT
+                | PAGE_NO_EXECUTE);
+        let pd = pd_frame as *mut u64;
+        for i in 0..512u64 {
+            *pd.add(i as usize) = (base + (i << 21)) | preserve_flags | PAGE_HUGE;
+        }
+    }
+
+    /// Splits a 2 MiB huge PD entry into 512 × 4 KiB PT entries inside `pt_frame`.
+    ///
+    /// # Safety
+    /// `pt_frame` must point to a valid, identity-mapped, writable 4 KiB-aligned page table frame.
+    pub unsafe fn split_2m_pd_entry(pd_entry: u64, pt_frame: u64) {
+        let base = pd_entry & PTE_ADDR_MASK_2M;
+        let mut leaf_flags = pd_entry
+            & (PAGE_PRESENT
+                | PAGE_WRITABLE
+                | PAGE_USER
+                | PAGE_WRITE_THROUGH
+                | PAGE_NO_CACHE
+                | PAGE_ACCESSED
+                | PAGE_DIRTY
+                | PAGE_COW
+                | PAGE_NO_EXECUTE);
+        if (pd_entry & HUGE_PAT_BIT) != 0 {
+            // 2 MiB PDE encodes PAT in bit 12; 4 KiB PTE encodes PAT in bit 7 (`PAGE_HUGE`).
+            leaf_flags |= PAGE_HUGE;
+        }
+        let pt = pt_frame as *mut u64;
+        for i in 0..512u64 {
+            *pt.add(i as usize) = (base + (i << 12)) | leaf_flags;
+        }
+    }
 
     /// Maps a 4 KiB virtual page to a physical frame in the active address space.
     ///
@@ -41,8 +92,8 @@ pub mod map {
     ///
     /// # Safety
     ///
-    /// When `pml4_phys` is non-zero, it and all traversed intermediate page-table frames (which
-    /// must not be huge pages) as well as newly allocated PMM frames must be valid,
+    /// When `pml4_phys` is non-zero, it and all traversed intermediate page-table frames
+    /// as well as newly allocated PMM frames must be valid,
     /// identity-mapped and uniquely writable for 4096 bytes. Callers must ensure `physical_addr`
     /// and `flags` form a valid mapping and synchronize concurrent edits to `pml4_phys`.
     pub unsafe fn map_page_in_pml4(
@@ -102,6 +153,14 @@ pub mod map {
             *pdpt.add(pdpt_idx) = frame | PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER;
             newly_allocated_pd = Some(frame);
             frame
+        } else if (pd_entry & PAGE_HUGE) != 0 {
+            let frame =
+                pmm::alloc_frame().ok_or("Out of physical memory to split 1GB huge page")?;
+            split_1g_pdpt_entry(pd_entry, frame);
+            let user_bit = (pd_entry | flags) & PAGE_USER;
+            *pdpt.add(pdpt_idx) = frame | PAGE_PRESENT | PAGE_WRITABLE | user_bit;
+            newly_allocated_pd = Some(frame);
+            frame
         } else {
             if (flags & PAGE_USER) != 0 {
                 *pdpt.add(pdpt_idx) |= PAGE_USER;
@@ -119,7 +178,11 @@ pub mod map {
                 }
                 None => {
                     if let Some(pd_frame) = newly_allocated_pd {
-                        *pdpt.add(pdpt_idx) = 0;
+                        if (pd_entry & PAGE_HUGE) != 0 {
+                            *pdpt.add(pdpt_idx) = pd_entry;
+                        } else {
+                            *pdpt.add(pdpt_idx) = 0;
+                        }
                         pmm::free_frame(pd_frame);
                     }
                     if let Some(pdpt_frame) = newly_allocated_pdpt {
@@ -130,6 +193,13 @@ pub mod map {
                 }
             };
             *pd.add(pd_idx) = frame | PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER;
+            frame
+        } else if (pt_entry & PAGE_HUGE) != 0 {
+            let frame =
+                pmm::alloc_frame().ok_or("Out of physical memory to split 2MB huge page")?;
+            split_2m_pd_entry(pt_entry, frame);
+            let user_bit = (pt_entry | flags) & PAGE_USER;
+            *pd.add(pd_idx) = frame | PAGE_PRESENT | PAGE_WRITABLE | user_bit;
             frame
         } else {
             if (flags & PAGE_USER) != 0 {
