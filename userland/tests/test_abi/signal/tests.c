@@ -142,7 +142,8 @@ int run_test_abi_signal(void) {
     } else if (de_child == 0) {
         volatile int num = 100;
         volatile int den = 0;
-        // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): Intentional #DE fault injection inside forked child to test SIGFPE.
+        /* Intentional #DE fault injection inside forked child to test SIGFPE. */
+        // NOLINTNEXTLINE(clang-analyzer-core.DivideZero)
         volatile int res = num / den;
         (void)res;
         exit(0);

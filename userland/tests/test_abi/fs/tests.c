@@ -168,7 +168,8 @@ int run_test_abi_fs(void) {
 
     /* 35. File System & Hardware Storage Cache Synchronization */
     puts("  [TEST] File system and hardware storage cache synchronization...");
-    // NOLINTNEXTLINE(clang-analyzer-unix.StdCLibraryFunctions): Intentional invalid fd (-1) to verify EBADF handling.
+    /* Intentional invalid fd (-1) to verify EBADF error handling. */
+    // NOLINTNEXTLINE(clang-analyzer-unix.StdCLibraryFunctions)
     if (fsync(-1) != -1 || errno != EBADF) {
         printf("  [FAIL] fsync(-1) expected EBADF, got errno=%d\n", errno);
         return 1;

@@ -87,5 +87,5 @@ CONFIG_DISK_SIZE=32
 CONFIG_QEMU_MEM="128M"
 CONFIG_QEMU_CPUS=2
 
-# Build verbosity: set to 1 for full compiler command lines, 0 for concise output.
+# Kernel log verbosity: set to 1 for verbose serial/console diagnostics, 0 for default.
 CONFIG_VERBOSE=0

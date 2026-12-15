@@ -16,11 +16,27 @@
 
 import glob
 import os
+import shutil
 import subprocess
+import tempfile
 import time
 
+from .http_server import KERNEL_VERSION
 from .monitor import QemuMonitor, wait_for_serial
 from .supervisor import verify_all_supervisor_cmds
+
+def _verify_ext4_image(ext4_disk, arch):
+    """Validates an EXT4 disk image on the host using e2fsck."""
+    e2fsck_bin = shutil.which("e2fsck", path=os.environ.get("PATH", "") + ":/sbin:/usr/sbin")
+    if not e2fsck_bin:
+        print(f"  [FAIL] e2fsck binary not found in PATH or /sbin for {arch}")
+        return False
+    fsck = subprocess.run([e2fsck_bin, "-fn", ext4_disk], capture_output=True, text=True, check=False)
+    if fsck.returncode != 0:
+        print(f"  [FAIL] Host e2fsck failed on {arch} ext4.img:\n{fsck.stdout}\n{fsck.stderr}")
+        return False
+    print(f"  [PASS] Host e2fsck -fn validated {arch} ext4.img with 0 errors!")
+    return True
 
 def _test_failed(output):
     """Detect failure markers used by userland test binaries."""
@@ -65,7 +81,7 @@ def verify_bare_iso(arch, screenshots_dir):
     if not isos:
         print(f"[FAIL] Missing bare ISO for {arch}")
         return False
-    sock_path = f"/tmp/e2e_mon_bare_{arch}.sock"
+    sock_path = os.path.join(tempfile.gettempdir(), f"e2e_mon_bare_{arch}.sock")
     qbin = "qemu-system-x86_64" if arch == "x86_64" else "qemu-system-i386"
     proc = _launch_qemu(qbin, isos[-1], sock_path)
 
@@ -77,7 +93,7 @@ def verify_bare_iso(arch, screenshots_dir):
     time.sleep(0.7)
     mon = QemuMonitor(sock_path, screenshots_dir)
     ok_sys, vga_sys = mon.send_cmd_wait(
-        proc, "system -v", marker="Keira Kernel 0.11.0", timeout=6.0, delay=0.4
+        proc, "system -v", marker=f"Keira Kernel {KERNEL_VERSION}", timeout=6.0, delay=0.4
     )
     mon.send_lines(
         proc, "help\nbuddyinfo\ndaemons\nworkqueue -t\nwaitqueue\ndcache\nicache",
@@ -115,9 +131,11 @@ def verify_bare_iso(arch, screenshots_dir):
 def _verify_x86_64_coreutils(proc, mon):
     """Verifies x86_64 coreutils, credentials, file pipelines and procfs."""
     print("  [STEP 1] Coreutils, credentials and procfs utilities...")
-    ok_un, vga_un = mon.send_cmd_wait(proc, "uname -a", marker="0.11.0", timeout=6.0, delay=0.4)
+    ok_un, vga_un = mon.send_cmd_wait(
+        proc, "uname -a", marker=KERNEL_VERSION, timeout=6.0, delay=0.4
+    )
     if not ok_un:
-        print(f"  [FAIL] uname -a 0.11.0 check failed:\n{vga_un}")
+        print(f"  [FAIL] uname -a {KERNEL_VERSION} check failed:\n{vga_un}")
         return False
     for cmd in ("hostname", "id", "whoami", "su 1000"):
         mon.send_cmd_wait(proc, cmd, prompt_prefix="keira:/", timeout=6.0, delay=0.4)
@@ -164,7 +182,7 @@ def _verify_x86_64_coreutils(proc, mon):
     mon.send_cmd_wait(proc, "dmesg | head -n 5", prompt_prefix="keira:/", timeout=5.0, delay=0.35)
     ok_ps, _ = mon.send_cmd_wait(proc, "ps", marker="sh", timeout=5.0, delay=0.35)
     mon.send_cmd_wait(proc, "pmap", prompt_prefix="keira:/", timeout=5.0, delay=0.35)
-    ok_si, _ = mon.send_cmd_wait(proc, "sysinfo", marker="0.11.0", timeout=5.0, delay=0.35)
+    ok_si, _ = mon.send_cmd_wait(proc, "sysinfo", marker=KERNEL_VERSION, timeout=5.0, delay=0.35)
     if not (ok_df and ok_ps and ok_si):
         print(f"  [FAIL] df/ps/sysinfo telemetry failed (df={ok_df} ps={ok_ps} si={ok_si})")
         return False
@@ -290,7 +308,7 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
         return False
     disk = "build/x86/x86_64/disk/disk.img"
     ext4_disk = "build/x86/x86_64/disk/ext4.img"
-    sock = "/tmp/e2e_mon_full_x86_64.sock"
+    sock = os.path.join(tempfile.gettempdir(), "e2e_mon_full_x86_64.sock")
     proc = _launch_qemu("qemu-system-x86_64", isos[-1], sock, disk, ext4_disk)
 
     ok, log = wait_for_serial(proc, "init: executing userspace init binary:", 30.0)
@@ -335,9 +353,9 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
         return False
 
     print("  [STEP 3] Testing native KCC C compiler...")
-    ok_kv, vga_kv = mon.send_cmd_wait(proc, "kcc -v", marker="0.11.0", timeout=6.0)
+    ok_kv, vga_kv = mon.send_cmd_wait(proc, "kcc -v", marker=KERNEL_VERSION, timeout=6.0)
     if not ok_kv:
-        print(f"  [FAIL] kcc -v 0.11.0 check failed:\n{vga_kv}")
+        print(f"  [FAIL] kcc -v {KERNEL_VERSION} check failed:\n{vga_kv}")
         proc.kill()
         mon.close()
         return False
@@ -381,7 +399,7 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
             ok_t, vga_t = mon.send_cmd_wait(
                 proc,
                 tc,
-                marker="Keira Kernel v0.11.0 Production Stability Criteria: 100% MET [OK]",
+                marker=f"Keira Kernel v{KERNEL_VERSION} Production Stability Criteria: 100% MET [OK]",
                 timeout=240.0,
                 delay=2.0,
             )
@@ -399,12 +417,12 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
     ok_scr, vga_scr = mon.send_cmd_wait(
         proc,
         "/bin/sh /etc/test_scripting.sh arg_one",
-        marker="version=0.11.0",
+        marker=f"version={KERNEL_VERSION}",
         timeout=10.0,
         delay=0.7,
     )
     if not ok_scr:
-        print(f"  [FAIL] test_scripting.sh version=0.11.0 check failed:\n{vga_scr}")
+        print(f"  [FAIL] test_scripting.sh version={KERNEL_VERSION} check failed:\n{vga_scr}")
         proc.kill()
         mon.close()
         return False
@@ -439,7 +457,9 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
         mon.close()
         return False
 
-    ok_r64, _ = mon.send_cmd_wait(proc, "run /bin/uname -a", marker="0.11.0", timeout=6.0)
+    ok_r64, _ = mon.send_cmd_wait(
+        proc, "run /bin/uname -a", marker=KERNEL_VERSION, timeout=6.0
+    )
     mon.capture_screenshot("sup_run_bin", "x86_64")
     ok_sh64, _ = mon.send_cmd_wait(proc, "sh", prompt_prefix="keira:/", timeout=6.0, delay=0.6)
     ok_ex64, _ = mon.send_cmd_wait(proc, "exit", marker="ring0@keira:", timeout=5.0, delay=0.6)
@@ -459,11 +479,8 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
         print(f"  [FAIL] x86_64 Ring 0 poweroff message missing:\n{vga_off64}")
         return False
 
-    fsck = subprocess.run(["e2fsck", "-fn", ext4_disk], capture_output=True, text=True, check=False)
-    if fsck.returncode != 0:
-        print(f"  [FAIL] Host e2fsck failed on x86_64 ext4.img:\n{fsck.stdout}\n{fsck.stderr}")
+    if not _verify_ext4_image(ext4_disk, "x86_64"):
         return False
-    print("  [PASS] Host e2fsck -fn validated x86_64 ext4.img with 0 errors!")
     print("[PASS] x86_64 full E2E verification passed!")
     return True
 
@@ -476,7 +493,7 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         return False
     disk = "build/x86/i686/disk/disk.img"
     ext4_disk = "build/x86/i686/disk/ext4.img"
-    sock = "/tmp/e2e_mon_full_i686.sock"
+    sock = os.path.join(tempfile.gettempdir(), "e2e_mon_full_i686.sock")
     proc = _launch_qemu("qemu-system-i386", isos[-1], sock, disk, ext4_disk)
 
     ok, log = wait_for_serial(proc, "init: userspace execution interface ready", 30.0)
@@ -513,7 +530,7 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         ok_u, vga_u = mon.send_cmd_wait(
             proc, uc, timeout=30.0, delay=0.75, prompt_prefix="ring0@keira:"
         )
-        if not ok_u or _test_failed(vga_u) or ("uname" in uc and "0.11.0" not in vga_u):
+        if not ok_u or _test_failed(vga_u) or ("uname" in uc and KERNEL_VERSION not in vga_u):
             print(f"  [FAIL] Command failed on i686: {uc}\n{vga_u}")
             proc.kill()
             mon.close()
@@ -521,7 +538,7 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
     mon.capture_screenshot("user_tests", "i686")
 
     ok_kv32, vga_kv32 = mon.send_cmd_wait(
-        proc, "run /bin/kcc -v", marker="0.11.0", timeout=10.0, delay=0.6
+        proc, "run /bin/kcc -v", marker=KERNEL_VERSION, timeout=10.0, delay=0.6
     )
     ok_kc32, _ = mon.send_cmd_wait(
         proc,
@@ -621,7 +638,7 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
     ok_scr32, vga_scr32 = mon.send_cmd_wait(
         proc,
         "run /bin/sh /etc/test_scripting.sh arg_one",
-        marker="version=0.11.0",
+        marker=f"version={KERNEL_VERSION}",
         timeout=10.0,
         delay=1.2,
     )
@@ -635,7 +652,7 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
     ok_fz32, vga_fz32 = mon.send_cmd_wait(
         proc,
         "run /bin/fuzz_abi",
-        marker="Keira Kernel v0.11.0 Production Stability Criteria: 100% MET [OK]",
+        marker=f"Keira Kernel v{KERNEL_VERSION} Production Stability Criteria: 100% MET [OK]",
         timeout=360.0,
         delay=2.0,
     )
@@ -664,10 +681,7 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         print(f"  [FAIL] i686 Ring 0 poweroff message missing:\n{vga_off32}")
         return False
 
-    fsck = subprocess.run(["e2fsck", "-fn", ext4_disk], capture_output=True, text=True, check=False)
-    if fsck.returncode != 0:
-        print(f"  [FAIL] Host e2fsck failed on i686 ext4.img:\n{fsck.stdout}\n{fsck.stderr}")
+    if not _verify_ext4_image(ext4_disk, "i686"):
         return False
-    print("  [PASS] Host e2fsck -fn validated i686 ext4.img with 0 errors!")
     print("[PASS] i686 full E2E verification passed!")
     return True

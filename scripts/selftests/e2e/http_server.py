@@ -15,8 +15,23 @@
 """Thread-safe local HTTP server serving JSON and binary test payloads."""
 
 import http.server
+import os
+import re
 import socketserver
 import threading
+
+def _read_kernel_version():
+    """Extracts the workspace kernel release version string from Cargo.toml."""
+    try:
+        with open("Cargo.toml", "r", encoding="utf-8") as f:
+            m = re.search(r'^version\s*=\s*"([^"]+)"', f.read(), re.MULTILINE)
+        if m:
+            return m.group(1)
+    except OSError:
+        pass
+    return "0.11.0"
+
+KERNEL_VERSION = _read_kernel_version()
 
 class _MockApiHandler(http.server.SimpleHTTPRequestHandler):
     """Serves deterministic JSON and binary responses for SLIRP network tests."""
@@ -38,7 +53,9 @@ class _MockApiHandler(http.server.SimpleHTTPRequestHandler):
                 "application/json",
             ),
             "/api/version": (
-                b'{"kernel":"keira-monolithic","version":"0.11.0","abi":41}\n',
+                (
+                    f'{{"kernel":"keira-monolithic","version":"{KERNEL_VERSION}","abi":41}}\n'
+                ).encode("utf-8"),
                 "application/json",
             ),
             "/download/sample.txt": (

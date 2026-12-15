@@ -81,7 +81,7 @@ def parse_address_spec(spec):
         return {"type": "direct", "address": addr, "spec": spec}
 
     sym_pattern = re.match(
-        r"^([a-zA-Z0-9_:]+)\+(0x[0-9a-fA-F]+|[0-9]+)(?:/(0x[0-9a-fA-F]+|[0-9]+))?$",
+        r"^([a-zA-Z0-9_:.<>$()-]+)\+(0x[0-9a-fA-F]+|[0-9]+)(?:/(0x[0-9a-fA-F]+|[0-9]+))?$",
         spec,
     )
     if sym_pattern:
@@ -149,7 +149,7 @@ def symbolize(binary_path, spec_str, nm_tool=None, addr2line_tool=None):
     base_addr, sym_size, stype, name = sym_info
     target_addr = base_addr + spec["offset"]
 
-    if spec["size"] and sym_size and spec["size"] != sym_size:
+    if spec["size"] is not None and sym_size and spec["size"] != sym_size:
         msg = (
             f"faddr2line: warning: specified size ({spec['size']}) "
             f"does not match symbol size ({sym_size})"
@@ -164,7 +164,7 @@ def symbolize(binary_path, spec_str, nm_tool=None, addr2line_tool=None):
 
     frames = resolve_address(binary_path, target_addr, addr2line_tool=addr2line_tool)
     header = f"{spec['symbol']}+{hex(spec['offset'])}"
-    if spec["size"]:
+    if spec["size"] is not None:
         header += f"/{hex(spec['size'])}"
     header += f" ({hex(target_addr)}):"
 
@@ -216,7 +216,7 @@ def run_self_tests():
     return 0 if result.wasSuccessful() else 1
 
 def main():
-    if "--test" in sys.argv:
+    if "--test" in sys.argv and "-h" not in sys.argv and "--help" not in sys.argv:
         return run_self_tests()
 
     parser = argparse.ArgumentParser(

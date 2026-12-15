@@ -24,7 +24,7 @@ import sys
 
 def parse_maintainers(file_path="MAINTAINERS"):
     if not os.path.exists(file_path):
-        return []
+        return None
 
     sections = []
     current_title = None
@@ -55,7 +55,8 @@ def find_maintainers(target_path, sections):
         files = [val for key, val in entries if key == "F"]
         for pattern in files:
             norm_pattern = pattern.rstrip("/")
-            norm_target = target_path.lstrip("./").rstrip("/")
+            norm_target = target_path[2:] if target_path.startswith("./") else target_path
+            norm_target = norm_target.rstrip("/")
             if (
                 pattern == "*"
                 or fnmatch.fnmatch(norm_target, norm_pattern)
@@ -66,12 +67,15 @@ def find_maintainers(target_path, sections):
     return matched
 
 def main():
-    if len(sys.argv) < 2:
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
         print("Usage: scripts/get_maintainer.py <file-path>")
-        sys.exit(1)
+        sys.exit(0 if len(sys.argv) >= 2 else 1)
 
     target = sys.argv[1]
     sections = parse_maintainers()
+    if sections is None:
+        print("get_maintainer: MAINTAINERS file not found", file=sys.stderr)
+        sys.exit(1)
     matches = find_maintainers(target, sections)
 
     seen = set()

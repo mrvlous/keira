@@ -18,6 +18,7 @@ import os
 import selectors
 import socket
 import subprocess
+import tempfile
 import time
 
 def load_vga_font(path="crates/io/src/vga/vga_font.bin"):
@@ -115,7 +116,7 @@ class QemuMonitor:
 
     def capture_screenshot(self, name, arch):
         """Captures a QEMU VGA screendump and converts it to PNG."""
-        raw_ppm = f"/tmp/e2e_{arch}_{name}.ppm"
+        raw_ppm = os.path.join(tempfile.gettempdir(), f"e2e_{arch}_{name}.ppm")
         if os.path.exists(raw_ppm):
             os.remove(raw_ppm)
         self._sock.sendall(f'screendump "{raw_ppm}"\n'.encode())
@@ -142,7 +143,7 @@ class QemuMonitor:
 
     def get_vga_text(self):
         """Polls the current VGA framebuffer and returns OCR text."""
-        raw_ppm = "/tmp/e2e_screen_poll.ppm"
+        raw_ppm = os.path.join(tempfile.gettempdir(), "e2e_screen_poll.ppm")
         if os.path.exists(raw_ppm):
             os.remove(raw_ppm)
         self._sock.sendall(f'screendump "{raw_ppm}"\n'.encode())

@@ -22,6 +22,7 @@ P: Moh. Ananda Firmansyah Putra
 M: mrvlous@proton.me
 S: Maintained
 F: arch/
+F: crates/arch/
 F: targets/
 F: docs/arch/
 F: docs/targets/
@@ -54,6 +55,14 @@ M: mrvlous@proton.me
 S: Maintained
 F: docs/
 F: LICENSES/
+
+CORE KERNEL, CRYPTOGRAPHY & RUNTIME BOOTSTRAP
+P: Moh. Ananda Firmansyah Putra
+M: mrvlous@proton.me
+S: Maintained
+F: crates/kernel/
+F: crates/crypto/
+F: crates/security/
 
 INTER-PROCESS COMMUNICATION & IO_URING
 P: Moh. Ananda Firmansyah Putra
