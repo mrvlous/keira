@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * Keira Kernel - Freestanding Canonical Init System (PID 1)
  * Copyright (C) 2026 Moh. Ananda Firmansyah Putra
  *
  * This program is free software; you can redistribute it and/or modify

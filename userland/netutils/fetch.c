@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * Keira Kernel - Freestanding Ring 3 HTTP/HTTPS Fetch Utility (fetch / curl)
  * Copyright (C) 2026 Moh. Ananda Firmansyah Putra
  *
  * This program is free software; you can redistribute it and/or modify
