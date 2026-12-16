@@ -19,10 +19,10 @@ endif
 
 # Toolchain executables & directories
 SPHINXOPTS      ?= -W
-SPHINXBUILD     ?= $(shell [ -x ../.venv/bin/sphinx-build ] && echo "../.venv/bin/sphinx-build" || command -v sphinx-build 2>/dev/null || echo "sphinx-build")
+SPHINXBUILD     ?= $(shell [ -x ../.venv/bin/sphinx-build ] && echo "$(abspath ../.venv/bin/sphinx-build)" || command -v sphinx-build 2>/dev/null || echo "sphinx-build")
 SOURCEDIR       = .
 BUILDDIR        = _build
-PYTHON          ?= $(shell [ -x ../.venv/bin/python ] && echo "../.venv/bin/python" || command -v python3 2>/dev/null || echo "python3")
+PYTHON          ?= $(shell [ -x ../.venv/bin/python ] && echo "$(abspath ../.venv/bin/python)" || command -v python3 2>/dev/null || echo "python3")
 SPHINX_REQ      := sphinx/requirements.txt
 
 # Uniform logging definitions matching kernel master build system
