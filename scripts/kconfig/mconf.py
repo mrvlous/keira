@@ -224,7 +224,7 @@ def main():
         tui = MenuconfigTUI(kconf, ".config")
         curses.wrapper(tui.run)
     except Exception as e:
-        print(f"[ERR] Menuconfig TUI encountered error: {e}")
+        print(f"[ERR]   Menuconfig TUI encountered error: {e}")
         kconf.write_config(".config")
         kconf.write_autoconf("include/generated/autoconf.h")
 

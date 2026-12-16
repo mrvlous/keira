@@ -19,10 +19,10 @@ endif
 
 # Toolchain executables & directories
 SPHINXOPTS      ?= -W
-SPHINXBUILD     ?= $(shell which sphinx-build 2>/dev/null || echo "../.venv/bin/sphinx-build")
+SPHINXBUILD     ?= $(shell [ -x ../.venv/bin/sphinx-build ] && echo "../.venv/bin/sphinx-build" || command -v sphinx-build 2>/dev/null || echo "sphinx-build")
 SOURCEDIR       = .
 BUILDDIR        = _build
-PYTHON          ?= $(shell which python3 2>/dev/null || echo "../.venv/bin/python")
+PYTHON          ?= $(shell [ -x ../.venv/bin/python ] && echo "../.venv/bin/python" || command -v python3 2>/dev/null || echo "python3")
 SPHINX_REQ      := sphinx/requirements.txt
 
 # Uniform logging definitions matching kernel master build system
@@ -40,7 +40,7 @@ help: ## Display available Sphinx documentation build targets
 	@printf "\nKeira Documentation Build System\n\n"
 	@printf "  Usage: make -C docs <target> [SPHINXOPTS=opts] [V=1]\n\n"
 	@printf "  Targets:\n"
-	@grep -E '^[a-zA-Z0-9_ -]+:.*?## .*$$' $(firstword $(MAKEFILE_LIST)) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "    %-20s %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_ -]+:.*?## .*$$' $(firstword $(MAKEFILE_LIST)) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "    %-22s %s\n", $$1, $$2}'
 	@printf "\n"
 
 venv: ## Create virtual environment and install Sphinx dependencies from sphinx/requirements.txt

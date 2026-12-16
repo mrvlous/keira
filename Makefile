@@ -188,7 +188,7 @@ SHELL_CMDS      := system cpu smp memory buddyinfo slabinfo devices drivers \
                    lsmod insmod rmmod modinfo regs irq disk dcache \
                    icache mount pipes daemons sync syslog unwind watchpoint \
                    wipe pidinfo secinfo aslrinfo rnginfo rlimit unixsock vmainfo \
-                   waitqueue workqueue pollinfo selectinfo run sh reset power poweroff \
+                   waitqueue workqueue pollinfo selectinfo run sh reset power \
                    help
 
 # Phony targets declaration
@@ -217,11 +217,11 @@ preflight: ## Validate presence of all essential build, packaging and filesystem
 	    printf "\n"; \
 	    $(LOG_INFO) "Please install missing dependencies using your host package manager:"; \
 	    printf "  Ubuntu / Debian:\n"; \
-	    printf "    sudo apt-get update && sudo apt-get install -y nasm gcc binutils cargo rustc grub-pc-bin grub-common xorriso dosfstools mtools tar coreutils\n\n"; \
+	    printf "    sudo apt-get update && sudo apt-get install -y nasm gcc binutils cargo rustc grub-pc-bin grub-common xorriso dosfstools e2fsprogs mtools tar coreutils python3\n\n"; \
 	    printf "  Arch Linux:\n"; \
-	    printf "    sudo pacman -S --needed nasm gcc binutils rust grub xorriso dosfstools mtools tar coreutils\n\n"; \
+	    printf "    sudo pacman -S --needed nasm gcc binutils rust grub xorriso dosfstools e2fsprogs mtools tar coreutils python\n\n"; \
 	    printf "  Fedora / RHEL:\n"; \
-	    printf "    sudo dnf install -y nasm gcc binutils cargo rustc grub2-tools-extra xorriso dosfstools mtools tar coreutils\n\n"; \
+	    printf "    sudo dnf install -y nasm gcc binutils cargo rustc grub2-tools-extra xorriso dosfstools e2fsprogs mtools tar coreutils python3\n\n"; \
 	    printf "  Rust Nightly (required):\n"; \
 	    printf "    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh && rustup default nightly\n\n"; \
 	    exit 1; \
@@ -382,16 +382,16 @@ user-format: preflight-format ## Format all userland C source and header files
 	$(Q)$(MAKE) -C $(USER_DIR) format V=$(V)
 
 user-lint: preflight-lint ## Perform static analysis on userland C code using clang-tidy
-	$(Q)$(MAKE) -C $(USER_DIR) lint ARCH=$(ARCH) V=$(V)
+	$(Q)$(MAKE) -C $(USER_DIR) lint ARCH=$(ARCH) BUILD_DIR=$(CURDIR)/$(BUILD_DIR)/userland V=$(V)
 
 user-size: ## Display sizes of userland library and compiled executables
-	$(Q)$(MAKE) -C $(USER_DIR) size ARCH=$(ARCH) V=$(V)
+	$(Q)$(MAKE) -C $(USER_DIR) size ARCH=$(ARCH) BUILD_DIR=$(CURDIR)/$(BUILD_DIR)/userland V=$(V)
 
 user-test: ## Verify userland diagnostic and ABI test binaries
-	$(Q)$(MAKE) -C $(USER_DIR) test ARCH=$(ARCH) V=$(V)
+	$(Q)$(MAKE) -C $(USER_DIR) test ARCH=$(ARCH) BUILD_DIR=$(CURDIR)/$(BUILD_DIR)/userland V=$(V)
 
 user-info: ## Display userland architecture and toolchain configuration
-	$(Q)$(MAKE) -C $(USER_DIR) info ARCH=$(ARCH) V=$(V)
+	$(Q)$(MAKE) -C $(USER_DIR) info ARCH=$(ARCH) BUILD_DIR=$(CURDIR)/$(BUILD_DIR)/userland V=$(V)
 
 rust: preflight | dirs ## Build Rust kernel static library
 	@$(LOG_CARGO) "Building Rust kernel ($(ARCH) $(RUST_MODE))..."
@@ -462,10 +462,12 @@ pure_defconfig kernel_defconfig: ## Generate pure freestanding Ring 0 configurat
 
 savedefconfig: ## Save minimal configuration to defconfig
 	$(Q)python3 scripts/kconfig/conf.py --savedefconfig defconfig Kconfig
+	@$(LOG_DONE) "Saved minimal configuration to defconfig"
 
 oldconfig: ## Validate and refresh existing .config
 	$(Q)python3 scripts/kconfig/conf.py --oldconfig Kconfig
 	$(Q)python3 scripts/kconfig/genheader.py .config include/generated/autoconf.h
+	@$(LOG_DONE) "Refreshed configuration (.config)"
 
 INSTALL_HDR_PATH ?= include/uapi
 
@@ -599,20 +601,20 @@ test-e2e: preflight-qemu ## Run full dual-architecture QEMU E2E verification sui
 # Code hygiene, formatting and linting
 clean: ## Remove build directory and compiled artifacts across all subsystems
 	@$(LOG_INFO) "Cleaning build artifacts..."
-	$(Q)if [ -d $(USER_DIR)/build ]; then $(MAKE) -C $(USER_DIR) clean V=$(V); fi
+	$(Q)if [ -d $(USER_DIR)/build ]; then rm -rf $(USER_DIR)/build; fi
 	$(Q)rm -rf $(BUILD_ROOT)
 	$(Q)$(CARGO) clean
 	$(Q)$(MAKE) -C docs clean V=$(V) 2>/dev/null || true
 	$(Q)rm -rf include/generated
+	$(Q)rmdir include 2>/dev/null || true
 	$(Q)find . -type f \( -name "*~" -o -name "*.swp" -o -name "*.swo" -o -name "*.bak" -o -name "*.tmp" -o -name "*.pyc" \) -delete 2>/dev/null || true
 	$(Q)find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 	@$(LOG_DONE) "Clean complete"
 
 mrproper distclean: clean ## Restore repository to pristine state including userland, docs and .config
-	$(Q)$(MAKE) -C $(USER_DIR) distclean V=$(V) 2>/dev/null || true
-	$(Q)$(MAKE) -C docs distclean V=$(V) 2>/dev/null || true
-	$(Q)rm -f .config .config.old defconfig
+	$(Q)rm -f .config .config.old .config.bak .config.tmp .config_test* .tmp_config* defconfig
 	$(Q)rm -rf include/generated include/uapi
+	$(Q)rmdir include 2>/dev/null || true
 	@$(LOG_DONE) "Repository cleaned to pristine state (.config removed)"
 
 format: preflight-format ## Format Rust workspace and C userland sources
@@ -654,7 +656,7 @@ faddr2line: $(KERNEL_BIN) ## Translate fault address to source location (ADDR=<a
 check: ## Verify all required build dependencies are installed
 	@MISSING=0; \
 	for tool in $(ASM) $(CC) $(LD) $(CARGO) rustc $(GRUB_MKRESCUE) xorriso $(QEMU) \
-	            clang-format clang-tidy mkfs.fat mkfs.ext4 mmd mcopy tar dd; do \
+	            clang-format clang-tidy mkfs.fat mkfs.ext4 e2fsck mmd mcopy tar dd python3; do \
 	    display_name=$$(basename "$$tool"); \
 	    if command -v $$tool >/dev/null 2>&1; then \
 	        $(LOG_CHECK) "$$display_name"; \
@@ -671,11 +673,11 @@ check: ## Verify all required build dependencies are installed
 	    printf "\n"; \
 	    $(LOG_INFO) "Install missing dependencies using your host package manager:"; \
 	    printf "  Ubuntu / Debian:\n"; \
-	    printf "    sudo apt-get update && sudo apt-get install -y nasm gcc binutils cargo rustc grub-pc-bin grub-common xorriso qemu-system-x86 clang-format clang-tidy dosfstools e2fsprogs mtools tar coreutils\n\n"; \
+	    printf "    sudo apt-get update && sudo apt-get install -y nasm gcc binutils cargo rustc grub-pc-bin grub-common xorriso qemu-system-x86 clang-format clang-tidy dosfstools e2fsprogs mtools tar coreutils python3\n\n"; \
 	    printf "  Arch Linux:\n"; \
-	    printf "    sudo pacman -S --needed nasm gcc binutils rust grub xorriso qemu-system-x86 qemu-desktop clang dosfstools e2fsprogs mtools tar coreutils\n\n"; \
+	    printf "    sudo pacman -S --needed nasm gcc binutils rust grub xorriso qemu-system-x86 qemu-desktop clang dosfstools e2fsprogs mtools tar coreutils python\n\n"; \
 	    printf "  Fedora / RHEL:\n"; \
-	    printf "    sudo dnf install -y nasm gcc binutils cargo rustc grub2-tools-extra xorriso qemu-system-x86 clang-tools-extra dosfstools e2fsprogs mtools tar coreutils\n\n"; \
+	    printf "    sudo dnf install -y nasm gcc binutils cargo rustc grub2-tools-extra xorriso qemu-system-x86 clang-tools-extra dosfstools e2fsprogs mtools tar coreutils python3\n\n"; \
 	    printf "  Rust Nightly (required):\n"; \
 	    printf "    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh && rustup default nightly\n\n"; \
 	    exit 1; \
@@ -689,10 +691,17 @@ info: ## Display build configuration and toolchain versions
 	@printf "    Name         : $(KERNEL_NAME)\n"
 	@printf "    Binary       : $(KERNEL_BIN)\n"
 	@printf "    Symbol Map   : $(SYSTEM_MAP)\n"
+ifeq ($(USERLAND),0)
+	@printf "    Initramfs    : disabled (USERLAND=0)\n"
+	@printf "    ISO          : $(KERNEL_ISO)\n"
+	@printf "    Disk Image   : disabled (USERLAND=0)\n"
+	@printf "    EXT4 Image   : disabled (USERLAND=0)\n"
+else
 	@printf "    Initramfs    : $(INITRD_IMG)\n"
 	@printf "    ISO          : $(KERNEL_ISO)\n"
 	@printf "    Disk Image   : $(DISK_IMG) ($(DISK_SIZE)MB FAT16)\n"
 	@printf "    EXT4 Image   : $(EXT4_IMG) (16MB EXT4)\n"
+endif
 	@printf "    Userland     : $(USERLAND) (0=disabled, 1=enabled)\n\n"
 	@printf "  Toolchain\n"
 	@printf "    NASM         : $(shell $(ASM) --version 2>/dev/null | head -1 || echo 'not found')\n"
@@ -715,7 +724,7 @@ help: ## Display all available Makefile targets
 	@printf "\nKeira Kernel Build System  v$(VERSION) ($(ARCH))\n\n"
 	@printf "  Usage: make <target> [ARCH=x86_64|i686] [USERLAND=0|1] [V=1] [DISK_SIZE=N] [QEMU_MEM=NM]\n\n"
 	@printf "  Build Targets:\n"
-	@grep -E '^[a-zA-Z0-9_ -]+:.*?## .*$$' Makefile | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "    %-20s %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_ -]+:.*?## .*$$' Makefile | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "    %-32s %s\n", $$1, $$2}'
 	@printf "\n  Variables:\n"
 	@printf "    ARCH=x86_64|i686     Target architecture (default: x86_64)\n"
 	@printf "    USERLAND=0|1         Enable or disable userland compilation (default: 1)\n"

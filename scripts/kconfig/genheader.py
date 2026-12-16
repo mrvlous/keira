@@ -32,7 +32,7 @@ def main():
     header_path = sys.argv[2]
 
     if not os.path.exists(config_path):
-        print(f"[ERR] Config file not found: {config_path}")
+        print(f"[ERR]   Config file not found: {config_path}")
         sys.exit(1)
 
     os.makedirs(os.path.dirname(header_path), exist_ok=True)
