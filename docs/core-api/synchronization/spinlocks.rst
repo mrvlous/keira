@@ -1,49 +1,49 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-Ticket Spinlocks & Interrupt-Safe Synchronization
-=================================================
+Spinlocks & Interrupt-Safe Synchronization
+==========================================
 
 Subsystem Architecture
 ----------------------
 
-Low-level concurrency in Keira is coordinated using fair ticket spinlocks, interrupt-safe mutex wrappers and Epoch-Based Reclamation (EBR) implemented in ``crates/core/src/sync/``:
+Low-level concurrency in Keira is coordinated using atomic spinlocks, interrupt-safe lock wrappers and Epoch-Based Reclamation (EBR) implemented in ``crates/core/src/sync/``:
 
 Synchronization Primitives
 --------------------------
 
-1. **Fair Ticket Spinlocks (``TicketSpinlock``)**:
-   Employs atomic fetch-and-add ticket distribution across modern multi-core SMP processors. Each CPU acquires an incremented serving ticket and spins until the current serving counter equals its assigned ticket, guaranteeing FIFO lock acquisition order and eliminating thread starvation under heavy contention.
+1. **Spinlock (``SpinLock``)**:
+   Uses an atomic ``AtomicBool`` with ``compare_exchange_weak`` (acquire/release memory ordering) and ``core::hint::spin_loop()`` (``PAUSE`` on x86/x86_64) to minimize cache bus contention across SMP cores.
 
-2. **Raw Spinlocks (``RawSpinlock``)**:
-   Provides a low-overhead atomic test-and-set spinlock with exponential backoff and CPU pause instructions (``PAUSE`` on x86/x86_64), mitigating cache bus thrashing across multi-socket systems.
+2. **Interrupt-Safe Spinlock (``IrqSpinLock`` / ``IrqSpinLockGuard``)**:
+   Saves ``RFLAGS``/``EFLAGS`` and disables local processor interrupts (``cli``) before acquiring the inner ``SpinLock``, restoring prior interrupt state when the RAII guard drops. This prevents deadlocks when an interrupt handler touches a lock already held on the same CPU core.
 
-3. **Interrupt-Safe Locks (``IrqMutex`` / ``IrqSpinlock``)**:
-   Automatically disables interrupts on the local processor core before acquiring the spinlock and restores previous interrupt flags upon release. This prevents deadlocks that arise when an interrupt handler attempts to acquire a spinlock already held by the interrupted thread on the same CPU core.
-
-4. **SpinMutex RAII Abstraction**:
-   Wraps protected inner data inside a safe Rust RAII guard (``SpinLockGuard``), ensuring locks are released unconditionally when guards exit scope.
+3. **Data-Owning Mutex Wrappers (``SpinMutex<T>`` / ``IrqMutex<T>``)**:
+   Wrap protected inner data inside safe Rust RAII guards (``SpinMutexGuard`` and ``IrqMutexGuard``), guaranteeing mutual exclusion and unconditional lock release on scope exit.
 
 Lock Ordering & Deadlock Prevention
 -----------------------------------
 
-To systematically prevent deadlock cycles in multi-core SMP environments, Keira enforces strict compile-time and runtime lock ranking:
+To systematically prevent deadlock cycles in multi-core SMP environments, Keira defines hierarchical acquisition ranks in ``crates/core/src/sync/ordering.rs``:
 
 .. list-table::
    :header-rows: 1
-   :widths: 20 20 60
+   :widths: 24 16 60
 
    * - Lock Rank
-     - Precedence
+     - Value
      - Protected Subsystem
-   * - ``LockRank::Memory``
-     - 10
-     - Physical frame allocator, buddy allocator and slab freelists
+   * - ``LockRank::None``
+     - 0
+     - Unranked lock without hierarchy constraints
+   * - ``LockRank::Pmm``
+     - 1
+     - Physical Memory Manager (PMM) allocation locks
+   * - ``LockRank::Heap``
+     - 2
+     - Kernel heap allocator locks
    * - ``LockRank::Scheduler``
-     - 20
-     - Task control blocks, runqueues and waitqueues
+     - 3
+     - Task scheduler and runqueue locks
    * - ``LockRank::Vfs``
-     - 30
-     - Inode table, directory cache and mount trees
-   * - ``LockRank::Driver``
-     - 40
-     - Hardware device registers, DMA rings and transmit queues
+     - 4
+     - Virtual File System (VFS) and inode locks

@@ -3,19 +3,17 @@
 Mutual Exclusion Primitives & Futex Engine
 ==========================================
 
-Kernel Sleepable Mutexes & Userspace Futexes
---------------------------------------------
+Kernel Mutex Wrappers & Userspace Futexes
+-----------------------------------------
 
-Keira provides two complementary mutual exclusion paradigms: in-kernel sleepable mutexes for Ring 0 threads and fast userspace mutexes (futexes) for Ring 3 tasks:
+Keira provides two complementary mutual exclusion paradigms: spinning RAII mutex wrappers (``SpinMutex<T>`` and ``IrqMutex<T>``) in ``crates/core/src/sync/mutex.rs`` for Ring 0 kernel state and fast userspace mutexes (futexes) for Ring 3 tasks:
 
-Kernel Sleepable Mutex Architecture
------------------------------------
+Ring 0 Mutex Wrappers
+---------------------
 
-Unlike busy-waiting spinlocks, kernel sleepable mutexes allow the calling thread to yield the processor when contention occurs:
-
-1. **Fast-Path Atomic Acquisition**: An uncontended lock is acquired with a single atomic compare-and-swap (CAS) instruction without descheduling or invoking the scheduler.
-2. **Slow-Path Sleep Descheduling**: When contention is detected, the current task attaches itself to the mutex wait queue, transitions to ``TaskState::Blocked`` and invokes the scheduler to yield the CPU core to other runnable threads.
-3. **Priority Inversion Protection**: Implements basic priority inheritance to ensure high-priority threads waiting on a mutex boost the execution priority of the lock holder until release.
+1. **``SpinMutex<T>``**: Wraps protected shared state with a ``SpinLock`` and returns a ``SpinMutexGuard<'_, T>`` that unlocks automatically on drop.
+2. **``IrqMutex<T>``**: Saves local CPU interrupt flags (``cli``/``popf``) around the inner ``IrqSpinLock``, preventing single-CPU IRQ re-entrancy deadlocks.
+3. **Contention Policy**: Both wrappers busy-wait using ``core::hint::spin_loop()`` without yielding the scheduler or sleeping. For sleepable kernel synchronization, drivers and subsystems use ``WaitQueueHead`` in ``crates/task/src/wait/``.
 
 Fast Userspace Mutex (Futex) Engine
 -----------------------------------
