@@ -24,6 +24,9 @@ In accordance with pure kernel design and UNIX standards, process enumeration is
    * - Option
      - Long Option
      - Description
+   * - ``-a``
+     - ``--all``
+     - Display all active process threads
    * - ``-h``
      - ``--help``
      - Displays usage summary and exits with status 0

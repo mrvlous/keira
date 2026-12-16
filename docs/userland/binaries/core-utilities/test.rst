@@ -54,7 +54,7 @@ String Operators
      - True if string length is zero
    * - ``-n STRING``
      - True if string length is non-zero
-   * - ``STR1 = STR2``
+   * - ``STR1 = STR2`` / ``STR1 == STR2``
      - True if strings are identical
    * - ``STR1 != STR2``
      - True if strings are not identical

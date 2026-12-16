@@ -8,7 +8,7 @@ The ``test_select`` executable (``/bin/test_select``) is a freestanding Ring 3 t
 1. Architectural Purpose
 ========================
 
-In accordance with UNIX purity and the Keira v0.8.0 milestone roadmap, synchronous select multiplexing verification is implemented as a freestanding unprivileged Ring 3 binary:
+In accordance with UNIX purity in Keira ``v0.11.0`` (introduced in ``v0.8.0``), synchronous select multiplexing verification is implemented as a freestanding unprivileged Ring 3 binary:
 
 1. **Ring 3 Privilege Isolation**: Executes entirely in unprivileged Ring 3, invoking Syscall 107 (``SYS_SELECT``) through the libc wrapper ``select()``.
 2. **Bitmask Manipulation Verification**: Validates canonical ``fd_set`` bitmask operations (``FD_ZERO``, ``FD_SET``, ``FD_CLR``, ``FD_ISSET``) across read, write and exception descriptor sets.

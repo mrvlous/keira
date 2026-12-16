@@ -13,6 +13,11 @@ Telemetry Information Categories
 
 * **Kernel Release & Identity**: Kernel release name, semantic version, target architecture (``i686`` or ``x86_64``) and build timestamp.
 * **CPU Topology & Capabilities**: Detected processor model, CPU core count, clock frequency and instruction set extensions (e.g. SSE, AVX, TSC).
-* **Physical & Virtual Memory**: Total installed physical RAM, free memory, kernel heap allocation, slab cache pages and swap usage.
+* **Physical & Virtual Memory**: Total installed physical RAM, free memory, kernel heap allocation and slab cache pages.
 * **Storage & Filesystem Volumes**: Detected storage controllers (IDE, AHCI SATA, NVMe), active partition mount points and filesystem free space.
 * **System Uptime & Scheduler Metrics**: Monotonic uptime retrieved from HPET timer ticks, context switch counters and active task counts.
+
+Command-Line Options
+--------------------
+
+* ``-h, --help``: Display usage summary and exit cleanly with status 0.

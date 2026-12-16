@@ -8,7 +8,7 @@ The ``test_poll`` executable (``/bin/test_poll``) is a freestanding Ring 3 test 
 1. Architectural Purpose
 ========================
 
-In accordance with UNIX purity and the Keira v0.8.0 milestone roadmap, synchronous multiplexing verification is implemented as a freestanding unprivileged Ring 3 binary:
+In accordance with UNIX purity in Keira ``v0.11.0`` (introduced in ``v0.8.0``), synchronous multiplexing verification is implemented as a freestanding unprivileged Ring 3 binary:
 
 1. **Ring 3 Privilege Isolation**: Executes entirely in unprivileged Ring 3, invoking Syscall 106 (``SYS_POLL``) through the libc wrapper ``poll()``.
 2. **Readiness State Machine Verification**: Tests edge-triggered and level-triggered transitions across ``POLLIN``, ``POLLOUT``, ``POLLHUP`` and ``POLLNVAL``.

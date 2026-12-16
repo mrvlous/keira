@@ -10,7 +10,7 @@ Synopsis
 
 .. code-block:: text
 
-   insmod <module_name> [size]
+   insmod <module_file.ko | module_name> [size]
    insmod -h | --help
 
 Options

@@ -25,6 +25,9 @@ Filesystem telemetry is accessed from userspace without embedding complex format
      - Long Option
      - Description
    * - ``-h``
+     - ``--human-readable``
+     - Prints filesystem usage table in default readable columns
+   * - None
      - ``--help``
      - Displays usage summary and exits with status 0
 

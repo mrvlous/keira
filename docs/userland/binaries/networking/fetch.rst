@@ -8,7 +8,7 @@ The ``fetch`` executable (``/bin/fetch`` and symbolic alias ``/bin/curl``) is a 
 1. Architectural Purpose
 ========================
 
-In accordance with UNIX purity and the Keira v0.8.0 pure kernel slimming roadmap, high-level network client operations are decoupled from the Ring 0 supervisor console and implemented as freestanding unprivileged Ring 3 binaries:
+In accordance with UNIX purity in Keira ``v0.11.0`` (introduced in ``v0.8.0``), high-level network client operations are decoupled from the Ring 0 supervisor console and implemented as freestanding unprivileged Ring 3 binaries:
 
 1. **Ring 3 Privilege Isolation**: Executes entirely in unprivileged Ring 3, requesting network resources exclusively through the kernel POSIX socket system call boundary.
 2. **Real-Time Chunk Streaming**: Streams incoming HTTP response segments directly to standard output as network frames arrive without intermediate buffering or data dumping.

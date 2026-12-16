@@ -29,7 +29,7 @@ Routing table telemetry in the Keira pure kernel follows UNIX/Linux architectura
      - Long Option
      - Description
    * - ``-n``
-     - None
+     - ``--numeric``
      - Displays numerical addresses instead of trying to resolve names (default)
    * - ``-h``
      - ``--help``

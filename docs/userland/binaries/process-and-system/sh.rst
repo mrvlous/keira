@@ -13,7 +13,7 @@ Keira establishes a clear architectural boundary between kernel-space supervisor
 1. **Ring 3 Privilege Isolation**: Runs entirely in unprivileged Ring 3 with memory paging and system call vector protections, preventing userspace crashes from compromising kernel stability.
 2. **POSIX Process Control**: Dispatches executable programs using canonical ``fork()``, ``execve()`` and ``waitpid()`` system calls rather than supervisor-level kernel execution routines.
 3. **$PATH Binary Resolution**: Automatically resolves command names without explicit directory paths by searching ``/bin/<cmd>`` and ``/bin/<cmd>.sh`` via the POSIX ``access()`` system call.
-4. **Interactive & Non-Interactive Modes**: Provides both an interactive REPL (``keira:<path>$`` ) as the primary user shell upon system boot and non-interactive command string execution via the ``-c`` flag.
+4. **Interactive & Non-Interactive Modes**: Provides both an interactive REPL (``keira:<path>#`` for UID 0, ``keira:<path>$`` for non-root UIDs) as the primary user shell upon system boot and non-interactive command string execution via the ``-c`` flag.
 5. **Pipelines & Redirection**: Streams standard input and output between processes and files using kernel pipes (``sys_pipe``) and descriptor duplication (``sys_dup2``).
 
 2. Built-in Commands
@@ -288,8 +288,7 @@ Users can invoke ``sh`` directly from the supervisor prompt to enter ``/bin/sh``
    Keira Standalone Userspace Shell (sh v0.11.0)
 
    # Direct shebang script execution:
-   keira:/$ /etc/init.sh
-   Executing script: /etc/init.sh
+   keira:/# /etc/init.sh
    [KFS] Initializing userland system environment...
    /
    Keira Kernel Ring 3 System Information:
