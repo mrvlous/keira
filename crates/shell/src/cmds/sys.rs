@@ -2851,7 +2851,7 @@ pub mod info {
 
                 if args.has_flag('s', "summary") {
                     vga::set_color(vga::Color::White, vga::Color::Black);
-                    vga::print_str("Keira v");
+                    vga::print_str("Keira Kernel v");
                     vga::print_str(env!("CARGO_PKG_VERSION"));
                     vga::print_str(" | ");
                     vga::print_str(ARCH_NAME);
