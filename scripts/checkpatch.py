@@ -57,7 +57,7 @@ IGNORED_EXTENSIONS = (
     ".lock",
     ".pyc",
 )
-SPDX_REQUIRED_EXTENSIONS = (".rs", ".c", ".h", ".asm", ".py", ".sh")
+SPDX_REQUIRED_EXTENSIONS = (".rs", ".c", ".h", ".asm", ".inc", ".py", ".sh")
 PROSE_EXTENSIONS = (".rst", ".md", ".txt")
 
 def check_file(file_path):
@@ -79,7 +79,7 @@ def check_file(file_path):
 
     for idx, line in enumerate(lines, 1):
         raw = line.rstrip("\r\n")
-        if line.endswith((" \n", "\t\n")):
+        if raw != raw.rstrip(" \t"):
             issues.append(f"Line {idx}: Trailing whitespace detected")
 
         if ext in PROSE_EXTENSIONS or line.strip().startswith(("//", "/*", "*", "#")):
@@ -241,6 +241,17 @@ def install_commit_msg_hook():
     hook_script = (
         "#!/bin/sh\n"
         "# SPDX-License-Identifier: GPL-2.0-only\n"
+        "#\n"
+        "# Copyright (C) 2026 Moh. Ananda Firmansyah Putra\n"
+        "#\n"
+        "# This program is free software; you can redistribute it and/or modify\n"
+        "# it under the terms of the GNU General Public License as published by\n"
+        "# the Free Software Foundation; version 2 of the License.\n"
+        "#\n"
+        "# This program is distributed in the hope that it will be useful,\n"
+        "# but WITHOUT ANY WARRANTY; without even the implied warranty of\n"
+        "# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the\n"
+        "# GNU General Public License for more details.\n"
         "set -eu\n"
         'ROOT_DIR=$(git rev-parse --show-toplevel)\n'
         'exec python3 "$ROOT_DIR/scripts/checkpatch.py" --commit-msg "$1"\n'
