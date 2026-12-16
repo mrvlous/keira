@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
 #
-# Architecture-Specific QEMU E2E Verification Suites
 # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
 #
 # This program is free software; you can redistribute it and/or modify
@@ -31,7 +30,9 @@ def _verify_ext4_image(ext4_disk, arch):
     if not e2fsck_bin:
         print(f"  [FAIL] e2fsck binary not found in PATH or /sbin for {arch}")
         return False
-    fsck = subprocess.run([e2fsck_bin, "-fn", ext4_disk], capture_output=True, text=True, check=False)
+    fsck = subprocess.run(
+        [e2fsck_bin, "-fn", ext4_disk], capture_output=True, text=True, check=False
+    )
     if fsck.returncode != 0:
         print(f"  [FAIL] Host e2fsck failed on {arch} ext4.img:\n{fsck.stdout}\n{fsck.stderr}")
         return False
@@ -399,7 +400,9 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
             ok_t, vga_t = mon.send_cmd_wait(
                 proc,
                 tc,
-                marker=f"Keira Kernel v{KERNEL_VERSION} Production Stability Criteria: 100% MET [OK]",
+                marker=(
+                    f"Keira Kernel v{KERNEL_VERSION} Production Stability Criteria: 100% MET [OK]"
+                ),
                 timeout=240.0,
                 delay=2.0,
             )

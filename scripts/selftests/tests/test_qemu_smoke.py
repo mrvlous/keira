@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
 #
-# Unit Tests for Automated QEMU Boot Smoke-Test Runner
 # Copyright (C) 2026 Verdyan Arda
 #
 # This program is free software; you can redistribute it and/or modify

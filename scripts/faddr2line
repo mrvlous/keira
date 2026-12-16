@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 #
-# Keira Kernel - Fault Address and Stack Frame Symbolizer
 # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
 #
 # This program is free software; you can redistribute it and/or modify
@@ -12,9 +11,8 @@
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 # GNU General Public License for more details.
-#
-# Translates raw CPU addresses and symbol+offset expressions to source code locations.
-# Modeled after Linux kernel scripts/faddr2line.
+
+"""Fault address and stack frame symbolizer modeled after Linux faddr2line."""
 
 import argparse
 import os

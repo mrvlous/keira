@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
 #
-# Unit Tests for Keira QEMU E2E Verification Suite
 # Copyright (C) 2026 Moh. Ananda Firmansyah Putra
 #
 # This program is free software; you can redistribute it and/or modify
