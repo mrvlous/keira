@@ -98,6 +98,11 @@ Python & Shell Scripts (.py, .sh):
    # This program is free software; you can redistribute it and/or modify
    # it under the terms of the GNU General Public License as published by
    # the Free Software Foundation; version 2 of the License.
+   #
+   # This program is distributed in the hope that it will be useful,
+   # but WITHOUT ANY WARRANTY; without even the implied warranty of
+   # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   # GNU General Public License for more details.
 
 Build Manifests, Kconfig & Config Files (Makefile, Kconfig*, Kbuild*, *.toml, *_defconfig, .*):
 -----------------------------------------------------------------------------------------------
@@ -161,7 +166,7 @@ Documentation (.rst, .md):
         #endif /* _KEIRA_HEADERNAME_H */
 
    - Compile all freestanding C sources cleanly under ``-Wall -Wextra -Werror``.
-   - Run ``clang-format`` and ``clang-tidy --warnings-as-errors='clang-analyzer-*'`` (enforced via ``make format`` and ``make lint``). Negative boundary tests that intentionally pass fault addresses or zero divisors must pair a local ``NOLINTNEXTLINE(...)`` annotation with an inline rationale comment.
+   - Run ``clang-format`` and ``clang-tidy --warnings-as-errors='clang-analyzer-*'`` (enforced via ``make format`` and ``make lint``). Negative boundary tests that intentionally pass fault addresses or zero divisors must place a rationale comment on the line above ``// NOLINTNEXTLINE(...)``.
 
 2. **Low-Level Assembly (``arch/x86/``)**:
 
@@ -228,8 +233,9 @@ The root ``.editorconfig`` file serves as the single source of truth for text ed
    - **Rust (``*.rs``)**: 4 spaces, UTF-8, LF line endings.
    - **C & Headers (``*.c``, ``*.h``)**: 4 spaces, UTF-8, LF line endings.
    - **Python (``*.py``)**: 4 spaces, UTF-8, LF line endings.
+   - **Makefiles (``Makefile``, ``**/Makefile``)**: 8-column hardware tabs, UTF-8, LF line endings.
    - **Kconfig & Kbuild (``Kconfig*``, ``Kbuild*``)**: 8-column hardware tabs, UTF-8, LF line endings.
-   - **Configuration Files (``*defconfig``, ``*.ini``, ``*.cfg``, ``.pylintrc``)**: 4 spaces, UTF-8, LF line endings.
+   - **Configuration Files (``*defconfig``, ``.example.config``, ``.config``, ``*.ini``, ``*.cfg``, ``.pylintrc``)**: 4 spaces, UTF-8, LF line endings.
    - **Documentation (``*.rst``, ``*.md``)**: 4 spaces, trim trailing whitespace, UTF-8, LF line endings.
    - **Workflows (``*.yaml``, ``*.yml``)**: 2 spaces, UTF-8, LF line endings.
 
