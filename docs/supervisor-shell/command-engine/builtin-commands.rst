@@ -25,9 +25,9 @@ Command Reference
      - Display binary buddy allocator free page fragmentation by order (alias: ``buddy``)
      - ``-z, --zone <name>``: Filter by zone ``-v, --verbose``: Chunk sizes and capacities ``-h, --help``: Usage info
    * - ``cpu``
-     - ``cpu``
+     - ``cpu [-f|-r|-s]``
      - Display processor model, feature flags, APIC clock, context switches and ticks
-     - ``-h, --help``
+     - ``-f, --features``: CPUID features ``-r, --raw``: Raw vendor/stepping ``-s, --summary``: Compact view ``-h, --help``: Usage info
    * - ``dcache``
      - ``dcache [-c]``
      - Display VFS dentry cache lookup metrics, positive/negative hits and capacity
@@ -69,21 +69,21 @@ Command Reference
      - List active loaded kernel modules, text sizes, reference counts and memory addresses
      - ``-h, --help``
    * - ``memory``
-     - ``memory [-t|-p|-c|-l|-z]``
+     - ``memory [-m|-k|-b|-s|-t|-p|-c|-l|-z]``
      - Display physical memory (PMM) frames, zones, kernel heap and Copy-On-Write statistics (alias: ``mem``)
-     - ``-z, --zone``: Zone watermarks ``-c, --cow``: Copy-On-Write sharing and fault metrics ``-p, --paging``: Paging, COW and #PF telemetry ``-l, --slab``: Magazine slab cache stats ``-t, --test``: Heap stress test ``-h, --help``: Usage info
+     - ``-m, --mega``: MiB output ``-k, --kilo``: KiB output ``-b, --bytes``: Bytes output ``-s, --summary``: Summary ``-z, --zone``: Zone watermarks ``-c, --cow``: CoW metrics ``-p, --paging``: Paging & #PF telemetry ``-l, --slab``: Slab stats ``-t, --test``: Heap test ``-h, --help``: Usage info
    * - ``modinfo``
      - ``modinfo <name>``
      - Inspect metadata, state, size and virtual address bindings for a loaded kernel module
      - ``-h, --help``
    * - ``mount``
-     - ``mount``
-     - Display Virtual Filesystem mount table, filesystem types and root bindings
-     - ``-h, --help``
+     - ``mount [-t fstype] [device] [target]``
+     - Display Virtual Filesystem mount table or mount filesystems cleanly
+     - ``-t, --type``: Specify filesystem type (``fat``, ``proc``, ``dev``, ``tmpfs``, ``ext4``) ``-h, --help``: Usage info
    * - ``pidinfo``
-     - ``pidinfo``
+     - ``pidinfo [pid]``
      - Display process hierarchy, task states, scheduling metrics and PID table (alias: ``procs``)
-     - ``-h, --help``
+     - ``-h, --help``: Usage info
    * - ``pipes``
      - ``pipes``
      - Display anonymous pipe buffer queues, active reader/writer counts and throughput metrics
@@ -93,9 +93,9 @@ Command Reference
      - Display live I/O multiplexing poll descriptor tables and event telemetry (alias: ``poll``)
      - ``-h, --help``
    * - ``power``
-     - ``power [status|shutdown]``
-     - Query ACPI S0-S5 states, motherboard MADT topology or soft-off power down (aliases: ``poweroff``, ``shutdown``)
-     - ``-h, --help``
+     - ``power [status|acpi|shutdown|reboot]``
+     - Query ACPI S0-S5 states, motherboard MADT topology or trigger power off/reboot (aliases: ``poweroff``, ``shutdown``)
+     - ``-h, --help``: Usage info (note: ``poweroff``/``shutdown`` take ``-h`` only and power down directly)
    * - ``regs``
      - ``regs``
      - Display CPU control registers (CR0-CR4) and execution flags
@@ -119,7 +119,7 @@ Command Reference
    * - ``run``
      - ``run <path> [args...]``
      - Load and execute a Ring 3 ELF binary or shell script from the filesystem
-     - None
+     - ``-h, --help``: Usage info
    * - ``secinfo``
      - ``secinfo [-v]``
      - Display hardware exploit mitigations, memory boundary protections and #PF telemetry (alias: ``mitigations``)
@@ -146,16 +146,16 @@ Command Reference
      - ``-h, --help``
    * - ``syslog``
      - ``syslog [-c]``
-     - Display live kernel diagnostic ring buffer records
+     - Display live kernel diagnostic ring buffer records (alias: ``dmesg``)
      - ``-c, --clear``: Clear ring buffer ``-h, --help``: Usage info
    * - ``system``
-     - ``system``
+     - ``system [-v|-u|-s]``
      - Print kernel version, architecture, compiler target and build info
-     - ``-h, --help``
+     - ``-v, --version``: Version info ``-u, --uptime``: Monotonic uptime ``-s, --summary``: One-line summary ``-h, --help``: Usage info
    * - ``unixsock``
-     - ``unixsock``
+     - ``unixsock [-v]``
      - Display UNIX domain socket endpoints, backlog queues and bound path hierarchy (alias: ``unix``)
-     - ``-h, --help``
+     - ``-v, --verbose``: Detailed endpoint telemetry ``-h, --help``: Usage info
    * - ``unwind``
      - ``unwind``
      - Display stack frame trace and symbol unwind diagnostic test
@@ -169,9 +169,9 @@ Command Reference
      - Display kernel wait queues and condition sleep synchronization metrics (alias: ``wq``)
      - ``-v, --verbose``: Show waiting task PIDs per queue ``-h, --help``: Usage info
    * - ``watchpoint``
-     - ``watchpoint``
-     - Inspect hardware debug registers (DR0-DR3) and watchpoint traps
-     - ``-h, --help``
+     - ``watchpoint [list | set <slot> <addr> [w|rw|x] [1|2|4|8] | clear <slot>]``
+     - Inspect and configure hardware debug registers (DR0-DR3) and watchpoint traps
+     - ``list``, ``set``, ``clear``, ``-h, --help``: Usage info
    * - ``wipe``
      - ``wipe``
      - Clear and reset the VGA text console display buffer
