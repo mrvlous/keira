@@ -29,9 +29,9 @@ After ``exception_common`` executes ``pushad``, the stack frame passed to ``exce
 
 External hardware interrupts and inter-processor interrupts (IPIs) are dispatched through dedicated assembly entry points:
 
-* ``isr32`` (PIT / Timer IRQ 0): Invokes ``isr_handler(32)``, ``pit_handler()`` and ``schedule_tick(esp)`` to perform preemptive task switching.
-* ``isr33`` (PS/2 Keyboard IRQ 1): Invokes ``isr_handler(33)`` and ``keyboard_handler()``.
-* ``isr44`` (PS/2 Mouse IRQ 12): Invokes ``isr_handler(44)`` and ``mouse_handler()``.
+* ``isr32`` (PIT / Timer IRQ 0): Invokes ``pit_handler()`` and ``schedule_tick(esp)`` to perform preemptive task switching.
+* ``isr33`` (PS/2 Keyboard IRQ 1): Invokes ``keyboard_handler()`` directly.
+* ``isr44`` (PS/2 Mouse IRQ 12): Invokes ``mouse_handler()`` directly.
 * ``isr_tlb_shootdown`` (``VECTOR_TLB_SHOOTDOWN = 0xFD``): Invokes ``tlb_shootdown_handler()`` for SMP TLB invalidation.
 * ``isr_reschedule`` (``VECTOR_RESCHEDULE = 0xFE``): Invokes ``reschedule_ipi_handler()`` for SMP scheduler wakeup.
 

@@ -12,10 +12,10 @@ During early architecture initialization, the following Model-Specific Registers
 
 * **``IA32_EFER`` (``0xC0000080``)**: Sets bit 0 (``SCE`` - System Call Enable).
 * **``IA32_STAR`` (``0xC0000081``)**:
-  * Bits ``47:32``: Kernel Code/Data Selectors (``0x08`` / ``0x10``).
-  * Bits ``63:48``: User Code/Data Selectors (``0x18`` / ``0x20``).
-* **``IA32_LSTAR`` (``0xC0000082``)**: Target 64-bit linear RIP for the kernel entry routine ``syscall_entry``.
-* **``IA32_FMASK`` (``0xC0000084``)**: Mask applied to ``RFLAGS`` upon entry (clears ``IF``, ``TF`` and ``DF``).
+  * Bits ``47:32``: Kernel CS/SS Base (``0x0008`` -> CS ``0x08``, SS ``0x10``).
+  * Bits ``63:48``: User Base Selector (``0x0018`` -> ``sysretq`` computes SS ``0x18 + 8 = 0x23``, CS ``0x18 + 16 = 0x2B``).
+* **``IA32_LSTAR`` (``0xC0000082``)**: Target 64-bit linear RIP for the kernel entry routine ``syscall_handler_asm``.
+* **``IA32_FMASK`` (``0xC0000084``)**: Mask ``0x00000300`` applied to ``RFLAGS`` upon entry (clears ``IF`` and ``TF``).
 
 2. Syscall Register Conventions
 ===============================
@@ -50,4 +50,4 @@ Conforming to the AMD64 ABI:
 3. Subsystem Handler Dispatch
 =============================
 
-Upon entering Ring 0, ``syscall_entry`` in ``arch/x86/x86_64/kernel/syscall.asm`` preserves user context via ``swapgs``, switches to the per-CPU kernel stack and calls ``syscall_dispatcher`` in ``crates/syscall/src/dispatcher/router.rs``.
+Upon entering Ring 0, ``syscall_handler_asm`` in ``arch/x86/x86_64/kernel/syscall.asm`` preserves user context via ``swapgs``, switches to the per-CPU kernel stack and calls ``syscall_dispatcher`` in ``crates/syscall/src/dispatcher/router.rs``.

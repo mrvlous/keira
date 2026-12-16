@@ -14,8 +14,7 @@ The 32-bit entry sequence is implemented in ``arch/x86/i686/boot/entry.asm``:
 2. **Bootloader Handshake**: Checks ``EAX`` for ``0x36D76289`` and preserves the Multiboot2 info pointer from ``EBX``.
 3. **GDT Installation**: Loads the 32-bit Global Descriptor Table via ``lgdt``.
 4. **Segment Reload**: Executes a far jump ``jmp 0x08:.flush`` to flush the prefetch queue and sets ``DS``, ``ES``, ``FS``, ``GS`` and ``SS`` to data selector ``0x10``.
-5. **BSS Initialization**: Zeroes the ``.bss`` section using ``rep stosb``.
-6. **Rust Entry Transition**: Pushes the Multiboot2 info pointer onto the stack and invokes ``kernel_main``.
+5. **Rust Entry Transition**: Pushes the Multiboot2 magic value (``EAX``) and info pointer (``EBX``) onto the stack and invokes ``kernel_main``.
 
 2. High-Level Initialization Timeline
 =====================================
