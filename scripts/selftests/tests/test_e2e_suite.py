@@ -115,13 +115,13 @@ class TestSupervisorCommands(unittest.TestCase):
 
     def test_command_timeout_fails(self):
         mon = Mock()
-        mon.send_cmd_wait.side_effect = [(True, "rnginfo, rlimit insmod"), (False, "timeout")]
+        mon.send_cmd_wait.side_effect = [(True, "rnginfo, entropy insmod"), (False, "timeout")]
         self.assertFalse(verify_all_supervisor_cmds(None, mon, "x86_64"))
 
     def test_unknown_command_fails(self):
         mon = Mock()
         mon.send_cmd_wait.side_effect = [
-            (True, "rnginfo, rlimit insmod"), (True, "Unknown command")
+            (True, "rnginfo, entropy insmod"), (True, "Unknown command")
         ]
         self.assertFalse(verify_all_supervisor_cmds(None, mon, "i686"))
 

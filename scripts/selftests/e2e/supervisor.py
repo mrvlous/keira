@@ -16,15 +16,15 @@
 def verify_all_supervisor_cmds(proc, mon, arch):
     """Executes all 41 Ring 0 supervisor commands and captures screenshots."""
     print(f"  [SUPERVISOR] Testing all 41 Ring 0 commands + aliases ({arch})...")
-    ok_help, vga_help = mon.send_cmd_wait(proc, "help", marker="rnginfo, rlimit", timeout=4.0)
+    ok_help, vga_help = mon.send_cmd_wait(proc, "help", marker="rnginfo, entropy", timeout=4.0)
     if not ok_help or "insmod" not in vga_help:
         print(f"  [FAIL] Updated help output check failed ({arch}):\n{vga_help}")
         return False
     mon.capture_screenshot("sup_help", arch)
 
     cmds_batch_1 = [
-        "system", "cpu", "smp", "memory", "mem -z", "buddyinfo", "buddy -v",
-        "slabinfo", "slab", "devices", "pci", "drivers",
+        "system", "system -s", "cpu", "cpu -f", "smp", "memory", "memory -s", "mem -z",
+        "buddyinfo", "buddy -v", "slabinfo", "slab", "devices", "pci", "drivers",
         "lsmod", "insmod e2e_mod 16384", "modinfo e2e_mod", "rmmod e2e_mod",
         "regs", "irq", "disk", "dcache", "icache", "mount", "pipes",
     ]
@@ -39,11 +39,12 @@ def verify_all_supervisor_cmds(proc, mon, arch):
 
     cmds_batch_2 = [
         "daemons", "kthreads -f", "daemons -r", "sync", "syslog", "dmesg",
-        "unwind", "watchpoint", "pidinfo", "procs", "secinfo", "mitigations",
-        "aslrinfo", "aslr", "rnginfo", "entropy", "rlimit", "limit",
-        "unixsock", "unix", "vmainfo", "vma", "waitqueue -v", "wq",
-        "workqueue -t", "workqueue -f", "kworker", "pollinfo", "poll",
-        "selectinfo", "select", "power status",
+        "unwind", "watchpoint", "watchpoint list", "pidinfo", "procs",
+        "secinfo", "mitigations", "aslrinfo", "aslr", "rnginfo", "entropy",
+        "rlimit", "limit", "unixsock -v", "unix", "vmainfo", "vma",
+        "waitqueue -v", "wq", "workqueue -t", "workqueue -f", "kworker",
+        "pollinfo", "poll", "selectinfo", "select", "power status",
+        "poweroff -h", "reboot -h",
     ]
     for cmd in cmds_batch_2:
         ok, output = mon.send_cmd_wait(

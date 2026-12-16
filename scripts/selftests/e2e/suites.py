@@ -108,15 +108,17 @@ def verify_bare_iso(arch, screenshots_dir):
         proc.kill()
         mon.close()
         return False
-    mon.send_lines(proc, "reset", delay=0.3)
+    reboot_cmd = "reboot" if arch == "i686" else "reset"
+    power_cmd = "shutdown" if arch == "i686" else "poweroff"
+    mon.send_lines(proc, reboot_cmd, delay=0.3)
     ok_rst, log_rst = wait_for_serial(proc, "init: pure Ring 0 kernel profile active", 25.0)
     if not ok_rst:
-        print(f"[FAIL] Pure Ring 0 reset reboot timeout ({arch}):\n{log_rst}")
+        print(f"[FAIL] Pure Ring 0 {reboot_cmd} reboot timeout ({arch}):\n{log_rst}")
         proc.kill()
         mon.close()
         return False
     time.sleep(0.5)
-    mon.send_lines(proc, "poweroff", delay=0.5)
+    mon.send_lines(proc, power_cmd, delay=0.5)
     time.sleep(0.7)
     vga_off = mon.get_vga_text()
     if "Powering off Keira Kernel" not in vga_off:
@@ -211,8 +213,22 @@ def _verify_x86_64_network(proc, mon, api_server, online):
             f"png={ok_png})\n{vga_ifc}\n{vga_ifs}\n{vga_iw}\n{vga_png}"
         )
         return False
-    for ncmd in ("arp -a", "route", "netstat", "iptables -L"):
-        mon.send_cmd_wait(proc, ncmd, prompt_prefix="keira:/", timeout=5.0, delay=0.35)
+    for ncmd, expected_marker in (
+        ("arp -a", "HWtype"),
+        ("route", "Destination"),
+        ("netstat", "Active Internet"),
+        ("iptables -L", "Chain INPUT"),
+        ("iptables -A INPUT -p TCP --dport 8080 -j DROP", None),
+        ("iptables -S", "-P INPUT"),
+        ("iptables --status", "Netfilter"),
+        ("iptables -F", None),
+    ):
+        ok_n, vga_n = mon.send_cmd_wait(
+            proc, ncmd, marker=expected_marker, prompt_prefix="keira:/", timeout=5.0, delay=0.35
+        )
+        if not ok_n:
+            print(f"  [FAIL] Network utility check failed on x86_64: {ncmd}\n{vga_n}")
+            return False
     mon.capture_screenshot("netutils", "x86_64")
 
     api_server.clear_hits()
@@ -224,10 +240,22 @@ def _verify_x86_64_network(proc, mon, api_server, online):
         f"fetch -o /tmp/dl_sample.txt http://10.0.2.2:{port}/download/sample.txt",
         f"fetch -o /tmp/dl_fw.bin http://10.0.2.2:{port}/download/firmware.bin",
     ):
-        mon.send_cmd_wait(proc, cmd, prompt_prefix="keira:/", timeout=10.0, delay=0.6)
-    mon.send_cmd_wait(
-        proc, "cat /tmp/dl_sample.txt", prompt_prefix="keira:/", timeout=6.0, delay=0.3
+        ok_f, vga_f = mon.send_cmd_wait(
+            proc, cmd, prompt_prefix="keira:/", timeout=10.0, delay=0.6
+        )
+        if not ok_f:
+            print(f"  [FAIL] Local HTTP command failed on x86_64: {cmd}\n{vga_f}")
+            return False
+    ok_dl, vga_dl = mon.send_cmd_wait(
+        proc,
+        "cat /tmp/dl_sample.txt",
+        marker="KEIRA_NETWORK_DOWNLOAD_VERIFIED_SUCCESS_2026",
+        timeout=6.0,
+        delay=0.3,
     )
+    if not ok_dl:
+        print(f"  [FAIL] Downloaded sample content mismatch on x86_64:\n{vga_dl}")
+        return False
 
     expected = {
         "/api/status",
@@ -442,9 +470,13 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
     ok_brk, vga_brk = mon.send_cmd_wait(
         proc, "[ 10 -gt 5 ] && echo BRACKET_OK", marker="BRACKET_OK", timeout=5.0
     )
+    ok_ec, _ = mon.send_cmd_wait(proc, "/bin/echo ECHO64_OK", marker="ECHO64_OK", timeout=5.0)
+    ok_cl, _ = mon.send_cmd_wait(proc, "/bin/clear --help", marker="Usage:", timeout=5.0)
+    ok_po, _ = mon.send_cmd_wait(proc, "/bin/poweroff --help", marker="Usage:", timeout=5.0)
+    ok_rb, _ = mon.send_cmd_wait(proc, "/bin/reboot --help", marker="Usage:", timeout=5.0)
     mon.send_cmd_wait(proc, "kill -l", prompt_prefix="keira:/", timeout=5.0, delay=0.4)
     mon.capture_screenshot("user_scripting_modules", "x86_64")
-    if not (ok_mod and ok_tst and ok_brk):
+    if not (ok_mod and ok_tst and ok_brk and ok_ec and ok_cl and ok_po and ok_rb):
         print(
             f"  [FAIL] Userland jobs/modules/test checks failed "
             f"(mod={ok_mod} tst={ok_tst} brk={ok_brk})\n{vga_mod}\n{vga_tst}\n{vga_brk}"
@@ -529,6 +561,15 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         "run /bin/test_job_control", "run /bin/test_pipe",
         "run /bin/test_poll", "run /bin/test_select", "run /bin/test_threads",
         "run /bin/test_modules", "run /bin/test_sh_scripting", "run /bin/test_abi",
+        "run /bin/init --help", "run /bin/insmod e2e_u32 4096",
+        "run /bin/rmmod e2e_u32", "run /bin/test -f /etc/hostname",
+        "run /bin/kill -l", "run /bin/dmesg", "run /bin/sleep 1",
+        "run /bin/su --help", "run /bin/echo ECHO32_OK",
+        "run /bin/clear --help", "run /bin/poweroff --help",
+        "run /bin/reboot --help",
+        "run /bin/mkdir -p /mnt/ext4/e2e_rw32",
+        "run /bin/touch /mnt/ext4/e2e_rw32/hello.txt",
+        "run /bin/ls -l /mnt/ext4/e2e_rw32",
     ):
         ok_u, vga_u = mon.send_cmd_wait(
             proc, uc, timeout=30.0, delay=0.75, prompt_prefix="ring0@keira:"
@@ -587,24 +628,61 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         proc.kill()
         mon.close()
         return False
-    for nc in (
-        "run /bin/arp -a",
-        "run /bin/route",
-        "run /bin/netstat",
-        "run /bin/iptables -L",
+    for nc, expected_marker in (
+        ("run /bin/arp -a", "HWtype"),
+        ("run /bin/route", "Destination"),
+        ("run /bin/netstat", "Active Internet"),
+        ("run /bin/iptables -L", "Chain INPUT"),
+        ("run /bin/iptables -A INPUT -p TCP --dport 8080 -j DROP", None),
+        ("run /bin/iptables -F", None),
     ):
-        mon.send_cmd_wait(proc, nc, timeout=5.0, delay=0.55, prompt_prefix="ring0@keira:")
+        ok_n32, vga_n32 = mon.send_cmd_wait(
+            proc, nc, marker=expected_marker, timeout=5.0, delay=0.55,
+            prompt_prefix="ring0@keira:",
+        )
+        if not ok_n32:
+            print(f"  [FAIL] i686 netutil failed: {nc}\n{vga_n32}")
+            proc.kill()
+            mon.close()
+            return False
 
     api_server.clear_hits()
-    mon.send_cmd_wait(
+    port = api_server.port
+    for fcmd in (
+        f"run /bin/fetch http://10.0.2.2:{port}/api/status",
+        f"run /bin/fetch http://10.0.2.2:{port}/api/time",
+        f"run /bin/fetch http://10.0.2.2:{port}/api/version",
+        f"run /bin/fetch -o /tmp/dl32_sample.txt http://10.0.2.2:{port}/download/sample.txt",
+        f"run /bin/fetch -o /tmp/dl32_fw.bin http://10.0.2.2:{port}/download/firmware.bin",
+    ):
+        ok_f32, vga_f32 = mon.send_cmd_wait(
+            proc, fcmd, timeout=10.0, delay=0.8, prompt_prefix="ring0@keira:",
+        )
+        if not ok_f32:
+            print(f"  [FAIL] i686 local HTTP command failed: {fcmd}\n{vga_f32}")
+            proc.kill()
+            mon.close()
+            return False
+    ok_dl32, vga_dl32 = mon.send_cmd_wait(
         proc,
-        f"run /bin/fetch http://10.0.2.2:{api_server.port}/api/status",
+        "run /bin/cat /tmp/dl32_sample.txt",
+        marker="KEIRA_NETWORK_DOWNLOAD_VERIFIED_SUCCESS_2026",
         timeout=6.0,
-        delay=1.0,
-        prompt_prefix="ring0@keira:",
+        delay=0.4,
     )
-    if "/api/status" not in api_server.hits():
-        print("  [FAIL] i686 local HTTP fetch failed")
+    expected32 = {
+        "/api/status",
+        "/api/time",
+        "/api/version",
+        "/download/sample.txt",
+        "/download/firmware.bin",
+    }
+    served32 = api_server.hits()
+    if not ok_dl32 or not expected32.issubset(served32):
+        print(
+            f"  [FAIL] i686 local HTTP failed (dl={ok_dl32}, missing={expected32 - served32})\n"
+            f"{vga_dl32}"
+        )
         proc.kill()
         mon.close()
         return False
