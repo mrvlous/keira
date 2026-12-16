@@ -120,7 +120,7 @@ Explore the kernel's core subsystems and design details:
 * Asynchronous I/O (io_uring): docs/ipc/io-uring/index.rst
 * Logical Volume Manager & RAID: docs/filesystems/storage-layers/lvm-raid.rst
 * Kernel Privilege & Credentials: docs/userland/system/credentials-and-permissions.rst
-* VFS Modes & Boundaries: docs/userland/system/credentials-and-permissions.rst
+* UAPI & Privilege Boundaries: docs/userspace-api/uapi-boundary.rst
 * System Hostname Configuration: docs/userland/binaries/process-and-system/hostname.rst
 
 Device Driver Developer
