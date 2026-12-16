@@ -65,7 +65,7 @@ Standard Error Definitions
      - Invalid argument; out-of-range flag or configuration parameter.
    * - ``EMFILE``
      - 24
-     - Too many open files; task descriptor table exhausted (max 64).
+     - Too many open files; task descriptor table exhausted (``MAX_FDS = 32``).
    * - ``ENOSPC``
      - 28
      - No space left on device; filesystem or disk capacity full.

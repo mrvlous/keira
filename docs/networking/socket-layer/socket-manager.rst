@@ -18,6 +18,6 @@ The socket manager coordinates POSIX socket operations:
 
 * ``sys_socket`` (Syscall 24): Allocates an unused slot in ``SOCKET_TABLE`` and installs a corresponding file descriptor.
 * ``sys_connect`` (Syscall 25): Initiates a three-way TCP handshake or associates destination addresses for UDP/UNIX sockets.
-* ``sys_listen`` (Syscall 26): Configures incoming connection listening state for TCP servers.
-* ``sys_accept`` (Syscall 27): Dequeues established connections, returning newly provisioned socket file descriptors.
+* ``sys_listen`` (Syscall 26): Validates an open socket descriptor and returns ``-ENOSYS`` (passive server accept loops are unimplemented).
+* ``sys_accept`` (Syscall 27): Validates an open socket descriptor and returns ``-ENOSYS``.
 * ``sys_socketpair`` (Syscall 105): Allocates two interconnected ``AF_UNIX`` socket descriptors via ``create_socketpair``.

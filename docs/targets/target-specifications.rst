@@ -143,7 +143,7 @@ The ``Makefile`` defines a complete developer interface for compilation, emulati
      - Validates static analysis tools (``clang-tidy``).
      - None
    * - ``make check``
-     - Diagnostic checklist of all 16 build, emulation, formatting and linting tools with copy-paste installation commands on missing items.
+     - Diagnostic checklist of all 18 build, emulation, formatting and linting tools with copy-paste installation commands on missing items.
      - None
    * - ``make run``
      - Boots active architecture in QEMU with AHCI SATA, Intel e1000 networking, multi-core SMP (``-smp 2``) and serial redirection.

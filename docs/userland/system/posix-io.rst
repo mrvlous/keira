@@ -13,7 +13,7 @@ File Descriptor Tables & Allocation
 
 Each process maintains an isolated array of open file descriptor references:
 
-* Index 0: ``stdin`` (Standard Input, default connected to ``/dev/tty0`` or pipe read end)
+* Index 0: ``stdin`` (Standard Input, default connected to ``/dev/tty`` or pipe read end)
 * Index 1: ``stdout`` (Standard Output, default connected to active console or terminal)
 * Index 2: ``stderr`` (Standard Error, unbuffered diagnostic output)
 
