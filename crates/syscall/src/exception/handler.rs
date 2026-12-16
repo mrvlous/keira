@@ -263,8 +263,8 @@ pub mod panic {
         let _ = frame_ptr;
 
         vga::set_color(vga::Color::LightRed, vga::Color::Black);
-        vga::print_str("\n*** KERNEL PANIC ***\n");
-        vga::print_str("Unhandled CPU Exception: ");
+        vga::print_str("\nKernel panic - not syncing: Unhandled CPU Exception\n");
+        vga::print_str("Exception Vector: ");
         match ctx.vector {
             0 => vga::print_str("Divide Error (#DE)"),
             1 => vga::print_str("Debug (#DB)"),
@@ -396,7 +396,7 @@ pub mod panic {
         vga::print_str("\n");
         vga::print_str("\nSystem halted. Please reboot/reset your computer.\n");
 
-        serial::print_str("\n*** KERNEL PANIC ***\n");
+        serial::print_str("\r\nKernel panic - not syncing: Unhandled CPU Exception\r\n");
         serial::print_str("Unhandled exception vector: ");
         print_decimal_serial(ctx.vector);
         #[cfg(target_arch = "x86")]

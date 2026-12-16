@@ -54,7 +54,7 @@ pub mod memory {
         unsafe {
             let root_cg = &CGROUP_TABLE[0];
             if root_cg.used_memory_bytes + requested_bytes > root_cg.max_memory_bytes {
-                keira_core::pr_warn!("cgroups", "memory limit exceeded for active task cgroup");
+                keira_core::pr_warn!("cgroup", "memory limit exceeded for active task cgroup");
                 false
             } else {
                 true
