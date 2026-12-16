@@ -45,8 +45,9 @@ F: .gitattributes
 F: .gitignore
 F: Kconfig*
 F: Kbuild*
+F: crates/Kconfig
+F: crates/Kbuild
 F: scripts/
-F: .config*
 F: .example.config
 
 DOCUMENTATION & LICENSING
@@ -55,6 +56,11 @@ M: mrvlous@proton.me
 S: Maintained
 F: docs/
 F: LICENSES/
+F: COPYING
+F: CREDITS
+F: MAINTAINERS
+F: README
+F: AGENTS.md
 
 CORE KERNEL, CRYPTOGRAPHY & RUNTIME BOOTSTRAP
 P: Moh. Ananda Firmansyah Putra

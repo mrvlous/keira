@@ -41,8 +41,6 @@ System.map*
 
 # Documentation build and Sphinx artifacts
 /docs/_build/
-/docs/.doctrees/
-/docs/screenshots/
 
 # Python virtual environment, bytecode and linter caches
 .venv/
@@ -96,6 +94,6 @@ GTAGS
 .config.tmp
 .config_test*
 .tmp_config*
-defconfig
+/defconfig
 /include/generated/
 /include/uapi/

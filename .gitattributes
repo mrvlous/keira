@@ -30,6 +30,9 @@
 Kconfig* text
 Kbuild* text
 *defconfig text
+.example.config text
+Cargo.lock text
+LICENSES/** text
 scripts/bloat-o-meter text
 scripts/faddr2line text
 .pylintrc text

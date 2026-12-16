@@ -47,7 +47,8 @@ indent_size = 4
 # Indentation settings for Makefile build scripts
 [{Makefile,**/Makefile}]
 indent_style = tab
-indent_size = 4
+indent_size = 8
+tab_width = 8
 
 # Indentation settings for Kconfig and Kbuild files
 [{Kconfig*,**/Kconfig*,Kbuild*,**/Kbuild*}]
@@ -56,7 +57,7 @@ indent_size = 8
 tab_width = 8
 
 # Indentation settings for defconfig profiles and INI configurations
-[{*defconfig,**/configs/*,*.{ini,cfg},.pylintrc}]
+[{*defconfig,**/configs/*,.example.config,.config,*.{ini,cfg},.pylintrc}]
 indent_style = space
 indent_size = 4
 
@@ -91,3 +92,10 @@ indent_size = 4
 [{*.sh,bloat-o-meter,faddr2line}]
 indent_style = space
 indent_size = 4
+
+# Exclude binary assets from text formatting rules
+[*.bin]
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+charset = unset
