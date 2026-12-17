@@ -11,7 +11,7 @@ version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "Display, Serial UART, PCI/PCIe, NVMe, AHCI, USB and Audio drivers for Keira Kernel"
+description = "Display, Serial UART, PCI/PCIe, NVMe, AHCI and USB drivers for Keira Kernel"
 
 [dependencies]
 keira-core = { path = "../core" }

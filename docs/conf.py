@@ -19,7 +19,6 @@ incorporating modular extensions, custom kernel inclusion directives, profession
 styling and REUSE 3.0 licensing compliance.
 """
 
-import os
 import sys
 from pathlib import Path
 
