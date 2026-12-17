@@ -25,40 +25,28 @@ Physical memory is mapped 1:1 into a flat array of 64-bit words:
 * Bit value ``0``: Frame is free and available for allocation.
 * Bit value ``1``: Frame is allocated or reserved by hardware/BIOS.
 
-2. Frame Allocator Implementation (crates/mem/src/pmm/)
-=======================================================
+2. Frame Allocator Implementation (crates/mem/src/pmm/frame.rs)
+================================================================
+
+Physical frame allocation is managed through global bitmap and freelist state guarded by ``PmmGuard``:
 
 .. code-block:: rust
 
-   pub struct FrameAllocator {
-       bitmap: &'static mut [u64],
-       total_frames: usize,
-       used_frames: usize,
+   pub static mut ALLOCATION_BITMAP: [u64; BITMAP_WORDS] = [0; BITMAP_WORDS];
+   pub(crate) static mut FREE_LIST_HEAD: u64 = 0;
+
+   /// Allocates a single zeroed 4 KiB physical frame.
+   pub fn alloc_frame() -> Option<u64> {
+       let _guard = PmmGuard::lock();
+       // Pops from FREE_LIST_HEAD if available or allocates sequentially from usable RAM regions
+       // while tracking status in ALLOCATION_BITMAP.
+       None
    }
 
-   impl FrameAllocator {
-       /// Allocates a single 4 KiB physical frame.
-       pub fn alloc_frame(&mut self) -> Option<usize> {
-           for (word_idx, word) in self.bitmap.iter_mut().enumerate() {
-               if *word != u64::MAX {
-                   let bit_idx = (!*word).trailing_zeros() as usize;
-                   *word |= 1 << bit_idx;
-                   self.used_frames += 1;
-                   let frame_idx = word_idx * 64 + bit_idx;
-                   return Some(frame_idx * 4096);
-               }
-           }
-           None // Out of physical memory (OOM)
-       }
-
-       /// Releases an allocated frame back to the pool.
-       pub fn free_frame(&mut self, phys_addr: usize) {
-           let frame_idx = phys_addr / 4096;
-           let word_idx = frame_idx / 64;
-           let bit_idx = frame_idx % 64;
-           self.bitmap[word_idx] &= !(1 << bit_idx);
-           self.used_frames -= 1;
-       }
+   /// Releases an allocated 4 KiB physical frame back to the freelist or buddy zone allocator.
+   pub fn free_frame(frame: u64) -> bool {
+       let _guard = PmmGuard::lock();
+       true
    }
 
 3. Reserved Regions

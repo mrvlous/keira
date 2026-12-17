@@ -18,12 +18,12 @@ Located at byte offset ``1024`` from partition start:
 2. Extent Tree Traversal
 ========================
 
-EXT4 replaces indirect block pointers with extent trees for high-speed linear data streaming. An inode's ``i_block[0..14]`` contains an ``ext4_extent_header``:
+EXT4 replaces indirect block pointers with extent trees for high-speed linear data streaming. An inode's ``i_block[0..14]`` contains an ``Ext4ExtentHeader`` (``crates/fs/src/ext4/inode.rs``):
 
 .. code-block:: text
 
    +-------------------------------------------------------+
-   | ext4_extent_header (magic=0xF30A, entries, max, depth)|
+   | Ext4ExtentHeader (magic=0xF30A, entries, max, depth)  |
    +-------------------------------------------------------+
    | Index Node (depth > 0)    | or Leaf Extent (depth == 0)
    | - Logical Block (32-bit)  |    - Logical Block (32-bit)

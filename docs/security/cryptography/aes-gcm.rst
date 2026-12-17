@@ -1,7 +1,7 @@
 .. SPDX-License-Identifier: GPL-2.0-only
 
-Advanced Encryption Standard (AES-128 / AES-256)
-================================================
+Advanced Encryption Standard (AES-128)
+======================================
 
 The cryptographic subsystem (``crates/crypto/src/cipher/aes.rs``) implements standard AES symmetric block encryption conforming to FIPS 197.
 
