@@ -24,8 +24,8 @@ The Multiboot2 header is defined in ``arch/x86/common/boot/multiboot2_header.asm
        dw 5                         ; Type: Framebuffer
        dw 0                         ; Flags
        dd 20                        ; Size
-       dd 1024                      ; Preferred Width
-       dd 768                       ; Preferred Height
+       dd 0                         ; Preferred Width (bootloader default)
+       dd 0                         ; Preferred Height (bootloader default)
        dd 32                        ; Preferred Depth (bpp)
 
        ; Tag: End of tags
@@ -48,18 +48,16 @@ Upon transferring control to ``_start``, the bootloader guarantees:
 3. Parsing Multiboot2 Tags
 ==========================
 
-The kernel parses the MBI sequentially in ``crates/kernel/src/boot/multiboot.rs``. Each tag begins with:
+The kernel parses the MBI sequentially in ``crates/kernel/src/boot/multiboot.rs`` inside ``parse_multiboot2(mbi_addr: u64)``. Each 8-byte aligned tag header is read via ``u32`` pointers:
 
 .. code-block:: rust
 
-   #[repr(C)]
-   pub struct MultibootTagHeader {
-       pub tag_type: u32,
-       pub size: u32,
-   }
+   // Each Multiboot2 tag starts with (tag_type: u32, tag_size: u32)
+   let tag_type = *(tag_ptr as *const u32);
+   let tag_size = *(tag_ptr.add(4) as *const u32);
 
-Critical Tag Types Handled:
----------------------------
+Critical Tag Types Parsed:
+--------------------------
 
 .. list-table::
    :header-rows: 1
@@ -73,25 +71,16 @@ Critical Tag Types Handled:
      - Terminator indicating no further tags
    * - ``1``
      - Command Line
-     - Kernel boot arguments passed from GRUB
-   * - ``2``
-     - Bootloader Name
-     - String identifying bootloader (e.g. ``GRUB 2.12``)
+     - Kernel boot arguments passed from GRUB (e.g. ``console=ring0``)
    * - ``3``
      - Modules
-     - Information about loaded modules (e.g. ``initramfs.img``)
+     - Information about loaded modules (e.g. ``initramfs-*.img``)
    * - ``4``
      - Basic Memory Info
      - Lower and upper conventional memory limits
-   * - ``6``
-     - Memory Map
-     - Comprehensive physical memory layout (Usable, Reserved, ACPI)
    * - ``8``
      - Framebuffer Info
      - VESA/EFI linear framebuffer address, resolution, pitch and pixel format
-   * - ``9``
-     - ELF Symbols
-     - Kernel symbol table for stack unwinding
    * - ``14``
      - ACPI Old RSDP
      - ACPI 1.0 Root System Description Pointer address

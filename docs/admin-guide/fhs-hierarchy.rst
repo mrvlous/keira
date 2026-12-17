@@ -44,7 +44,7 @@ Milestone 16 refactors the entire VFS router, pseudo-filesystems (ProcFS and Dev
      - Primary namespace root; initial shell landing path (``keira:/#``)
    * - ``/bin``
      - FAT16 / Ext4
-     - Executable binaries (``test_threads``, ``sysinfo``, ``kcc``, ``app``)
+     - Executable binaries (``sh``, ``sysinfo``, ``kcc``, ``test_threads``)
    * - ``/dev``
      - DevFS
      - Character and pseudo-device nodes (``/dev/tty``, ``/dev/null``, ``/dev/zero``, ``/dev/urandom``)
