@@ -100,7 +100,7 @@ _start:
     jmp .halt
 
     ; Error Handler: Invalid Multiboot2 Signature
-    ; Emits red "M!" glyphs directly into the top-left VGA text buffer to provide
+    ; Emits a red 'M' glyph directly into the top-left VGA text buffer to provide
     ; immediate visual diagnostics without relying on any kernel subsystems.
 .halt_no_multiboot:
     mov dword [VGA_BUFFER_ADDR], 0x4F4D  ; 'M' in white on red attribute

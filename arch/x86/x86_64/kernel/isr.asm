@@ -85,7 +85,6 @@ global isr44
 global isr_tlb_shootdown
 global isr_reschedule
 
-extern isr_handler
 extern keyboard_handler
 extern mouse_handler
 extern pit_handler

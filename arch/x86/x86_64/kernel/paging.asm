@@ -42,7 +42,6 @@ pml4_table:
     resb 4096
 
 ; Page Directory Pointer Table (PDPT): Level 3 translation table (4096 bytes)
-global pdpt_table
 pdpt_table:
     resb 4096
 

@@ -95,7 +95,7 @@ init_syscall_msrs:
     shr rdx, 32                 ; High 32 bits into EDX
     wrmsr
 
-    ; 4. Configure RFLAGS Mask in IA32_SFMASK (0xC0000084)
+    ; 4. Configure RFLAGS Mask in IA32_FMASK (0xC0000084)
     ; Masks Bit 9 (IF - Interrupt Flag) and Bit 8 (TF - Trap Flag).
     ; Guarantees interrupts are disabled immediately upon entering the kernel.
     mov ecx, 0xC0000084
