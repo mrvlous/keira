@@ -8,10 +8,10 @@ Architecture & Device Identification
 
 The Realtek RTL8139 network driver in ``crates/net/src/driver/rtl8139.rs`` targets 10/100 Mbps Fast Ethernet controllers matching ``RTL8139_VENDOR_ID`` (``0x10EC``) and ``RTL8139_DEVICE_ID`` (``0x8139``), tracking device state in ``Rtl8139Device`` (``io_base``, ``mac`` and ``active``).
 
-I/O Port & Register Mapping
----------------------------
+Hardware Register Architecture (Reference)
+------------------------------------------
 
-The controller is driven via legacy I/O ports or MMIO defined by BAR0:
+``crates/net/src/driver/rtl8139.rs`` currently implements PCI device identification and descriptor tracking (``Rtl8139Device``) while active NIC I/O runs on Intel e1000. Full RTL8139 datapath hardware programming follows this I/O register layout:
 
 * **MAC0-5 (``0x00 - 0x05``)**: 6-byte hardware Ethernet MAC address registers.
 * **COMMAND (``0x37``)**: Reset (``0x10``), Receiver Enable (``0x08``) and Transmitter Enable (``0x04``) controls.
