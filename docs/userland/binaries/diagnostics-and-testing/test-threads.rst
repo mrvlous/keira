@@ -10,7 +10,8 @@ On ``x86_64``, the suite spawns 4 concurrent POSIX threads, joins them via futex
 1. Architectural Purpose
 ========================
 
-Thread verification is exercised in Ring 3 against the work-stealing APIC kernel scheduler:
+On x86_64, thread verification is exercised in Ring 3 against the
+work-stealing APIC kernel scheduler:
 
 1. **Thread Spawning**: Tests ``clone`` syscall with ``CLONE_VM`` and ``CLONE_THREAD`` flags.
 2. **Mutex Synchronization**: Verifies userland mutex locking, atomic fast paths and futex sleep contention.
