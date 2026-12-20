@@ -4,8 +4,8 @@ End-to-End QEMU Verification Suite
 ==================================
 
 ``scripts/selftests/e2e_suite.py`` and the modular ``scripts/selftests/e2e/``
-package provide full dual-architecture (``x86_64`` and ``i686``) end-to-end
-system verification under headless QEMU.
+package provide dual-architecture (``x86_64`` and ``i686``) end-to-end
+checks under headless QEMU.
 
 Suite Architecture
 ------------------
@@ -30,12 +30,22 @@ emulates an e1000 network device, so the suite does not validate wireless
 drivers or other physical hardware. Public network checks also depend on
 external services and internet access.
 
+On i686, ``test_threads`` checks that unsupported thread creation returns
+``ENOMEM`` and exercises a mutex without concurrent threads. A passing i686
+suite does not establish support for ``clone`` or concurrent pthreads; see
+:doc:`../../userland/binaries/diagnostics-and-testing/test-threads`.
+
 Usage
 -----
 
 .. code-block:: bash
 
-   # Run full dual-architecture verification (x86_64 & i686)
+   # Build full and bare images for both architectures
+   make full
+   make ARCH=x86_64 kernel-iso
+   make ARCH=i686 kernel-iso
+
+   # Run dual-architecture verification (x86_64 & i686)
    make test-e2e
 
    # Run offline without public internet endpoints
