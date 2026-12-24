@@ -200,49 +200,235 @@ mod test {
         assert!(verify_constant_time_32(&v1, &v2));
     }
 
+    fn append_tlv(out: &mut [u8], pos: &mut usize, tag: u8, content: &[u8]) -> bool {
+        if *pos + 2 + content.len() > out.len() {
+            return false;
+        }
+        out[*pos] = tag;
+        *pos += 1;
+        if content.len() < 128 {
+            out[*pos] = content.len() as u8;
+            *pos += 1;
+        } else if content.len() <= 0xFF {
+            out[*pos] = 0x81;
+            out[*pos + 1] = content.len() as u8;
+            *pos += 2;
+        } else {
+            return false;
+        }
+        out[*pos..*pos + content.len()].copy_from_slice(content);
+        *pos += content.len();
+        true
+    }
+
+    fn build_name_content(cn: Option<&[u8]>) -> ([u8; 96], usize) {
+        let mut out = [0u8; 96];
+        let Some(cn) = cn else {
+            return (out, 0);
+        };
+        let mut atv = [0u8; 48];
+        let mut atv_len = 0;
+        assert!(append_tlv(
+            &mut atv,
+            &mut atv_len,
+            0x06,
+            &[0x55, 0x04, 0x03]
+        ));
+        assert!(append_tlv(&mut atv, &mut atv_len, 0x0C, cn));
+
+        let mut seq = [0u8; 64];
+        let mut seq_len = 0;
+        assert!(append_tlv(&mut seq, &mut seq_len, 0x30, &atv[..atv_len]));
+
+        let mut set = [0u8; 80];
+        let mut set_len = 0;
+        assert!(append_tlv(&mut set, &mut set_len, 0x31, &seq[..seq_len]));
+        out[..set_len].copy_from_slice(&set[..set_len]);
+        (out, set_len)
+    }
+
+    fn build_san_extension(
+        dns: Option<&[u8]>,
+        ip: Option<[u8; 4]>,
+        critical: bool,
+    ) -> ([u8; 160], usize) {
+        let mut general_names = [0u8; 96];
+        let mut gn_len = 0;
+        if let Some(dns) = dns {
+            assert!(append_tlv(&mut general_names, &mut gn_len, 0x82, dns));
+        }
+        if let Some(ip) = ip {
+            assert!(append_tlv(&mut general_names, &mut gn_len, 0x87, &ip));
+        }
+        let mut gn_seq = [0u8; 112];
+        let mut gn_seq_len = 0;
+        assert!(append_tlv(
+            &mut gn_seq,
+            &mut gn_seq_len,
+            0x30,
+            &general_names[..gn_len]
+        ));
+
+        let mut extension_body = [0u8; 128];
+        let mut ext_body_len = 0;
+        assert!(append_tlv(
+            &mut extension_body,
+            &mut ext_body_len,
+            0x06,
+            &[0x55, 0x1D, 0x11]
+        ));
+        if critical {
+            assert!(append_tlv(
+                &mut extension_body,
+                &mut ext_body_len,
+                0x01,
+                &[0xFF]
+            ));
+        }
+        assert!(append_tlv(
+            &mut extension_body,
+            &mut ext_body_len,
+            0x04,
+            &gn_seq[..gn_seq_len]
+        ));
+
+        let mut extension = [0u8; 144];
+        let mut extension_len = 0;
+        assert!(append_tlv(
+            &mut extension,
+            &mut extension_len,
+            0x30,
+            &extension_body[..ext_body_len]
+        ));
+
+        let mut extensions = [0u8; 160];
+        let mut extensions_len = 0;
+        assert!(append_tlv(
+            &mut extensions,
+            &mut extensions_len,
+            0x30,
+            &extension[..extension_len]
+        ));
+        (extensions, extensions_len)
+    }
+
+    fn build_certificate_message(
+        cn: Option<&[u8]>,
+        san_dns: Option<&[u8]>,
+        san_ip: Option<[u8; 4]>,
+        include_san: bool,
+    ) -> ([u8; 512], usize) {
+        let (name_content, name_len) = build_name_content(cn);
+
+        let mut tbs_content = [0u8; 384];
+        let mut tbs_len = 0;
+        let mut version = [0u8; 8];
+        let mut version_len = 0;
+        assert!(append_tlv(&mut version, &mut version_len, 0x02, &[0x02]));
+        assert!(append_tlv(
+            &mut tbs_content,
+            &mut tbs_len,
+            0xA0,
+            &version[..version_len]
+        ));
+        assert!(append_tlv(&mut tbs_content, &mut tbs_len, 0x02, &[0x01]));
+        assert!(append_tlv(&mut tbs_content, &mut tbs_len, 0x30, &[]));
+        assert!(append_tlv(&mut tbs_content, &mut tbs_len, 0x30, &[]));
+        assert!(append_tlv(&mut tbs_content, &mut tbs_len, 0x30, &[]));
+        assert!(append_tlv(
+            &mut tbs_content,
+            &mut tbs_len,
+            0x30,
+            &name_content[..name_len]
+        ));
+        assert!(append_tlv(&mut tbs_content, &mut tbs_len, 0x30, &[]));
+
+        if include_san {
+            let (extensions, extensions_len) = build_san_extension(san_dns, san_ip, true);
+            assert!(append_tlv(
+                &mut tbs_content,
+                &mut tbs_len,
+                0xA3,
+                &extensions[..extensions_len]
+            ));
+        }
+
+        let mut tbs = [0u8; 432];
+        let mut tbs_tlv_len = 0;
+        assert!(append_tlv(
+            &mut tbs,
+            &mut tbs_tlv_len,
+            0x30,
+            &tbs_content[..tbs_len]
+        ));
+
+        let mut cert_body = [0u8; 464];
+        let mut cert_body_len = 0;
+        cert_body[..tbs_tlv_len].copy_from_slice(&tbs[..tbs_tlv_len]);
+        cert_body_len += tbs_tlv_len;
+        assert!(append_tlv(&mut cert_body, &mut cert_body_len, 0x30, &[]));
+        assert!(append_tlv(
+            &mut cert_body,
+            &mut cert_body_len,
+            0x03,
+            &[0x00]
+        ));
+
+        let mut cert = [0u8; 480];
+        let mut cert_len = 0;
+        assert!(append_tlv(
+            &mut cert,
+            &mut cert_len,
+            0x30,
+            &cert_body[..cert_body_len]
+        ));
+
+        let mut message = [0u8; 512];
+        let entry_len = cert_len;
+        let list_len = entry_len + 3;
+        let mut msg_len = 0;
+        message[msg_len] = 0;
+        msg_len += 1;
+        message[msg_len] = ((list_len >> 16) & 0xFF) as u8;
+        message[msg_len + 1] = ((list_len >> 8) & 0xFF) as u8;
+        message[msg_len + 2] = (list_len & 0xFF) as u8;
+        msg_len += 3;
+        message[msg_len] = ((entry_len >> 16) & 0xFF) as u8;
+        message[msg_len + 1] = ((entry_len >> 8) & 0xFF) as u8;
+        message[msg_len + 2] = (entry_len & 0xFF) as u8;
+        msg_len += 3;
+        message[msg_len..msg_len + cert_len].copy_from_slice(&cert[..cert_len]);
+        msg_len += cert_len;
+        (message, msg_len)
+    }
+
     #[test]
     fn test_x509_dns_matching_and_ipv4_detection() {
         assert!(match_dns_pattern("api.ipify.org", "api.ipify.org"));
         assert!(match_dns_pattern("*.ipify.org", "api.ipify.org"));
         assert!(!match_dns_pattern("*.ipify.org", "sub.api.ipify.org"));
+        assert!(!match_dns_pattern("*.ipify.org", ".ipify.org"));
+        assert!(!match_dns_pattern("*.com", "example.com"));
         assert!(!match_dns_pattern("example.com", "evil.com"));
 
         assert!(is_ipv4_literal("10.0.2.2"));
         assert!(!is_ipv4_literal("icanhazip.com"));
 
-        // Minimal synthetic Certificate message containing SAN extension for *.keira.org
-        let mut fake_cert = [0u8; 64];
-        fake_cert[0] = 0; // certificate_request_context len = 0
-                          // certificate_list length = 34
-        fake_cert[1] = 0;
-        fake_cert[2] = 0;
-        fake_cert[3] = 34;
-        // cert_data len = 29
-        fake_cert[4] = 0;
-        fake_cert[5] = 0;
-        fake_cert[6] = 29;
-        // X.509 DER sequence header + OID 2.5.29.17 + OCTET STRING + SEQ + DNSName "*.keira.org"
-        let der: [u8; 29] = [
-            0x30, 0x1B, 0x06, 0x03, 0x55, 0x1D, 0x11, 0x04, 0x14, 0x30, 0x12, 0x82, 0x0B, b'*',
-            b'.', b'k', b'e', b'i', b'r', b'a', b'.', b'o', b'r', b'g', 0x00, 0x00, 0x00, 0x00,
-            0x00,
-        ];
-        fake_cert[7..36].copy_from_slice(&der);
-        // Extensions len = 0 at bytes 36..38
-
+        let (message, message_len) =
+            build_certificate_message(Some(b"ignored.example"), Some(b"*.keira.org"), None, true);
         let mut cn_out = [0u8; 128];
         let mut cn_len = 0;
-        assert!(verify_certificate_payload(
-            &fake_cert[..38],
+        let result = verify_certificate_payload(
+            &message[..message_len],
             "net.keira.org",
             false,
             &mut cn_out,
-            &mut cn_len
-        )
-        .is_ok());
+            &mut cn_len,
+        );
+        assert!(result.is_ok(), "wildcard SAN failed: {:?}", result);
         assert_eq!(&cn_out[..cn_len], b"*.keira.org");
         assert!(verify_certificate_payload(
-            &fake_cert[..38],
+            &message[..message_len],
             "other.org",
             false,
             &mut cn_out,
@@ -250,13 +436,83 @@ mod test {
         )
         .is_err());
         assert!(verify_certificate_payload(
-            &fake_cert[..38],
+            &message[..message_len],
             "other.org",
             true,
             &mut cn_out,
             &mut cn_len
         )
         .is_ok());
+    }
+
+    #[test]
+    fn test_certificate_san_is_authoritative_over_common_name() {
+        let (message, message_len) =
+            build_certificate_message(Some(b"api.ipify.org"), Some(b"evil.example"), None, true);
+        let mut cn_out = [0u8; 128];
+        let mut cn_len = 0;
+        assert!(verify_certificate_payload(
+            &message[..message_len],
+            "api.ipify.org",
+            false,
+            &mut cn_out,
+            &mut cn_len
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn test_certificate_common_name_fallback_without_san() {
+        let (message, message_len) =
+            build_certificate_message(Some(b"api.ipify.org"), None, None, false);
+        let mut cn_out = [0u8; 128];
+        let mut cn_len = 0;
+        let result = verify_certificate_payload(
+            &message[..message_len],
+            "api.ipify.org",
+            false,
+            &mut cn_out,
+            &mut cn_len,
+        );
+        assert!(result.is_ok(), "CN verification failed: {:?}", result);
+        assert_eq!(&cn_out[..cn_len], b"api.ipify.org");
+        assert!(verify_certificate_payload(
+            &message[..message_len],
+            "evil.example",
+            false,
+            &mut cn_out,
+            &mut cn_len
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn test_certificate_malformed_der_is_rejected() {
+        let (message, message_len) =
+            build_certificate_message(Some(b"api.ipify.org"), Some(b"api.ipify.org"), None, true);
+        let mut cn_out = [0u8; 128];
+        let mut cn_len = 0;
+        assert!(verify_certificate_payload(
+            &message[..message_len - 1],
+            "api.ipify.org",
+            true,
+            &mut cn_out,
+            &mut cn_len
+        )
+        .is_err());
+
+        // Corrupt the outer DER sequence length so structural parsing must fail even when
+        // hostname enforcement is disabled.
+        let mut bad_der = message;
+        bad_der[10] = 0x7F;
+        assert!(verify_certificate_payload(
+            &bad_der[..message_len],
+            "api.ipify.org",
+            true,
+            &mut cn_out,
+            &mut cn_len
+        )
+        .is_err());
     }
 
     #[test]
@@ -284,26 +540,20 @@ mod test {
 
     #[test]
     fn test_verify_certificate_ipv4_san() {
-        let mut fake_cert = [0u8; 64];
-        fake_cert[3] = 27;
-        fake_cert[6] = 22;
-        let der: [u8; 22] = [
-            0x30, 0x14, 0x06, 0x03, 0x55, 0x1D, 0x11, 0x04, 0x0D, 0x30, 0x0B, 0x87, 0x04, 1, 1, 1,
-            1, 0x00, 0x00, 0x00, 0x00, 0x00,
-        ];
-        fake_cert[7..29].copy_from_slice(&der);
+        let (message, message_len) =
+            build_certificate_message(None, None, Some([1, 1, 1, 1]), true);
         let mut cn_out = [0u8; 128];
         let mut cn_len = 0;
-        assert!(verify_certificate_payload(
-            &fake_cert[..31],
+        let result = verify_certificate_payload(
+            &message[..message_len],
             "1.1.1.1",
             false,
             &mut cn_out,
-            &mut cn_len
-        )
-        .is_ok());
+            &mut cn_len,
+        );
+        assert!(result.is_ok(), "IP SAN failed: {:?}", result);
         assert!(verify_certificate_payload(
-            &fake_cert[..31],
+            &message[..message_len],
             "8.8.8.8",
             false,
             &mut cn_out,

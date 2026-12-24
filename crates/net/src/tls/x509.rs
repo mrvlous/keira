@@ -13,37 +13,83 @@
 
 //! Lightweight DER ASN.1 X.509 certificate metadata and SAN DNS validator.
 
-const OID_SUBJECT_ALT_NAME: [u8; 5] = [0x06, 0x03, 0x55, 0x1D, 0x11];
-const OID_COMMON_NAME: [u8; 5] = [0x06, 0x03, 0x55, 0x04, 0x03];
+const OID_COMMON_NAME: [u8; 3] = [0x55, 0x04, 0x03];
+const OID_SUBJECT_ALT_NAME: [u8; 3] = [0x55, 0x1D, 0x11];
 
-/// Read an ASN.1 DER tag length starting at `pos` returning `(len, next_pos)`.
+const TAG_BOOLEAN: u8 = 0x01;
+const TAG_INTEGER: u8 = 0x02;
+const TAG_OCTET_STRING: u8 = 0x04;
+const TAG_OID: u8 = 0x06;
+const TAG_UTF8_STRING: u8 = 0x0C;
+const TAG_TELETEX_STRING: u8 = 0x14;
+const TAG_PRINTABLE_STRING: u8 = 0x13;
+const TAG_IA5_STRING: u8 = 0x16;
+const TAG_SEQUENCE: u8 = 0x30;
+const TAG_SET: u8 = 0x31;
+const TAG_CONTEXT_0: u8 = 0xA0;
+const TAG_CONTEXT_3: u8 = 0xA3;
+const TAG_DNS_NAME: u8 = 0x82;
+const TAG_IP_ADDRESS: u8 = 0x87;
+
+/// Read an ASN.1 DER length starting at `pos` returning `(len, next_pos)`.
 fn read_der_len(data: &[u8], pos: usize) -> Option<(usize, usize)> {
-    let b = *data.get(pos)?;
-    if (b & 0x80) == 0 {
-        return Some((b as usize, pos.checked_add(1)?));
+    let first = *data.get(pos)?;
+    if (first & 0x80) == 0 {
+        return Some((first as usize, pos.checked_add(1)?));
     }
-    let num_octets = (b & 0x7F) as usize;
-    let hdr_end = pos.checked_add(1)?.checked_add(num_octets)?;
-    if num_octets == 0 || num_octets > 4 || hdr_end > data.len() {
+
+    let num_octets = (first & 0x7F) as usize;
+    if num_octets == 0 || num_octets > 4 {
         return None;
     }
+    let content_pos = pos.checked_add(1)?;
+    let hdr_end = content_pos.checked_add(num_octets)?;
+    if hdr_end > data.len() || *data.get(content_pos)? == 0 {
+        return None;
+    }
+
     let mut len = 0usize;
-    for i in 0..num_octets {
-        len = (len << 8) | (data[pos + 1 + i] as usize);
+    for offset in 0..num_octets {
+        len = len
+            .checked_mul(256)?
+            .checked_add(data[content_pos + offset] as usize)?;
+    }
+    if len < 0x80 {
+        return None;
     }
     Some((len, hdr_end))
 }
 
+/// Read one DER tag-length-value triple returning `(tag, value_start, next_pos)`.
+fn read_der_tlv(data: &[u8], pos: usize) -> Option<(u8, usize, usize)> {
+    let tag = *data.get(pos)?;
+    if (tag & 0x1F) == 0x1F {
+        return None;
+    }
+    let (len, value_start) = read_der_len(data, pos.checked_add(1)?)?;
+    let value_end = value_start.checked_add(len)?;
+    if value_end > data.len() {
+        return None;
+    }
+    Some((tag, value_start, value_end))
+}
+
 /// Match a DNS pattern (supporting single-label wildcard `*.`) against `host`.
 pub fn match_dns_pattern(pattern: &str, host: &str) -> bool {
-    if pattern.is_empty() || host.is_empty() {
+    if pattern.is_empty() || host.is_empty() || host.starts_with('.') || host.ends_with('.') {
         return false;
     }
     if pattern.eq_ignore_ascii_case(host) {
         return true;
     }
     if let Some(suffix) = pattern.strip_prefix("*.") {
+        if suffix.is_empty() || suffix.contains('*') || !suffix.contains('.') {
+            return false;
+        }
         if let Some(dot_idx) = host.find('.') {
+            if dot_idx == 0 {
+                return false;
+            }
             let tail = &host[dot_idx + 1..];
             return !tail.is_empty() && tail.eq_ignore_ascii_case(suffix);
         }
@@ -87,6 +133,159 @@ fn parse_ipv4_octets(name: &str) -> Option<[u8; 4]> {
 /// Check whether `name` parses as a dotted IPv4 literal.
 pub fn is_ipv4_literal(name: &str) -> bool {
     parse_ipv4_octets(name).is_some()
+}
+
+/// Extract the first CN string from a DER-encoded X.509 `Name`.
+fn extract_common_name(
+    der: &[u8],
+    name_value_start: usize,
+    name_end: usize,
+    cn_out: &mut [u8; 128],
+    cn_len_out: &mut usize,
+) -> Result<(), &'static str> {
+    let mut rdn_pos = name_value_start;
+    while rdn_pos < name_end {
+        let (rdn_tag, rdn_start, rdn_end) =
+            read_der_tlv(der, rdn_pos).ok_or("TLS 1.3 malformed X.509 subject RDN")?;
+        if rdn_tag != TAG_SET || rdn_end > name_end {
+            return Err("TLS 1.3 invalid X.509 subject RDN tag");
+        }
+
+        let mut atv_pos = rdn_start;
+        while atv_pos < rdn_end {
+            let (atv_tag, atv_start, atv_end) =
+                read_der_tlv(der, atv_pos).ok_or("TLS 1.3 malformed X.509 attribute")?;
+            if atv_tag != TAG_SEQUENCE || atv_end > rdn_end {
+                return Err("TLS 1.3 invalid X.509 attribute sequence");
+            }
+
+            let (oid_tag, oid_start, oid_end) =
+                read_der_tlv(der, atv_start).ok_or("TLS 1.3 malformed X.509 attribute OID")?;
+            if oid_tag != TAG_OID || oid_end > atv_end {
+                return Err("TLS 1.3 invalid X.509 attribute OID");
+            }
+
+            let (value_tag, value_start, value_end) =
+                read_der_tlv(der, oid_end).ok_or("TLS 1.3 malformed X.509 attribute value")?;
+            if value_end > atv_end {
+                return Err("TLS 1.3 invalid X.509 attribute value bounds");
+            }
+
+            let is_string = matches!(
+                value_tag,
+                TAG_UTF8_STRING | TAG_PRINTABLE_STRING | TAG_IA5_STRING | TAG_TELETEX_STRING
+            );
+            if der[oid_start..oid_end] == OID_COMMON_NAME && is_string && *cn_len_out == 0 {
+                if let Ok(cn) = core::str::from_utf8(&der[value_start..value_end]) {
+                    let copy_len = cn.len().min(cn_out.len());
+                    cn_out[..copy_len].copy_from_slice(&cn.as_bytes()[..copy_len]);
+                    *cn_len_out = copy_len;
+                }
+            }
+            atv_pos = atv_end;
+        }
+        rdn_pos = rdn_end;
+    }
+    Ok(())
+}
+
+/// Hostname/SAN matching accumulator used while parsing X.509 extensions.
+struct SanMatch<'a> {
+    expected_host: &'a str,
+    expected_ip: Option<[u8; 4]>,
+    cn_out: &'a mut [u8; 128],
+    cn_len_out: &'a mut usize,
+    first_name_saved: bool,
+    san_present: bool,
+    san_matched: bool,
+}
+
+/// Extract SAN names from a DER-encoded `Extensions` sequence.
+fn extract_subject_alt_names(
+    der: &[u8],
+    extensions_tag: u8,
+    ext_start: usize,
+    ext_end: usize,
+    san: &mut SanMatch<'_>,
+) -> Result<(), &'static str> {
+    if extensions_tag != TAG_CONTEXT_3 {
+        return Err("TLS 1.3 invalid X.509 extensions tag");
+    }
+
+    let (ext_seq_tag, ext_seq_start, ext_seq_end) =
+        read_der_tlv(der, ext_start).ok_or("TLS 1.3 malformed X.509 extensions sequence")?;
+    if ext_seq_tag != TAG_SEQUENCE || ext_seq_end != ext_end {
+        return Err("TLS 1.3 invalid X.509 extensions wrapper");
+    }
+
+    let mut pos = ext_seq_start;
+    while pos < ext_seq_end {
+        let (ext_tag, sequence_start, sequence_end) =
+            read_der_tlv(der, pos).ok_or("TLS 1.3 malformed X.509 extension")?;
+        if ext_tag != TAG_SEQUENCE || sequence_end > ext_seq_end {
+            return Err("TLS 1.3 invalid X.509 extension tag");
+        }
+
+        let (oid_tag, oid_start, oid_end) =
+            read_der_tlv(der, sequence_start).ok_or("TLS 1.3 malformed X.509 extension OID")?;
+        if oid_tag != TAG_OID || oid_end > sequence_end {
+            return Err("TLS 1.3 invalid X.509 extension OID");
+        }
+
+        let (mut value_tag, mut value_start, mut value_end) =
+            read_der_tlv(der, oid_end).ok_or("TLS 1.3 missing X.509 extension value")?;
+        if value_tag == TAG_BOOLEAN {
+            if value_end - value_start != 1 || !matches!(der[value_start], 0x00 | 0xFF) {
+                return Err("TLS 1.3 invalid X.509 extension critical flag");
+            }
+            (value_tag, value_start, value_end) = read_der_tlv(der, value_end)
+                .ok_or("TLS 1.3 missing X.509 extension value after critical")?;
+        }
+        if value_tag != TAG_OCTET_STRING || value_end > sequence_end {
+            return Err("TLS 1.3 invalid X.509 extension value");
+        }
+
+        if der[oid_start..oid_end] == OID_SUBJECT_ALT_NAME {
+            let (gn_seq_tag, gn_start, gn_end) =
+                read_der_tlv(der, value_start).ok_or("TLS 1.3 malformed GeneralNames sequence")?;
+            if gn_seq_tag != TAG_SEQUENCE || gn_end != value_end {
+                return Err("TLS 1.3 invalid GeneralNames sequence");
+            }
+            san.san_present = true;
+
+            let mut gn_pos = gn_start;
+            while gn_pos < gn_end {
+                let (gn_tag, gn_val_start, gn_val_end) =
+                    read_der_tlv(der, gn_pos).ok_or("TLS 1.3 malformed GeneralName entry")?;
+                if gn_val_end > gn_end {
+                    return Err("TLS 1.3 invalid GeneralName bounds");
+                }
+                if gn_tag == TAG_DNS_NAME {
+                    if let Ok(dns_name) = core::str::from_utf8(&der[gn_val_start..gn_val_end]) {
+                        if !san.first_name_saved {
+                            let copy_len = dns_name.len().min(san.cn_out.len());
+                            san.cn_out[..copy_len]
+                                .copy_from_slice(&dns_name.as_bytes()[..copy_len]);
+                            *san.cn_len_out = copy_len;
+                            san.first_name_saved = true;
+                        }
+                        if match_dns_pattern(dns_name, san.expected_host) {
+                            san.san_matched = true;
+                        }
+                    }
+                } else if gn_tag == TAG_IP_ADDRESS && gn_val_end - gn_val_start == 4 {
+                    if let Some(expected_ip) = san.expected_ip {
+                        if der[gn_val_start..gn_val_end] == expected_ip {
+                            san.san_matched = true;
+                        }
+                    }
+                }
+                gn_pos = gn_val_end;
+            }
+        }
+        pos = sequence_end;
+    }
+    Ok(())
 }
 
 /// Parse TLS 1.3 `Certificate` body, extract primary CN/SAN and verify hostname if required.
@@ -133,94 +332,102 @@ pub fn verify_certificate_payload(
         return Err("TLS 1.3 malformed leaf X.509 certificate");
     }
     let leaf_der = &cert_msg_body[cert_start..cert_end];
-    if leaf_der[0] != 0x30 {
+
+    let (cert_tag, cert_seq_start, cert_seq_end) =
+        read_der_tlv(leaf_der, 0).ok_or("TLS 1.3 malformed X.509 DER sequence")?;
+    if cert_tag != TAG_SEQUENCE || cert_seq_end != leaf_der.len() {
         return Err("TLS 1.3 invalid X.509 DER sequence");
     }
 
-    *cn_len_out = 0;
-    let mut san_matched = false;
-    let mut first_san_saved = false;
-    let target_ip = parse_ipv4_octets(expected_host);
-
-    // Scan DER byte slice for SubjectAltName OID (2.5.29.17) and CommonName OID (2.5.4.3)
-    let mut idx = 0usize;
-    while idx + OID_SUBJECT_ALT_NAME.len() < leaf_der.len() {
-        if leaf_der[idx..idx + OID_SUBJECT_ALT_NAME.len()] == OID_SUBJECT_ALT_NAME {
-            let mut p = idx + OID_SUBJECT_ALT_NAME.len();
-            // Skip optional critical boolean (0x01 0x01 0xFF)
-            if leaf_der.get(p) == Some(&0x01) && leaf_der.get(p + 1) == Some(&0x01) {
-                p = p.saturating_add(3);
-            }
-            if leaf_der.get(p) == Some(&0x04) {
-                if let Some((oct_len, seq_pos)) = read_der_len(leaf_der, p + 1) {
-                    let oct_end = seq_pos.saturating_add(oct_len).min(leaf_der.len());
-                    if leaf_der.get(seq_pos) == Some(&0x30) {
-                        if let Some((seq_len, mut gn_pos)) = read_der_len(leaf_der, seq_pos + 1) {
-                            let seq_end = gn_pos.saturating_add(seq_len).min(oct_end);
-                            while gn_pos < seq_end {
-                                let tag = leaf_der[gn_pos];
-                                if let Some((gn_len, val_pos)) = read_der_len(leaf_der, gn_pos + 1)
-                                {
-                                    let val_end = val_pos.saturating_add(gn_len).min(seq_end);
-                                    if val_end < val_pos {
-                                        break;
-                                    }
-                                    if tag == 0x82 {
-                                        if let Ok(dns_name) =
-                                            core::str::from_utf8(&leaf_der[val_pos..val_end])
-                                        {
-                                            if !first_san_saved {
-                                                let copy_len = dns_name.len().min(cn_out.len());
-                                                cn_out[..copy_len].copy_from_slice(
-                                                    &dns_name.as_bytes()[..copy_len],
-                                                );
-                                                *cn_len_out = copy_len;
-                                                first_san_saved = true;
-                                            }
-                                            if match_dns_pattern(dns_name, expected_host) {
-                                                san_matched = true;
-                                            }
-                                        }
-                                    } else if tag == 0x87 && val_end - val_pos == 4 {
-                                        if let Some(expected_ip) = target_ip {
-                                            if leaf_der[val_pos..val_end] == expected_ip {
-                                                san_matched = true;
-                                            }
-                                        }
-                                    }
-                                    gn_pos = val_end;
-                                } else {
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        } else if leaf_der[idx..idx + OID_COMMON_NAME.len()] == OID_COMMON_NAME {
-            let val_tag_pos = idx + OID_COMMON_NAME.len();
-            if val_tag_pos + 2 <= leaf_der.len() {
-                if let Some((cn_len, val_pos)) = read_der_len(leaf_der, val_tag_pos + 1) {
-                    let val_end = val_pos.saturating_add(cn_len).min(leaf_der.len());
-                    if val_end >= val_pos {
-                        if let Ok(cn_str) = core::str::from_utf8(&leaf_der[val_pos..val_end]) {
-                            if *cn_len_out == 0 {
-                                let copy_len = cn_str.len().min(cn_out.len());
-                                cn_out[..copy_len].copy_from_slice(&cn_str.as_bytes()[..copy_len]);
-                                *cn_len_out = copy_len;
-                            }
-                            if match_dns_pattern(cn_str, expected_host) {
-                                san_matched = true;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        idx += 1;
+    let (tbs_tag, tbs_start, tbs_end) =
+        read_der_tlv(leaf_der, cert_seq_start).ok_or("TLS 1.3 missing X.509 TBSCertificate")?;
+    if tbs_tag != TAG_SEQUENCE || tbs_end > cert_seq_end {
+        return Err("TLS 1.3 invalid X.509 TBSCertificate");
     }
 
-    if !allow_insecure && !expected_host.is_empty() && !san_matched {
+    let mut pos = tbs_start;
+    if pos < tbs_end && leaf_der[pos] == TAG_CONTEXT_0 {
+        let (_, _, next) = read_der_tlv(leaf_der, pos).ok_or("TLS 1.3 malformed X.509 version")?;
+        pos = next;
+    }
+
+    // serialNumber, signature, issuer, validity
+    for expected_tag in [TAG_INTEGER, TAG_SEQUENCE, TAG_SEQUENCE, TAG_SEQUENCE] {
+        if pos >= tbs_end {
+            return Err("TLS 1.3 truncated X.509 TBSCertificate");
+        }
+        let (tag, _, next) =
+            read_der_tlv(leaf_der, pos).ok_or("TLS 1.3 malformed X.509 TBSCertificate field")?;
+        if tag != expected_tag || next > tbs_end {
+            return Err("TLS 1.3 unexpected X.509 TBSCertificate field");
+        }
+        pos = next;
+    }
+
+    // subject
+    if pos >= tbs_end {
+        return Err("TLS 1.3 missing X.509 subject");
+    }
+    let (subject_tag, subject_start, subject_end) =
+        read_der_tlv(leaf_der, pos).ok_or("TLS 1.3 malformed X.509 subject")?;
+    if subject_tag != TAG_SEQUENCE || subject_end > tbs_end {
+        return Err("TLS 1.3 invalid X.509 subject");
+    }
+    let mut subject_pos = subject_end;
+
+    // subjectPublicKeyInfo
+    if subject_pos >= tbs_end {
+        return Err("TLS 1.3 missing X.509 SubjectPublicKeyInfo");
+    }
+    let (spki_tag, _, spki_end) = read_der_tlv(leaf_der, subject_pos)
+        .ok_or("TLS 1.3 malformed X.509 SubjectPublicKeyInfo")?;
+    if spki_tag != TAG_SEQUENCE || spki_end > tbs_end {
+        return Err("TLS 1.3 invalid X.509 SubjectPublicKeyInfo");
+    }
+    subject_pos = spki_end;
+
+    let mut extensions: Option<(u8, usize, usize)> = None;
+    while subject_pos < tbs_end {
+        let (tag, value_start, next) =
+            read_der_tlv(leaf_der, subject_pos).ok_or("TLS 1.3 malformed X.509 optional field")?;
+        if next > tbs_end {
+            return Err("TLS 1.3 invalid X.509 optional field bounds");
+        }
+        if tag == TAG_CONTEXT_3 {
+            if extensions.is_some() {
+                return Err("TLS 1.3 duplicate X.509 extensions");
+            }
+            extensions = Some((tag, value_start, next));
+        }
+        subject_pos = next;
+    }
+
+    *cn_len_out = 0;
+    extract_common_name(leaf_der, subject_start, subject_end, cn_out, cn_len_out)?;
+    let cn_name_len = *cn_len_out;
+    let target_ip = parse_ipv4_octets(expected_host);
+    let mut san = SanMatch {
+        expected_host,
+        expected_ip: target_ip,
+        cn_out,
+        cn_len_out,
+        first_name_saved: false,
+        san_present: false,
+        san_matched: false,
+    };
+
+    if let Some((tag, start, end)) = extensions {
+        extract_subject_alt_names(leaf_der, tag, start, end, &mut san)?;
+    }
+
+    // RFC 6125: once a SAN is present it is authoritative; CN is only a legacy fallback.
+    if !san.san_present && cn_name_len > 0 {
+        let cn = core::str::from_utf8(&san.cn_out[..cn_name_len]).unwrap_or("");
+        san.san_matched = match_dns_pattern(cn, expected_host)
+            || target_ip.is_some_and(|ip| parse_ipv4_octets(cn) == Some(ip));
+    }
+
+    if !allow_insecure && !expected_host.is_empty() && !san.san_matched {
         return Err("TLS 1.3 certificate SAN/CN does not match target host");
     }
 

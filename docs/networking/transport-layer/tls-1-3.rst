@@ -15,7 +15,7 @@ Keira implements a freestanding RFC 8446 TLS 1.3 protocol engine inside ``crates
 2. X.509 Certificate Hostname Validation
 ========================================
 
-``crates/net/src/tls/x509.rs`` implements a zero-allocation ASN.1 DER X.509 certificate parser extracting Subject Alternative Name (``OID 2.5.29.17``) DNS extensions and Common Name (``OID 2.5.4.3``) attributes, validating exact matches and single-label DNS wildcards (``*.example.com``). Callers may opt into ``TLS_FLAG_INSECURE`` (``-k``) to bypass certificate hostname verification when testing self-signed endpoints.
+``crates/net/src/tls/x509.rs`` implements a zero-allocation ASN.1 DER X.509 certificate parser that walks the TBSCertificate structure and extension TLVs instead of scanning for raw bytes. It extracts Subject Alternative Name (``OID 2.5.29.17``) DNS and IPv4 entries and Common Name (``OID 2.5.4.3``) attributes, validating exact matches and single-label DNS wildcards (``*.example.com``). When a Subject Alternative Name extension is present it is authoritative; Common Name matching is only used as a legacy fallback when no SAN extension exists. Malformed DER structures and truncated inputs are rejected. Callers may opt into ``TLS_FLAG_INSECURE`` (``-k``) to bypass certificate hostname verification when testing self-signed endpoints.
 
 3. Transparent Socket Slot Multiplexing
 =======================================
