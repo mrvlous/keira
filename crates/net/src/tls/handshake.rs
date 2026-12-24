@@ -222,12 +222,28 @@ pub mod client {
             offset += 2;
 
             // Extension 3: signature_algorithms (0x000D)
-            let sig_algs: [u16; 3] = [0x0403, 0x0804, 0x0401];
+            // Advertise all common TLS 1.3 CertificateVerify schemes so servers
+            // with ECDSA P-384/P-521 or RSA-PSS SHA-384/512 certificates work.
+            let sig_algs: [u16; 12] = [
+                0x0403, // ecdsa_secp256r1_sha256
+                0x0503, // ecdsa_secp384r1_sha384
+                0x0603, // ecdsa_secp521r1_sha512
+                0x0804, // rsa_pss_rsae_sha256
+                0x0805, // rsa_pss_rsae_sha384
+                0x0806, // rsa_pss_rsae_sha512
+                0x0807, // ed25519
+                0x0808, // ed448
+                0x0809, // rsa_pss_pss_sha256
+                0x080a, // rsa_pss_pss_sha384
+                0x080b, // rsa_pss_pss_sha512
+                0x0401, // rsa_pkcs1_sha256 (legacy compatibility)
+            ];
+            let sig_list_len = (sig_algs.len() * 2) as u16;
             buf[offset..offset + 2].copy_from_slice(&13u16.to_be_bytes());
             offset += 2;
-            buf[offset..offset + 2].copy_from_slice(&8u16.to_be_bytes());
+            buf[offset..offset + 2].copy_from_slice(&(sig_list_len + 2).to_be_bytes());
             offset += 2;
-            buf[offset..offset + 2].copy_from_slice(&6u16.to_be_bytes());
+            buf[offset..offset + 2].copy_from_slice(&sig_list_len.to_be_bytes());
             offset += 2;
             for alg in sig_algs {
                 buf[offset..offset + 2].copy_from_slice(&alg.to_be_bytes());

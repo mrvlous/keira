@@ -60,6 +60,50 @@ mod test {
     }
 
     #[test]
+    fn test_client_hello_advertises_ecdsa_p384_signature_scheme() {
+        let mut session = TlsSession::new();
+        let mut buf = [0u8; 512];
+        let len = session.build_client_hello(&mut buf, "api.ipify.org");
+
+        let mut p = 5 + 4 + 2 + 32;
+        let sid_len = buf[p] as usize;
+        p += 1 + sid_len;
+        let cs_len = u16::from_be_bytes([buf[p], buf[p + 1]]) as usize;
+        p += 2 + cs_len;
+        let comp_len = buf[p] as usize;
+        p += 1 + comp_len;
+        let ext_len = u16::from_be_bytes([buf[p], buf[p + 1]]) as usize;
+        p += 2;
+        let ext_end = (p + ext_len).min(len);
+
+        let mut schemes = [0u16; 32];
+        let mut scheme_count = 0usize;
+        while p + 4 <= ext_end {
+            let ext_type = u16::from_be_bytes([buf[p], buf[p + 1]]);
+            let ext_data_len = u16::from_be_bytes([buf[p + 2], buf[p + 3]]) as usize;
+            p += 4;
+            let ext_data_end = (p + ext_data_len).min(ext_end);
+            if ext_type == 0x000D && p + 2 <= ext_data_end {
+                let list_len = u16::from_be_bytes([buf[p], buf[p + 1]]) as usize;
+                let list_end = (p + 2 + list_len).min(ext_data_end);
+                let mut q = p + 2;
+                while q + 2 <= list_end && scheme_count < schemes.len() {
+                    schemes[scheme_count] = u16::from_be_bytes([buf[q], buf[q + 1]]);
+                    scheme_count += 1;
+                    q += 2;
+                }
+            }
+            p = ext_data_end;
+        }
+
+        assert!(scheme_count > 0, "signature_algorithms extension missing");
+        let advertised = &schemes[..scheme_count];
+        assert!(advertised.contains(&0x0403), "ECDSA P-256 SHA256 missing");
+        assert!(advertised.contains(&0x0503), "ECDSA P-384 SHA384 missing");
+        assert!(advertised.contains(&0x0805), "RSA-PSS SHA384 missing");
+    }
+
+    #[test]
     fn test_record_encryption_roundtrip() {
         let mut session = TlsSession::new();
         session.traffic_key = [0x42; 16];
