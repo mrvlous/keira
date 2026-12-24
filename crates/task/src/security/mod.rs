@@ -30,5 +30,5 @@ pub use seccomp::{
     get_mode as get_seccomp_mode, get_stats as get_seccomp_stats,
     is_syscall_allowed as seccomp_is_syscall_allowed, reset as seccomp_reset,
     set_mode as set_seccomp_mode, sys_seccomp, SeccompMode, SeccompState, SECCOMP_SET_MODE_FILTER,
-    SECCOMP_SET_MODE_STRICT, SECCOMP_STRICT_ACTIVE,
+    SECCOMP_SET_MODE_STRICT,
 };

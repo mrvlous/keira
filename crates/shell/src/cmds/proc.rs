@@ -331,6 +331,7 @@ pub mod task {
             euid: u32,
             egid: u32,
             rlimits: [keira_task::RLimit; keira_task::RLIM_NLIMITS],
+            seccomp: keira_task::SeccompState,
         }
 
         /// Captures the active supervisor task state before launching a Ring 3 child from `run`.
@@ -347,6 +348,7 @@ pub mod task {
                 euid: 0,
                 egid: 0,
                 rlimits: keira_task::default_rlimits(),
+                seccomp: keira_task::SeccompState::disabled(),
             };
             snap.cwd[0] = b'/';
             if let Some(ref task) = keira_task::scheduler::TASKS[0] {
@@ -358,6 +360,7 @@ pub mod task {
                 snap.euid = task.euid;
                 snap.egid = task.egid;
                 snap.rlimits = task.rlimits;
+                snap.seccomp = task.seccomp;
             }
             snap
         }
@@ -381,6 +384,7 @@ pub mod task {
                 task.euid = snap.euid;
                 task.egid = snap.egid;
                 task.rlimits = snap.rlimits;
+                task.seccomp = snap.seccomp;
                 for fd in 3..keira_task::MAX_FDS {
                     if task.fds[fd].is_open {
                         if task.fds[fd].write_mode {
@@ -402,7 +406,6 @@ pub mod task {
                 }
             }
             keira_task::signal::reset_signal_handlers(0);
-            keira_task::security::seccomp_reset();
         }
 
         /// Execute a freestanding user mode ELF program in an isolated address space with CLI arguments.

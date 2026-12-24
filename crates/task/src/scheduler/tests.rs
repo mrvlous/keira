@@ -41,6 +41,41 @@ impl Drop for TestLock {
 }
 
 #[test]
+fn test_seccomp_syscall_activation_and_monotonic_mode() {
+    let _lock = TestLock::acquire();
+    // SAFETY: `_lock` serializes scheduler global access and `init()` installs a clean current task.
+    unsafe {
+        init();
+        assert_eq!(
+            crate::security::get_seccomp_mode(),
+            crate::security::SeccompMode::Disabled
+        );
+        assert!(crate::security::sys_seccomp(99, 0, 0).is_err());
+        assert!(
+            crate::security::sys_seccomp(crate::security::SECCOMP_SET_MODE_STRICT, 1, 0).is_err()
+        );
+
+        assert!(
+            crate::security::sys_seccomp(crate::security::SECCOMP_SET_MODE_FILTER, 0, 0).is_ok()
+        );
+        assert_eq!(
+            crate::security::get_seccomp_mode(),
+            crate::security::SeccompMode::Filter
+        );
+        assert!(
+            crate::security::sys_seccomp(crate::security::SECCOMP_SET_MODE_STRICT, 0, 0).is_err()
+        );
+        assert!(
+            crate::security::sys_seccomp(crate::security::SECCOMP_SET_MODE_FILTER, 0, 0).is_ok()
+        );
+        assert_eq!(
+            crate::security::get_seccomp_mode(),
+            crate::security::SeccompMode::Filter
+        );
+    }
+}
+
+#[test]
 fn test_task_credentials_and_sigcontext() {
     let _lock = TestLock::acquire();
     // SAFETY: `_lock` serializes scheduler global access and `init()` sets `CURRENT_TASK_IDX = 0` with `TASKS[0]` valid.
@@ -137,6 +172,7 @@ fn test_task_process_groups_and_sessions() {
             mmap_aslr_offset: 0,
             brk_aslr_offset: 0,
             rlimits: crate::rlimit::default_rlimits(),
+            seccomp: crate::security::seccomp::SeccompState::disabled(),
             pgid: 0,
             sid: 0,
             on_cpu: false,
@@ -252,6 +288,7 @@ fn test_orphan_reparenting_and_reap() {
             mmap_aslr_offset: 0,
             brk_aslr_offset: 0,
             rlimits: crate::rlimit::default_rlimits(),
+            seccomp: crate::security::seccomp::SeccompState::disabled(),
             pgid: 1,
             sid: 1,
             on_cpu: false,

@@ -59,7 +59,7 @@ fn syscall_dispatcher_inner(
     arg5: u64,
     arg6: u64,
 ) -> u64 {
-    if num != 52 && !keira_task::security::check_syscall(num) {
+    if !keira_task::security::check_syscall(num) {
         return errno_to_ret(EPERM);
     }
     match num {

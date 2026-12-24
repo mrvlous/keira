@@ -62,7 +62,7 @@ pub use security::{
     get_seccomp_stats, seccomp_allow_syscall, seccomp_deny_syscall, seccomp_is_syscall_allowed,
     seccomp_reset, set_mac_mode, set_seccomp_mode, sys_seccomp, MacAuditEvent, MacDomain, MacMode,
     MacRule, SeccompMode, SeccompState, MAC_APPEND, MAC_ENABLED, MAC_EXEC, MAC_READ, MAC_WRITE,
-    SECCOMP_SET_MODE_FILTER, SECCOMP_SET_MODE_STRICT, SECCOMP_STRICT_ACTIVE,
+    SECCOMP_SET_MODE_FILTER, SECCOMP_SET_MODE_STRICT,
 };
 pub use signal::{
     add_job, reset_signal_handlers, sys_kill, JobInfo, JobState, JOB_COUNT, JOB_TABLE, MAX_JOBS,

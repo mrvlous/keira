@@ -236,8 +236,11 @@ pub fn handle_perf_event_open(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 
 /// Syscall 52: Secure computing filter application.
 pub fn handle_seccomp(arg1: u64, arg2: u64, arg3: u64) -> u64 {
-    keira_task::security::sys_seccomp(arg1 as u32, arg2 as u32, arg3)
-        .unwrap_or(errno_to_ret(EINVAL))
+    match keira_task::security::sys_seccomp(arg1 as u32, arg2 as u32, arg3) {
+        Ok(value) => value,
+        Err("Invalid seccomp operation") => errno_to_ret(EINVAL),
+        Err(_) => errno_to_ret(EPERM),
+    }
 }
 
 /// Syscall 53: Get time of day in microseconds.

@@ -473,6 +473,7 @@ pub mod state {
             mmap_aslr_offset: 0,
             brk_aslr_offset: 0,
             rlimits: crate::rlimit::default_rlimits(),
+            seccomp: crate::security::seccomp::SeccompState::disabled(),
             pgid: 0,
             sid: 0,
             on_cpu: true,

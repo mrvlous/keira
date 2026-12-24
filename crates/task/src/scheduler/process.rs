@@ -221,6 +221,7 @@ pub mod clone {
                         mmap_aslr_offset: parent.mmap_aslr_offset,
                         brk_aslr_offset: parent.brk_aslr_offset,
                         rlimits: parent.rlimits,
+                        seccomp: parent.seccomp,
                         pgid: parent.pgid,
                         sid: parent.sid,
                         on_cpu: false,
@@ -431,6 +432,7 @@ pub mod spawn {
             mmap_aslr_offset: 0,
             brk_aslr_offset: 0,
             rlimits: crate::rlimit::default_rlimits(),
+            seccomp: crate::security::seccomp::SeccompState::disabled(),
             pgid: parent_pgid,
             sid: parent_sid,
             on_cpu: false,
@@ -550,6 +552,7 @@ pub mod spawn {
         let mut parent_euid = 0u32;
         let mut parent_egid = 0u32;
         let mut parent_rlimits = crate::rlimit::default_rlimits();
+        let mut parent_seccomp = crate::security::seccomp::SeccompState::disabled();
         let mut parent_pgid = slot_idx;
         let mut parent_sid = slot_idx;
 
@@ -562,6 +565,7 @@ pub mod spawn {
             parent_euid = parent.euid;
             parent_egid = parent.egid;
             parent_rlimits = parent.rlimits;
+            parent_seccomp = parent.seccomp;
             parent_pgid = parent.pgid;
             parent_sid = parent.sid;
         }
@@ -619,6 +623,7 @@ pub mod spawn {
             mmap_aslr_offset: mmap_aslr,
             brk_aslr_offset: brk_aslr,
             rlimits: parent_rlimits,
+            seccomp: parent_seccomp,
             pgid: parent_pgid,
             sid: parent_sid,
             on_cpu: false,

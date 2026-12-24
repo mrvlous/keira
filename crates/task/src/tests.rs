@@ -23,42 +23,15 @@ fn test_task_and_fd_capacities() {
 }
 
 #[test]
-fn test_seccomp_strict_and_filter_modes() {
+fn test_seccomp_taskless_defaults_and_syscall_validation() {
     seccomp_reset();
-    set_seccomp_mode(SeccompMode::Strict);
-    assert_eq!(get_seccomp_mode(), SeccompMode::Strict);
-
-    // Allowed in strict: 1, 2, 7, 8, 15, 16, 52, 65
+    assert_eq!(get_seccomp_mode(), SeccompMode::Disabled);
     assert!(check_syscall(1));
-    assert!(check_syscall(2));
-    assert!(check_syscall(7));
-    assert!(check_syscall(15));
-    assert!(check_syscall(52));
-
-    // Denied in strict
-    assert!(!check_syscall(10));
-    assert!(!check_syscall(21)); // fork
-
-    let (checked, violations, last_viol) = get_seccomp_stats();
-    assert!(checked > 0);
-    assert_eq!(violations, 2);
-    assert_eq!(last_viol, 21);
-
-    seccomp_reset();
-    set_seccomp_mode(SeccompMode::Filter);
-
-    // Initially all allowed in bitmask
-    assert!(check_syscall(20));
-
-    // Deny syscall 20
-    seccomp_deny_syscall(20);
-    assert!(!check_syscall(20));
-
-    // Re-allow syscall 20
-    seccomp_allow_syscall(20);
-    assert!(check_syscall(20));
-
-    seccomp_reset();
+    assert!(check_syscall(999));
+    let (checked, violations, last_violation) = get_seccomp_stats();
+    assert!(checked >= 2);
+    assert_eq!(violations, 0);
+    assert_eq!(last_violation, 0);
 }
 
 #[test]
