@@ -39,29 +39,32 @@ class MaintainersIncludeDirective(SphinxDirective):
         entries = []
         current = None
 
-        for line in lines:
-            line_str = line.strip()
+        pending_name = None
+        for raw_line in lines:
+            line_str = raw_line.strip()
             if not line_str or line_str.startswith("#"):
                 continue
-            if line_str.startswith("The fields are:") or line_str.startswith("List of maintainers"):
+            if raw_line[0] in " \t":
                 continue
             if line_str.startswith(("P:", "M:", "W:", "S:", "F:")):
                 parts = line_str.split(":", 1)
                 tag = parts[0].strip()
                 val = parts[1].strip() if len(parts) > 1 else ""
-                if current and tag in current:
+                if current is None or (tag == "P" and current["P"]):
+                    if current:
+                        entries.append(current)
+                    current = {
+                        "name": pending_name or "",
+                        "P": [],
+                        "M": [],
+                        "W": [],
+                        "S": [],
+                        "F": [],
+                    }
+                if tag in current:
                     current[tag].append(val)
             else:
-                if current:
-                    entries.append(current)
-                current = {
-                    "name": line_str,
-                    "P": [],
-                    "M": [],
-                    "W": [],
-                    "S": [],
-                    "F": [],
-                }
+                pending_name = line_str
         if current:
             entries.append(current)
 
@@ -104,7 +107,7 @@ class MaintainersIncludeDirective(SphinxDirective):
             row += e3
 
             e4 = nodes.entry()
-            f_text = ", ".join(item["F"]) if item["F"] else "*"
+            f_text = ", ".join(item["F"]) if item["F"] else "-"
             e4 += nodes.paragraph(text=f_text)
             row += e4
 
