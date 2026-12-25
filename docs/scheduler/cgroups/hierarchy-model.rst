@@ -16,5 +16,5 @@ Subsystem Controllers
 ---------------------
 
 1. **CPU Shares (``max_cpu_shares``)**: Tracks relative CPU weight allocations per control group.
-2. **Memory Accounting (``max_memory_bytes`` / ``used_memory_bytes``)**: Tracks physical memory usage against per-group ceilings via ``check_memory_limit()``.
+2. **Memory Accounting (``max_memory_bytes`` / ``used_memory_bytes``)**: Tracks configured per-group ceilings and supports ``check_memory_limit()``; automatic allocation-path charging remains planned.
 3. **PID Namespace Translation**: ``translate_pid_to_namespace()`` in ``crates/task/src/cgroups/namespace.rs`` maps host PIDs into isolated namespace IDs (``host_pid + ns_id * 1000``).
