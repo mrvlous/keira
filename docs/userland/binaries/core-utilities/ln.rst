@@ -3,16 +3,16 @@
 ln Freestanding Core Utility
 ============================
 
-The ``ln`` executable (``/bin/ln``) is a freestanding Ring 3 core utility that creates symbolic links to files and directories across Keira's monolithic Virtual File System (VFS).
+The ``ln`` executable (``/bin/ln``) is a freestanding Ring 3 core utility that creates hard links on EXT4 and symbolic links to files and directories across Keira's monolithic Virtual File System (VFS).
 
 1. Architectural Purpose
 ========================
 
 In accordance with Keira's freestanding pure-kernel architecture:
 
-1. **Kernel Symlink Engine**: Interacts directly with Ring 0 via the canonical ``symlink()`` (Vector 92 ``SYS_SYMLINK``) and ``readlink()`` (Vector 93 ``SYS_READLINK``) system calls.
-2. **Transparent VFS Traversal**: Created links are registered into the VFS in-kernel symbolic link registry, allowing standard operations (``open``, ``read``, ``write``, ``stat`` and ``load_elf``) to transparently dereference target paths up to a recursion depth of 8.
-3. **Atomic Unlink Separation**: Removing a symbolic link via ``/bin/rm`` or ``unlink()`` unbinds the link itself without destroying or modifying the underlying target file.
+1. **Kernel Link Engines**: Hard links use Vector 115 (``SYS_LINK``) to add a directory entry pointing at the existing EXT4 inode and increment its link count. Symbolic links use canonical ``symlink()`` (Vector 92 ``SYS_SYMLINK``) and ``readlink()`` (Vector 93 ``SYS_READLINK``).
+2. **Transparent VFS Traversal**: Symbolic links are registered in the VFS symlink registry for transparent dereferencing up to depth 8. Hard links share the same inode, data extents and permissions; unlinking one name retains the data through the remaining names until the final link is removed.
+3. **Atomic Unlink Separation**: Removing either a symbolic link or one hard link name unbinds only that directory entry without destroying the underlying data while other names or the symbolic target remain.
 
 2. Command-Line Options
 =======================
@@ -26,7 +26,7 @@ In accordance with Keira's freestanding pure-kernel architecture:
      - Description
    * - ``-s``
      - ``--symbolic``
-     - Creates a symbolic link pointing to the specified target path
+     - Creates a hard link by default or a symbolic link with -s
    * - ``-f``
      - ``--force``
      - Removes existing destination files before establishing the link
@@ -41,6 +41,11 @@ In accordance with Keira's freestanding pure-kernel architecture:
 =================
 
 .. code-block:: bash
+
+   # Create a hard link on EXT4 for a regular file:
+   keira:/# ln /mnt/ext4/origin.txt /mnt/ext4/alias.txt
+   keira:/# rm /mnt/ext4/origin.txt
+   keira:/# cat /mnt/ext4/alias.txt
 
    # Create a symbolic link pointing to host resolution configuration:
    keira:/# ln -s /etc/hosts /tmp/hosts_link
@@ -67,5 +72,5 @@ In accordance with Keira's freestanding pure-kernel architecture:
 
 - **Source Path**: ``userland/coreutils/ln.c``
 - **Binary Location**: ``/bin/ln``
-- **System Call Invocations**: ``SYS_SYMLINK`` (Vector 92) and ``SYS_READLINK`` (Vector 93)
+- **System Call Invocations**: ``SYS_LINK`` (Vector 115), ``SYS_SYMLINK`` (Vector 92) and ``SYS_READLINK`` (Vector 93)
 - **Privilege Level**: Ring 3 unprivileged

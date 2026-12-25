@@ -16,6 +16,7 @@ File Descriptor I/O Primitives
 * ``close(fd)``: Deallocates the file descriptor index and decrements the underlying file table reference count via ``sys_close`` (Syscall 9).
 * ``lseek(fd, offset, whence)``: Repositions the read/write byte offset within an open regular file or block device via ``sys_lseek`` (Syscall 10), supporting ``SEEK_SET``, ``SEEK_CUR`` and ``SEEK_END``.
 * ``dup(oldfd)`` / ``dup2(oldfd, newfd)``: Duplicates an open file descriptor onto the lowest unused descriptor or a specific target index via ``sys_dup`` (Syscall 84) or ``sys_dup2`` (Syscall 85).
+* ``link(oldpath, newpath)``: Creates a hard link to an existing EXT4 inode via ``sys_link`` (Syscall 115) so both directory entries share data extents and link count.
 * ``pipe(pipefd)``: Creates a unidirectional data channel returning two file descriptors (read end in ``pipefd[0]``, write end in ``pipefd[1]``) via ``SYS_PIPE`` (Syscall 23).
 
 Process Lifecycle & Environment Management
