@@ -59,8 +59,9 @@ ETC_DIR         := etc
 DEPFLAGS        := -MMD -MP
 ifeq ($(ARCH),i686)
     ASM_FLAGS   := -f elf32
-    CFLAGS      := -ffreestanding -nostdlib -fno-stack-protector -m32 -O2 \
-                   -Wall -Wextra -Werror \
+    CFLAGS      := -ffreestanding -nostdlib -fno-pie -fno-pic \
+                   -fstack-protector-strong -mstack-protector-guard=global \
+                   -m32 -O2 -Wall -Wextra -Werror \
                    -mno-sse -mno-sse2 -mno-mmx -mno-sse3 -mno-ssse3 \
                    -mno-sse4.1 -mno-sse4.2 -mno-avx -mno-avx2 $(DEPFLAGS) \
                    -DKEIRA_VERSION=\"$(VERSION)\" \
@@ -75,8 +76,9 @@ ifeq ($(ARCH),i686)
                    -Wl,--build-id=none -static -no-pie -lgcc
 else
     ASM_FLAGS   := -f elf64
-    CFLAGS      := -ffreestanding -nostdlib -fno-stack-protector -m64 -O2 \
-                   -Wall -Wextra -Werror \
+    CFLAGS      := -ffreestanding -nostdlib -fno-pie -fno-pic \
+                   -fstack-protector-strong -mstack-protector-guard=global \
+                   -m64 -O2 -Wall -Wextra -Werror \
                    -mno-sse -mno-sse2 -mno-mmx -mno-sse3 -mno-ssse3 \
                    -mno-sse4.1 -mno-sse4.2 -mno-avx -mno-avx2 $(DEPFLAGS) \
                    -DKEIRA_VERSION=\"$(VERSION)\" \

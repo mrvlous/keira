@@ -109,7 +109,7 @@ The ``userland/Makefile`` provides targeted build recipes for cross-compilation,
 
 When introducing new utilities or extending existing packages in ``userland/``, contributors must observe the following invariants:
 
-1. **Freestanding C Compliance**: All userland code must compile with ``-ffreestanding -nostdlib -fno-stack-protector``. Never include host platform headers; use standard headers provided by ``userland/libc/include/``.
+1. **Freestanding C Compliance**: All userland code must compile cleanly with the Makefile flags ``-ffreestanding -nostdlib -fno-pie -fno-pic -fstack-protector-strong -mstack-protector-guard=global``. The global canary guard is required because normal Ring 3 tasks run with zero ``FS``/``GS`` segment bases. Never include host platform headers; use standard headers provided by ``userland/libc/include/``.
 2. **License Specification**: Every new file must start with the canonical Linux kernel SPDX tag: ``/* SPDX-License-Identifier: GPL-2.0-only */`` for C sources or ``# SPDX-License-Identifier: GPL-2.0-only`` for scripts.
 3. **Typography & Style Guidelines**: Strictly enforce zero Oxford commas and zero double whitespaces across all source comments and documentation text.
 4. **Domain Placement**:
