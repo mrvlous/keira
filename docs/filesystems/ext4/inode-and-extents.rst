@@ -43,4 +43,9 @@ Extent Tree Balancing & Insertion
 When file write operations expand beyond existing extents (e.g., via ``ext4_write_file_offset``), the extent engine executes sorted insertion:
 
 1. **Leaf Insertion**: Inodes initially accommodate up to 4 leaf extents in ``i_block``. If contiguous with an existing extent, length is coalesced without allocating extra nodes.
-2. **Multi-Leaf Tree Splitting**: When leaf capacity is exhausted, the engine splits the root into an index node (depth 1) referencing up to 4 child index blocks, each holding up to 340 extents, accommodating large multi-megabyte files seamlessly.
+2. **Multi-Level Tree Growth**: When a leaf or index node reaches capacity, the engine splits it and promotes the root as needed, supporting multi-level extent trees (depth up to 5) with leaf and index nodes holding up to 340 entries each.
+
+Hard Link Accounting
+--------------------
+
+Hard links add an additional directory entry referencing the same EXT4 inode and increment ``i_links_count``. Removing one name decrements the link count and frees the inode and extents only when the final link is removed. Directory hard links remain rejected to preserve acyclic hierarchy guarantees.
