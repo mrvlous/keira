@@ -3,7 +3,7 @@
 Userland C SDK & Utilities (userland/)
 ======================================
 
-Complete Ring 3 userspace environment, 54 binaries (45 utilities plus 9 test suites), libc.a and KCC compiler.
+Complete Ring 3 userspace environment, 56 binaries (47 utilities plus 9 test suites), libc.a and KCC compiler.
 
 Architecture & Subsystems
 =========================

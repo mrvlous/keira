@@ -3,7 +3,7 @@
 Keira Ring 3 Runtime Architecture, Build System & Packaging
 ===========================================================
 
-The ``userland`` domain provides the freestanding Ring 3 userspace runtime environment hosted directly within the Keira monolithic kernel repository. The Ring 3 runtime delivers an ultra-compact, dependency-free collection of 54 executables (45 utilities and compiler plus 9 test suites), a freestanding C standard runtime library (``libc.a``), a native C compiler toolchain (``kcc``) and comprehensive ABI harnesses.
+The ``userland`` domain provides the freestanding Ring 3 userspace runtime environment hosted directly within the Keira monolithic kernel repository. The Ring 3 runtime delivers an ultra-compact, dependency-free collection of 56 executables (47 utilities and compiler plus 9 test suites), a freestanding C standard runtime library (``libc.a``), a native C compiler toolchain (``kcc``) and comprehensive ABI harnesses.
 
 1. Architectural Principles & Kernel Demarcation
 ================================================
@@ -19,7 +19,7 @@ Keira enforces a strict separation between Ring 0 supervisor execution and Ring 
    graph TD
        Kernel["Keira Monolithic Kernel (crates/)"] <--> Syscall["Syscall Dispatcher (INT 0x80 / SYSCALL)"]
        Syscall <--> Libc["libc/<br/>Freestanding C Runtime & Headers"]
-       Libc --> Core["coreutils/<br/>18 File, Text & Module Utilities"]
+       Libc --> Core["coreutils/<br/>20 File, Text & Module Utilities"]
        Libc --> Proc["procutils/<br/>3 Process & Memory Utilities"]
        Libc --> Sys["sysutils/<br/>11 System Control Utilities"]
        Libc --> Init["init/<br/>3 Supervisor & Shutdown Utilities"]
@@ -42,8 +42,8 @@ The ``userland/`` tree is partitioned into specialized domains to maximize maint
      - Binary Count
      - Scope and Included Executables
    * - ``coreutils/``
-     - 18 binaries
-     - Fundamental POSIX file, text and kernel module utilities: ``cat``, ``chmod``, ``chown``, ``clear``, ``echo``, ``grep``, ``head``, ``insmod``, ``ln``, ``ls``, ``lsmod``, ``mkdir``, ``rm``, ``rmmod``, ``tail``, ``test`` (alias ``[``), ``touch`` and ``wc``.
+     - 20 binaries
+     - Fundamental POSIX file, text and kernel module utilities: ``cat``, ``chmod``, ``chown``, ``clear``, ``cp``, ``echo``, ``grep``, ``head``, ``insmod``, ``ln``, ``ls``, ``lsmod``, ``mkdir``, ``mv``, ``rm``, ``rmmod``, ``tail``, ``test`` (alias ``[``), ``touch`` and ``wc``.
    * - ``procutils/``
      - 3 binaries
      - Process table telemetry, memory mapping and signal dispatch: ``kill``, ``pmap`` and ``ps``.
@@ -89,7 +89,7 @@ The ``userland/Makefile`` provides targeted build recipes for cross-compilation,
 
 .. code-block:: bash
 
-   # Compile C library and all 54 userland binaries
+   # Compile C library and all 56 userland binaries
    make -C userland ARCH=x86_64 bins
 
    # Format all source files according to clang-format rules

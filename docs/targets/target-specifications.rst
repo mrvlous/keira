@@ -26,7 +26,7 @@ Complete Compilation Pipeline
 
        subgraph Autonomous Userland Runtime
            USER_MAKE["userland/Makefile (Autonomous Orchestrator)"] --> USER_CRT["crt0.o & libc.a"]
-           USER_MAKE --> USER_BINS["54 Userland Binaries & Tests"]
+           USER_MAKE --> USER_BINS["56 Userland Binaries & Tests"]
            USER_BINS --> USER_ELFS["build/x86/<arch>/staging/fs_root/bin/*"]
        end
 
@@ -188,14 +188,14 @@ Compilation artifacts are strictly isolated in ``build/`` by architecture:
        │   ├── iso/               # keira-<version>-i686.iso and keira-<version>-bare-i686.iso
        │   ├── obj/               # compiled *.asm.o object files
        │   ├── System.map         # kernel symbol address map
-       │   └── userland/          # libc.a, crt0.o and 54 userland ELF binaries
+       │   └── userland/          # libc.a, crt0.o and 56 userland ELF binaries
        └── x86_64/
            ├── bin/               # vmkeira kernel ELF binary
            ├── disk/              # initramfs.img, ext4.img and disk.img
            ├── iso/               # keira-<version>-x86_64.iso and keira-<version>-bare-x86_64.iso
            ├── obj/               # compiled *.asm.o object files
            ├── System.map         # kernel symbol address map
-           └── userland/          # libc.a, crt0.o and 54 userland ELF binaries
+           └── userland/          # libc.a, crt0.o and 56 userland ELF binaries
 
 Boot Media & Volume Labels
 ==========================
