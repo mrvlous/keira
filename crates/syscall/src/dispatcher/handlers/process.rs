@@ -30,7 +30,7 @@ use keira_task::scheduler::{
 use crate::user_copy::ENOSYS;
 use crate::user_copy::{
     copy_from_user, copy_to_user, errno_to_ret, read_user_string, validate_user_ptr, EACCES,
-    ECHILD, EFAULT, EINVAL, ENOENT, ENOMEM, ENOTDIR, EPERM, ESRCH,
+    EAGAIN, ECHILD, EFAULT, EINVAL, ENOENT, ENOMEM, ENOTDIR, EPERM, ESRCH,
 };
 
 /// Syscall 1: Print character to VGA console.
@@ -321,9 +321,13 @@ pub fn handle_exec(arg1: u64, arg2: u64) -> u64 {
                     }
                     pid as u64
                 }
-                Err(_) => {
+                Err(e) => {
                     vmm::free_user_pages(child_pml4, top_stack_page + pmm::PAGE_SIZE);
-                    errno_to_ret(ENOMEM)
+                    if e == keira_task::ERR_RLIMIT_NPROC {
+                        errno_to_ret(EAGAIN)
+                    } else {
+                        errno_to_ret(ENOMEM)
+                    }
                 }
             }
         }
@@ -500,7 +504,13 @@ pub fn handle_fork() -> u64 {
                 }
                 child_pid as u64
             }
-            Err(_) => errno_to_ret(ENOMEM),
+            Err(e) => {
+                if e == keira_task::ERR_RLIMIT_NPROC {
+                    errno_to_ret(EAGAIN)
+                } else {
+                    errno_to_ret(ENOMEM)
+                }
+            }
         }
     }
 }
@@ -552,7 +562,13 @@ pub fn handle_clone_thread(arg1: u64, arg2: u64, arg3: u64, arg4: u64, arg5: u64
                 }
                 child_pid as u64
             }
-            Err(_) => errno_to_ret(ENOMEM),
+            Err(e) => {
+                if e == keira_task::ERR_RLIMIT_NPROC {
+                    errno_to_ret(EAGAIN)
+                } else {
+                    errno_to_ret(ENOMEM)
+                }
+            }
         }
     }
 }

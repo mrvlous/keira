@@ -13,6 +13,23 @@
 
 //! Task cloning, process spawning and fork implementation.
 
+/// Error returned when creating a task would exceed the caller's `RLIMIT_NPROC` quota.
+pub const ERR_RLIMIT_NPROC: &str = "Scheduler: RLIMIT_NPROC exceeded";
+
+/// Counts live user tasks owned by `uid` for `RLIMIT_NPROC` enforcement.
+pub(crate) fn user_task_count(uid: u32) -> u64 {
+    // SAFETY: The caller executes in Ring 0 with interrupts masked or holds `SCHEDULER_LOCK`;
+    // `TASKS` is only read and slot entries are checked before inspection.
+    unsafe {
+        let tasks = &*core::ptr::addr_of!(crate::scheduler::core::TASKS);
+        tasks
+            .iter()
+            .flatten()
+            .filter(|task| task.is_user && task.uid == uid)
+            .count() as u64
+    }
+}
+
 pub mod clone {
     #[cfg(not(target_arch = "x86"))]
     use keira_mem::{pmm, vmm};
@@ -25,6 +42,9 @@ pub mod clone {
     use crate::scheduler::lifecycle::reap_orphaned_zombies_locked;
     #[cfg(not(target_arch = "x86"))]
     use crate::types::{InterruptContext, Task, TaskState};
+
+    #[cfg(not(target_arch = "x86"))]
+    use super::{user_task_count, ERR_RLIMIT_NPROC};
 
     pub const CLONE_VM: u64 = 0x0000_0100;
     pub const CLONE_FS: u64 = 0x0000_0200;
@@ -94,6 +114,13 @@ pub mod clone {
 
                 let ptr = &raw const TASKS;
                 if let Some(ref parent) = (*ptr)[parent_idx] {
+                    if parent.is_user
+                        && user_task_count(parent.uid)
+                            >= parent.rlimits[crate::rlimit::RLIMIT_NPROC].cur
+                    {
+                        return Err(ERR_RLIMIT_NPROC);
+                    }
+
                     let stack_frame = pmm::alloc_contiguous_frames(TASK_STACK_PAGES)
                         .ok_or("Out of memory for child stack")?;
                     let stack_top = stack_frame + TASK_STACK_SIZE;
@@ -287,6 +314,8 @@ pub mod spawn {
     use crate::scheduler::lifecycle::reap_orphaned_zombies;
     use crate::types::{FileDescriptor, InterruptContext, Task, TaskState, MAX_FDS};
 
+    use super::{user_task_count, ERR_RLIMIT_NPROC};
+
     #[cfg(test)]
     static mut TEST_TASK_STACKS: [[u8; 32768]; 16] = [[0; 32768]; 16];
 
@@ -462,6 +491,12 @@ pub mod spawn {
         user_rsp: u64,
         pml4_phys: u64,
     ) -> Result<usize, &'static str> {
+        if let Some(ref parent) = TASKS[CURRENT_TASK_IDX] {
+            if user_task_count(parent.uid) >= parent.rlimits[crate::rlimit::RLIMIT_NPROC].cur {
+                return Err(ERR_RLIMIT_NPROC);
+            }
+        }
+
         let mut slot = None;
         for (i, item) in TASKS.iter().enumerate().take(MAX_TASKS) {
             if item.is_none() {

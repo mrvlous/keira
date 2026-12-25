@@ -64,7 +64,9 @@ CONFIG_NET_WIFI=y
 #
 # Security, Hardening & Isolation
 #
-# POSIX resource limits (RLIMIT) and cryptographic entropy pools.
+# POSIX resource limits (RLIMIT) tracking all 16 categories and enforcing quotas
+# for open files, heap size, address space and per-user process count, paired
+# with cryptographic entropy pools.
 CONFIG_RLIMIT=y
 CONFIG_CRYPTO_ENTROPY=y
 

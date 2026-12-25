@@ -6,7 +6,7 @@ Milestone 46: Process Resource Limits (RLIMIT), Memory/FD Quota Enforcement & Pr
 1. Overview & Architectural Motivation
 ======================================
 
-Milestone 46 establishes an in-kernel process resource limiting and sandboxing subsystem for the Keira Kernel. Operating in conjunction with Hardware W^X Mitigations (Milestone 43), Kernel ASLR (Milestone 44) and Dynamic Stack Canary Protection (Milestone 45), resource limits (``rlimit``) restrict consumption of CPU time, memory allocations, open file descriptors and concurrent processes to protect the kernel and system against resource exhaustion, denial-of-service (DoS) attacks and runaway processes.
+Milestone 46 establishes an in-kernel process resource limiting and sandboxing subsystem for the Keira Kernel. Operating in conjunction with Hardware W^X Mitigations (Milestone 43), Kernel ASLR (Milestone 44) and Dynamic Stack Canary Protection (Milestone 45), resource limits (``rlimit``) track all 16 POSIX limit categories and enforce quotas for open file descriptors, heap growth, virtual address space and per-user process count to protect the kernel and system against resource exhaustion, denial-of-service (DoS) attacks and runaway processes.
 
 Prior to Milestone 46, userland tasks shared global kernel resource capacities without per-process quota enforcement, allowing any process to exhaust file descriptor slots or consume address space. Milestone 46 resolves this isolation gap through a pure monolithic kernel accounting subsystem:
 
@@ -23,11 +23,13 @@ Prior to Milestone 46, userland tasks shared global kernel resource capacities w
    - Implements native syscall vector 103: ``SYS_SETRLIMIT`` (set calling task resource limits with unprivileged restriction).
    - Implements native syscall vector 104: ``SYS_PRLIMIT64`` (query and modify limits of an arbitrary process with credential validation).
 
-3. **Hard Quota Enforcement in Kernel Syscall Handlers**:
+3. **Quota Enforcement in Kernel Subsystems**:
 
    - **File Descriptors (``RLIMIT_NOFILE``)**: Enforced in ``handle_open``, ``fcntl(F_DUPFD)``, ``handle_dup``, ``handle_pipe2`` and ``handle_socket``. Scans slots up to ``min(RLIMIT_NOFILE.cur, MAX_FDS)`` and returns ``-EMFILE`` when quota is exceeded.
    - **Heap Break (``RLIMIT_DATA``)**: Enforced in ``handle_brk``. Validates ``new_brk - program_break_start <= RLIMIT_DATA.cur``, returning ``-ENOMEM`` when limit is violated.
    - **Virtual Address Space (``RLIMIT_AS``)**: Enforced in ``handle_mmap``. Validates mapping size against ``RLIMIT_AS.cur``, returning ``-ENOMEM`` on violation.
+   - **Process Count (``RLIMIT_NPROC``)**: Enforced per real UID for Ring 3 tasks in ``spawn_user``, ``fork`` and ``clone``. Creation returns ``-EAGAIN`` when the count of user tasks owned by the UID reaches ``RLIMIT_NPROC.cur``.
+   - **Tracked-Only Limits**: ``RLIMIT_CPU``, ``RLIMIT_FSIZE``, ``RLIMIT_STACK``, ``RLIMIT_CORE``, ``RLIMIT_RSS``, ``RLIMIT_MEMLOCK``, ``RLIMIT_LOCKS``, ``RLIMIT_SIGPENDING``, ``RLIMIT_MSGQUEUE``, ``RLIMIT_NICE``, ``RLIMIT_RTPRIO`` and ``RLIMIT_RTTIME`` are inherited and readable/writable through the rlimit syscalls, but no kernel quota hook enforces them yet.
 
 4. **Virtual ProcFS Telemetry (``crates/fs/src/proc/task/limits.rs``)**:
 
@@ -146,103 +148,103 @@ The 16 standard POSIX resource limits are managed in pure freestanding Rust with
      - Soft Default
      - Hard Default
      - Unit
-     - Enforcing Subsystem
+     - Status & Enforcing Subsystem
    * - ``RLIMIT_CPU`` (0)
      - Max cpu time
      - ``unlimited``
      - ``unlimited``
      - seconds
-     - Scheduler Accounting
+     - Tracked only
    * - ``RLIMIT_FSIZE`` (1)
      - Max file size
      - ``unlimited``
      - ``unlimited``
      - bytes
-     - VFS Write Operations
+     - Tracked only
    * - ``RLIMIT_DATA`` (2)
      - Max data size
      - 32 MiB
      - 64 MiB
      - bytes
-     - Heap Manager (``handle_brk``)
+     - Enforced in ``handle_brk``
    * - ``RLIMIT_STACK`` (3)
      - Max stack size
      - 8 MiB
      - 16 MiB
      - bytes
-     - Stack Allocation Subsystem
+     - Tracked only
    * - ``RLIMIT_CORE`` (4)
      - Max core file size
      - 0
      - ``unlimited``
      - bytes
-     - Core Dump Engine
+     - Tracked only
    * - ``RLIMIT_RSS`` (5)
      - Max resident set
      - ``unlimited``
      - ``unlimited``
      - bytes
-     - VMM Paging Engine
+     - Tracked only
    * - ``RLIMIT_NPROC`` (6)
      - Max processes
      - 64
      - 64
      - processes
-     - Task Spawner (``spawn_user``)
+     - Enforced in ``spawn_user``, ``fork`` and ``clone``
    * - ``RLIMIT_NOFILE`` (7)
      - Max open files
      - 32
      - 32
      - files
-     - Descriptor Table (``open``, ``pipe2``, ``socket``)
+     - Enforced in ``open``, ``dup``, ``fcntl``, ``pipe2`` and ``socket``
    * - ``RLIMIT_MEMLOCK`` (8)
      - Max locked memory
      - 64 KiB
      - 64 KiB
      - bytes
-     - Memory Locking Subsystem
+     - Tracked only
    * - ``RLIMIT_AS`` (9)
      - Max address space
      - 128 MiB
      - 256 MiB
      - bytes
-     - VMM Mmap Subsystem (``handle_mmap``)
+     - Enforced in ``handle_mmap``
    * - ``RLIMIT_LOCKS`` (10)
      - Max file locks
      - ``unlimited``
      - ``unlimited``
      - locks
-     - Advisory Lock Manager
+     - Tracked only
    * - ``RLIMIT_SIGPENDING`` (11)
      - Max pending signals
      - 64
      - 64
      - signals
-     - Signal Queue Subsystem
+     - Tracked only
    * - ``RLIMIT_MSGQUEUE`` (12)
      - Max msgqueue size
      - 800 KiB
      - 800 KiB
      - bytes
-     - POSIX Message Queue Subsystem
+     - Tracked only
    * - ``RLIMIT_NICE`` (13)
      - Max nice priority
      - 0
      - 0
      - priority
-     - Scheduler Priority Engine
+     - Tracked only
    * - ``RLIMIT_RTPRIO`` (14)
      - Max realtime priority
      - 0
      - 0
      - priority
-     - Scheduler Realtime Engine
+     - Tracked only
    * - ``RLIMIT_RTTIME`` (15)
      - Max realtime timeout
      - ``unlimited``
      - ``unlimited``
      - us
-     - Watchdog Subsystem
+     - Tracked only
 
 5. Verification & Quality Assurance
 ===================================
@@ -254,13 +256,15 @@ All Milestone 46 features have undergone dual-architecture verification and live
    - Reads default ``RLIMIT_NOFILE`` via ``getrlimit`` and verifies valid values.
    - Verifies invalid resource indices return ``EINVAL``.
    - Verifies NULL pointers return ``EFAULT``.
+   - Rejects soft limits above hard limits with ``EINVAL``.
    - Lowers ``RLIMIT_NOFILE`` in child process and verifies subsequent ``open()`` calls fail with ``EMFILE``.
+   - Lowers ``RLIMIT_NPROC`` in child process and verifies subsequent ``fork()`` calls fail with ``EAGAIN``.
    - Reads ``/proc/self/limits`` and validates table headers and content formatting.
 
 2. **Quality Gate Compliance**:
 
    - ``make format``: Clean formatting across Rust and C codebases.
    - ``make lint``: 0 errors and 0 warnings across all 12 crates and userland C sources.
-   - ``make test-unit``: All 55 ``keira-fs``, 32 ``keira-task``, 31 ``keira-syscall`` and 50 ``keira-shell`` unit tests passed.
+   - ``make test-unit``: All host unit tests across all 12 crates passed sequentially, including the new ``keira-task`` per-UID ``RLIMIT_NPROC`` quota test and the ``keira-syscall`` bounded user-string boundary tests.
    - ``make full``: Clean release builds and disk images generated for ``x86_64`` and ``i686``.
    - ``make test-all``: Automated headless smoke tests passed for both architectures.

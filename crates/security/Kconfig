@@ -2,8 +2,8 @@
 
 # Security & Enclave Subsystem Configuration
 #
-# Configures POSIX resource limits (RLIMIT) and cryptographic entropy pools
-# seeded by hardware RDRAND and timing jitter.
+# Configures POSIX resource limits (RLIMIT) quota enforcement and cryptographic
+# entropy pools seeded by hardware RDRAND and timing jitter.
 
 menu "Security, Hardening & Isolation"
 
@@ -11,8 +11,8 @@ config RLIMIT
 	bool "POSIX Resource Limits (RLIMIT)"
 	default y
 	help
-	  Enforce task resource limits including stack size, open files
-	  and maximum address space boundaries.
+	  Manage all 16 POSIX limits and enforce quotas for open files, heap
+	  size, address space and per-user process count.
 
 config CRYPTO_ENTROPY
 	bool "Cryptographic Entropy & Random Number Pool"

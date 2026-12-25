@@ -218,12 +218,39 @@ int run_test_abi_proc(void) {
         if (fd1 >= 0) {
             close(fd1);
         }
+
+        struct rlimit zero_nproc;
+        if (getrlimit(RLIMIT_NPROC, &zero_nproc) != 0) {
+            puts("  [FAIL] getrlimit(RLIMIT_NPROC) failed in child");
+            exit(1);
+        }
+        struct rlimit bad_nproc;
+        bad_nproc.rlim_cur = 1;
+        bad_nproc.rlim_max = 0;
+        if (setrlimit(RLIMIT_NPROC, &bad_nproc) == 0 || errno != EINVAL) {
+            puts("  [FAIL] setrlimit accepted soft limit above hard limit");
+            exit(1);
+        }
+        zero_nproc.rlim_cur = 0;
+        if (setrlimit(RLIMIT_NPROC, &zero_nproc) != 0) {
+            puts("  [FAIL] setrlimit lowering RLIMIT_NPROC failed in child");
+            exit(1);
+        }
+        pid_t blocked = fork();
+        if (blocked != -1 || errno != EAGAIN) {
+            puts("  [FAIL] fork bypassed RLIMIT_NPROC quota");
+            if (blocked > 0) {
+                int blocked_st = 0;
+                waitpid(blocked, &blocked_st, 0);
+            }
+            exit(1);
+        }
         exit(0);
     } else if (rlim_child > 0) {
         int rlim_st = 0;
         waitpid(rlim_child, &rlim_st, 0);
         if (!WIFEXITED(rlim_st) || WEXITSTATUS(rlim_st) != 0) {
-            puts("  [FAIL] Child RLIMIT_NOFILE enforcement test failed");
+            puts("  [FAIL] Child RLIMIT enforcement test failed");
             return 1;
         }
     }

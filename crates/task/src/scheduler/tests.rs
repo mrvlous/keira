@@ -303,6 +303,89 @@ fn test_orphan_reparenting_and_reap() {
 }
 
 #[test]
+fn test_rlimit_nproc_blocks_process_creation() {
+    let _lock = TestLock::acquire();
+    // SAFETY: `_lock` serializes scheduler globals; only `TASKS` metadata is inspected and no user
+    // stack or page table is touched because both spawn paths reject before allocation.
+    unsafe {
+        init();
+        let mut user_task = Task {
+            id: 1,
+            name: "nproc_user",
+            comm: [0u8; 32],
+            comm_len: 0,
+            cmdline: [0u8; 128],
+            cmdline_len: 0,
+            rsp: 0,
+            stack_addr: 0,
+            state: TaskState::Ready,
+            fds: [FileDescriptor::new(); MAX_FDS],
+            program_break: 0,
+            program_break_start: 0,
+            cwd: [0u8; 128],
+            cwd_len: 1,
+            parent_id: 0,
+            pml4_phys: 0,
+            exit_code: 0,
+            is_user: true,
+            uid: 500,
+            gid: 500,
+            euid: 500,
+            egid: 500,
+            saved_sigcontext: None,
+            signal_mask: 0,
+            pending_signals: 0,
+            is_orphan: false,
+            tgid: 1,
+            is_thread: false,
+            clear_child_tid: 0,
+            tls: 0,
+            cpu_ticks: 0,
+            switches: 0,
+            stack_aslr_offset: 0,
+            mmap_aslr_offset: 0,
+            brk_aslr_offset: 0,
+            rlimits: crate::rlimit::default_rlimits(),
+            seccomp: crate::security::seccomp::SeccompState::disabled(),
+            pgid: 0,
+            sid: 0,
+            on_cpu: false,
+        };
+        user_task.rlimits[crate::rlimit::RLIMIT_NPROC] = crate::rlimit::RLimit::new(1, 1);
+        TASKS[1] = Some(user_task);
+
+        let saved_cwd = TASKS[0].as_ref().unwrap().cwd;
+        let saved_cwd_len = TASKS[0].as_ref().unwrap().cwd_len;
+        if let Some(ref mut parent) = TASKS[0] {
+            parent.is_user = true;
+            parent.uid = 500;
+            parent.rlimits[crate::rlimit::RLIMIT_NPROC] = crate::rlimit::RLimit::new(1, 1);
+        }
+
+        assert_eq!(
+            crate::scheduler::process::user_task_count(500),
+            2,
+            "both current and dummy tasks must count toward RLIMIT_NPROC"
+        );
+        assert_eq!(
+            spawn_user("blocked", 0, 0, 0),
+            Err(crate::scheduler::ERR_RLIMIT_NPROC)
+        );
+        assert_eq!(fork_current_task(), Err(crate::scheduler::ERR_RLIMIT_NPROC));
+
+        TASKS[1] = None;
+        if let Some(ref mut parent) = TASKS[0] {
+            parent.is_user = false;
+            parent.uid = 0;
+            parent.rlimits[crate::rlimit::RLIMIT_NPROC] =
+                crate::rlimit::default_rlimits()[crate::rlimit::RLIMIT_NPROC];
+            parent.cwd = saved_cwd;
+            parent.cwd_len = saved_cwd_len;
+        }
+    }
+}
+
+#[test]
 fn test_scheduler_telemetry_counters() {
     let _lock = TestLock::acquire();
     // SAFETY: `_lock` serializes access to scheduler globals while `init()` resets the task table.

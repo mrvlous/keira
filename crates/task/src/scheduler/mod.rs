@@ -50,7 +50,7 @@ pub use lifecycle::{
 pub use process::{
     clone_current_task, fork_current_task, spawn, spawn_user, CLONE_CHILD_CLEARTID,
     CLONE_CHILD_SETTID, CLONE_FILES, CLONE_FS, CLONE_PARENT_SETTID, CLONE_SETTLS, CLONE_SIGHAND,
-    CLONE_THREAD, CLONE_VM,
+    CLONE_THREAD, CLONE_VM, ERR_RLIMIT_NPROC,
 };
 pub use signal::{
     get_current_pending_signals, get_current_signal_mask, send_signal, set_saved_sigcontext,
