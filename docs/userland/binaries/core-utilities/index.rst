@@ -15,6 +15,7 @@ Subtopics & Specifications
    chmod
    chown
    clear
+   cp
    echo
    grep
    head
@@ -23,6 +24,7 @@ Subtopics & Specifications
    ls
    lsmod
    mkdir
+   mv
    rm
    rmmod
    tail
