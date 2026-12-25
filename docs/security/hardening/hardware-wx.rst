@@ -20,7 +20,7 @@ Milestone 43 introduces foundational hardware exploit mitigations and strict W^X
    - **CR0.WP (Write Protect - bit 16)**: Enforces supervisor write-protection, preventing Ring 0 kernel code from accidentally or maliciously overwriting read-only user and kernel pages.
    - **IA32_EFER.NXE (No-Execute Enable - bit 11)**: Activates hardware page-table bit 63 (``PAGE_NO_EXECUTE``), enabling the CPU Memory Management Unit (MMU) to trap any execution attempts on stack and heap pages into ``#PF`` (Page Fault) exceptions.
    - **CR4.SMEP (Supervisor Mode Execution Prevention - bit 20)**: Detects and enables silicon-level blocking of Ring 0 kernel execution from user-space virtual addresses.
-   - **CR4.SMAP (Supervisor Mode Access Prevention - bit 21)**: Detects and configures hardware restrictions preventing supervisor read/write access to user memory outside sanctioned user-copy windows.
+   - **CR4.SMAP (Supervisor Mode Access Prevention - bit 21)**: Detected and reported through CPUID for visibility but deliberately left disabled in ``CR4``. Kernel user-copy paths validate user ranges and then access user memory directly without ``STAC``/``CLAC`` windows, so enabling SMAP without that conversion would fault legitimate syscalls.
    - **CR4.UMIP (User-Mode Instruction Prevention - bit 11)**: Detects and activates silicon traps for userland execution of sensitive instructions (``SGDT``, ``SIDT``, ``SLDT``, ``SMSW``, ``STR``).
 
 3. **Supervisor Mitigation & Security Inspector (``secinfo``)**:
@@ -45,7 +45,7 @@ Milestone 43 introduces foundational hardware exploit mitigations and strict W^X
        subgraph MMU["CPU Hardware Memory Management Unit (MMU)"]
            EFER["IA32_EFER.NXE (Bit 11)"]
            CR0["CR0.WP (Bit 16)"]
-           CR4["CR4.SMEP / SMAP / UMIP"]
+           CR4["CR4.SMEP / UMIP (SMAP detected, not enabled)"]
            PTE["PTE Bit 63 (PAGE_NO_EXECUTE)"]
        end
 
@@ -79,7 +79,7 @@ During early kernel architecture initialization (``crates/arch/src/init/sequence
 
 1. Enables ``CR0.WP`` (bit 16) by reading CR0, applying bitwise OR with ``1 << 16`` and writing back.
 2. If NX is supported by CPUID, reads ``IA32_EFER`` MSR (``0xC0000080``), sets bit 11 (``NXE``) and writes back with ``wrmsr``.
-3. Evaluates SMEP and UMIP capabilities, setting their respective bits in ``CR4`` when hardware support is present.
+3. Evaluates SMEP and UMIP capabilities, setting their respective bits in ``CR4`` when hardware support is present. SMAP support is only recorded for telemetry and ``CR4.SMAP`` remains clear.
 
 B. Memory Subsystem NX/DEP Bit 63 Enforcement
 ---------------------------------------------
@@ -111,7 +111,7 @@ D. Ring 0 Supervisor secinfo Command (crates/shell/src/cmds/sys.rs)
 
 The supervisor command displays:
 
-- Active hardware CPU mitigations: CR0.WP, EFER.NXE, CR4.SMEP, CR4.SMAP and CR4.UMIP.
+- Active hardware CPU mitigations: CR0.WP, EFER.NXE, CR4.SMEP and CR4.UMIP. CR4.SMAP is displayed as detected capability only because it is not enabled.
 - Memory boundary policies: W^X rejection, RX text segment, RW+NX stack/heap/data and null guard page protection.
 - When invoked with ``-v`` (``secinfo -v``), displays virtual memory fault telemetry counters: total page faults, Copy-on-Write duplications, stack auto-growth expansions, demand-paged VMA allocations and trapped access violations.
 
@@ -124,7 +124,7 @@ All mitigations and telemetry were verified across both ``x86_64`` and ``i686`` 
 
    - ``make format``: Clean formatting across Rust and C source trees.
    - ``make lint``: Zero clippy warnings and zero clang-tidy errors.
-   - ``make test-unit``: All 47 shell, 31 syscall, 27 task, 23 arch and core tests passed with code 0.
+   - ``make test-unit``: All host unit tests across all 12 crates passed with code 0.
    - ``make full``: Release kernels and bootable ISOs generated cleanly for ``x86_64`` and ``i686``.
    - ``make test-all``: Automated headless QEMU smoke tests passed cleanly for both architectures.
 

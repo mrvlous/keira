@@ -18,7 +18,7 @@ System-Wide Telemetry Nodes
    * - Path
      - Content & Monitored Subsystems
    * - ``/proc/cpuinfo``
-     - Processor model, family, stepping, core topology and active CPUID security features (SMEP, SMAP, UMIP, NX).
+     - Processor model, family, stepping, core topology and CPUID security feature flags (SMEP, SMAP, UMIP, NX).
    * - ``/proc/meminfo``
      - Total physical RAM, available buddy allocator pages, active page cache memory and slab magazine consumption.
    * - ``/proc/mounts``

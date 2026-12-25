@@ -2190,7 +2190,7 @@ pub mod info {
 
             vga::print_str("    CR4.SMAP (Supervisor Access Prev):");
             print_status_badge(sec.smap_active, sec.has_smap);
-            vga::print_str(" User access boundary enforcement\n");
+            vga::print_str(" Detected capability (not enforced)\n");
 
             vga::print_str("    CR4.UMIP (User Instruction Prev):");
             print_status_badge(sec.umip_active, sec.has_umip);

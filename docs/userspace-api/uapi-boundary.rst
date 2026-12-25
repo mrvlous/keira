@@ -76,7 +76,7 @@ Page Table Permissions
 
 - All user space page table entries have the ``PAGE_USER`` bit (``bit 2 = 1``) set in Page Directory Entries (PDE) and Page Table Entries (PTE).
 - All kernel space page table entries clear ``PAGE_USER`` (``bit 2 = 0``), preventing Ring 3 code from reading, modifying or executing kernel memory.
-- Supervisor Mode Execution Prevention (SMEP) and Supervisor Mode Access Prevention (SMAP) ensure Ring 0 kernel execution never executes user memory or unintentionally dereferences user pointers without validation.
+- Supervisor Mode Execution Prevention (SMEP) prevents Ring 0 kernel execution of user pages. SMAP capability is detected and reported but left disabled because kernel user-copy paths validate ranges and access user memory directly without ``STAC``/``CLAC`` windows. Syscall handlers and ``copy_from_user``/``copy_to_user`` helpers enforce pointer validation in software.
 
 3. System Call Calling Conventions
 ==================================

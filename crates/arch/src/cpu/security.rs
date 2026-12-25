@@ -15,8 +15,10 @@
 //!
 //! Provides inspection and activation of hardware protection primitives including
 //! CR0.WP (Write Protect), CR4.SMEP (Supervisor Mode Execution Prevention),
-//! CR4.SMAP (Supervisor Mode Access Prevention), CR4.UMIP (User-Mode Instruction
-//! Prevention) and IA32_EFER.NXE (No-Execute Enable) for hardware W^X enforcement.
+//! CR4.UMIP (User-Mode Instruction Prevention) and IA32_EFER.NXE (No-Execute Enable)
+//! for hardware W^X enforcement. CR4.SMAP (Supervisor Mode Access Prevention) is
+//! detected and reported for telemetry but intentionally left disabled until kernel
+//! user-copy paths use STAC/CLAC windows around validated user accesses.
 
 use core::sync::atomic::{AtomicU32, Ordering};
 
