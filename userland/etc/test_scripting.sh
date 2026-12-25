@@ -122,5 +122,29 @@ else
     exit 1
 fi
 
+# 9. Hard Link Creation and Unlink Retention on EXT4
+echo "[TEST 8] Evaluating hard link behavior on EXT4..."
+echo "hard_link_script_payload" > /mnt/ext4/sh_hardlink_origin.txt
+ln /mnt/ext4/sh_hardlink_origin.txt /mnt/ext4/sh_hardlink_alias.txt
+if [ -f /mnt/ext4/sh_hardlink_alias.txt ]; then
+    echo "  [OK]   ln created hard link alias"
+else
+    echo "  [FAIL] hard link alias missing"
+    exit 1
+fi
+rm /mnt/ext4/sh_hardlink_origin.txt
+if [ -f /mnt/ext4/sh_hardlink_alias.txt ]; then
+    echo "  [OK]   hard link alias survived origin unlink"
+else
+    echo "  [FAIL] hard link alias vanished after origin unlink"
+    exit 1
+fi
+if grep hard_link_script_payload /mnt/ext4/sh_hardlink_alias.txt > /tmp/sh_hardlink_grep.txt; then
+    echo "  [OK]   hard link payload preserved"
+else
+    echo "  [FAIL] hard link payload mismatch"
+    exit 1
+fi
+
 echo "[TEST] All shell scripting language tests passed successfully!"
 exit 0

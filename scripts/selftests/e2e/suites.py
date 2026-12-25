@@ -376,6 +376,7 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
     for cmd in (
         "mkdir /mnt/ext4/e2e_rw",
         "echo EXT4_PERSIST_KEIRA_2026 > /mnt/ext4/e2e_rw/hello.txt",
+        "ln /mnt/ext4/e2e_rw/hello.txt /mnt/ext4/e2e_rw/hello_link.txt",
         "ls -l /mnt/ext4/e2e_rw",
         "cat /proc/daemons",
         "df",
@@ -383,7 +384,7 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
         mon.send_cmd_wait(proc, cmd, prompt_prefix="keira:/", timeout=8.0, delay=0.35)
     ok_e4, vga_e4 = mon.send_cmd_wait(
         proc,
-        "cat /mnt/ext4/e2e_rw/hello.txt",
+        "cat /mnt/ext4/e2e_rw/hello.txt && cat /mnt/ext4/e2e_rw/hello_link.txt && rm /mnt/ext4/e2e_rw/hello.txt && cat /mnt/ext4/e2e_rw/hello_link.txt",
         marker="EXT4_PERSIST_KEIRA_2026",
         timeout=10.0,
         delay=0.5,
@@ -590,6 +591,10 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         "run /bin/reboot --help",
         "run /bin/mkdir -p /mnt/ext4/e2e_rw32",
         "run /bin/touch /mnt/ext4/e2e_rw32/hello.txt",
+        "run /bin/ln /mnt/ext4/e2e_rw32/hello.txt /mnt/ext4/e2e_rw32/hello_link.txt",
+        "run /bin/cp /mnt/ext4/e2e_rw32/hello_link.txt /mnt/ext4/e2e_rw32/hardlink_copy.txt",
+        "run /bin/rm /mnt/ext4/e2e_rw32/hello.txt",
+        "run /bin/cat /mnt/ext4/e2e_rw32/hello_link.txt",
         "run /bin/ls -l /mnt/ext4/e2e_rw32",
     ):
         ok_u, vga_u = mon.send_cmd_wait(

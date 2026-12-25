@@ -474,5 +474,88 @@ int run_test_abi_fs(void) {
     puts("  [INFO] Syscall 100 fstat verified on character devices and regular files");
     puts("  [OK]   Century Syscall 100 descriptor metadata query operational");
 
+    /* 39. Hard Link Creation and Unlink Retention (SYS_LINK Vector 115) */
+    puts("  [TEST] Hard link creation and unlink retention (SYS_LINK)...");
+    const char *hlink_origin = "/mnt/ext4/hlink_origin.txt";
+    const char *hlink_alias = "/mnt/ext4/hlink_alias.txt";
+    unlink(hlink_origin);
+    unlink(hlink_alias);
+    int hfd = open(hlink_origin, O_CREAT | O_WRONLY | O_TRUNC, 0644);
+    if (hfd < 0) {
+        puts("  [FAIL] Failed to create hard link test origin on EXT4");
+        return 1;
+    }
+    const char *hpayload = "HARDLINK_EXT4_OK";
+    if (write(hfd, hpayload, strlen(hpayload)) != (ssize_t)strlen(hpayload)) {
+        puts("  [FAIL] Failed to write hard link test payload");
+        close(hfd);
+        return 1;
+    }
+    close(hfd);
+
+    if (link(hlink_origin, hlink_alias) != 0) {
+        printf("  [FAIL] link() failed: errno=%d\n", errno);
+        unlink(hlink_origin);
+        return 1;
+    }
+    struct stat hst_origin;
+    struct stat hst_alias;
+    memset(&hst_origin, 0, sizeof(hst_origin));
+    memset(&hst_alias, 0, sizeof(hst_alias));
+    if (stat(hlink_origin, &hst_origin) != 0 || stat(hlink_alias, &hst_alias) != 0) {
+        puts("  [FAIL] stat() failed for hard link entries");
+        unlink(hlink_origin);
+        unlink(hlink_alias);
+        return 1;
+    }
+    if (hst_origin.st_nlink < 2 || hst_alias.st_nlink < 2) {
+        printf("  [FAIL] Expected st_nlink >= 2, got %u and %u\n", hst_origin.st_nlink,
+               hst_alias.st_nlink);
+        unlink(hlink_origin);
+        unlink(hlink_alias);
+        return 1;
+    }
+    if (link(hlink_origin, hlink_alias) == 0 || errno != EEXIST) {
+        puts("  [FAIL] link() overwrote existing destination");
+        unlink(hlink_origin);
+        unlink(hlink_alias);
+        return 1;
+    }
+    if (unlink(hlink_origin) != 0) {
+        puts("  [FAIL] unlink() failed for hard link origin");
+        unlink(hlink_alias);
+        return 1;
+    }
+    if (access(hlink_origin, F_OK) == 0) {
+        puts("  [FAIL] Unlinked origin name still exists");
+        unlink(hlink_alias);
+        return 1;
+    }
+    int hfd_verify = open(hlink_alias, O_RDONLY, 0);
+    if (hfd_verify < 0) {
+        puts("  [FAIL] Hard link alias did not preserve inode after origin unlink");
+        unlink(hlink_alias);
+        return 1;
+    }
+    char hbuf[32];
+    memset(hbuf, 0, sizeof(hbuf));
+    ssize_t hn = read(hfd_verify, hbuf, sizeof(hbuf) - 1);
+    close(hfd_verify);
+    if (hn != (ssize_t)strlen(hpayload) || strcmp(hbuf, hpayload) != 0) {
+        printf("  [FAIL] Hard link payload mismatch: '%s'\n", hbuf);
+        unlink(hlink_alias);
+        return 1;
+    }
+    struct stat hst_after;
+    memset(&hst_after, 0, sizeof(hst_after));
+    if (stat(hlink_alias, &hst_after) != 0 || hst_after.st_nlink != 1) {
+        printf("  [FAIL] Expected remaining nlink 1, got %u\n", hst_after.st_nlink);
+        unlink(hlink_alias);
+        return 1;
+    }
+    unlink(hlink_alias);
+    puts("  [INFO] Hard link inode sharing and unlink retention verified");
+    puts("  [OK]   Hard link creation and unlink retention operational");
+
     return 0;
 }
