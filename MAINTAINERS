@@ -10,13 +10,6 @@ The fields are:
 	S: Subsystem Status (Supported, Maintained, Odd Fixes, Orphan, Obsolete)
 	F: Files and directories matching this subsystem
 
-THE KEIRA KERNEL PROJECT
-P: Moh. Ananda Firmansyah Putra
-M: mrvlous@proton.me
-W: https://github.com/mrvlous
-S: Maintained
-F: *
-
 ARCHITECTURE & HARDWARE BRINGUP
 P: Moh. Ananda Firmansyah Putra
 M: mrvlous@proton.me
@@ -24,8 +17,6 @@ S: Maintained
 F: arch/
 F: crates/arch/
 F: targets/
-F: docs/arch/
-F: docs/targets/
 
 BUILD SYSTEM & TOOLCHAIN CONFIGURATION
 P: Moh. Ananda Firmansyah Putra
@@ -113,10 +104,16 @@ P: Moh. Ananda Firmansyah Putra
 M: mrvlous@proton.me
 S: Maintained
 F: userland/
-F: .clang*
 
 VFS & STORAGE BLOCK LAYER
 P: Moh. Ananda Firmansyah Putra
 M: mrvlous@proton.me
 S: Maintained
 F: crates/fs/
+
+THE REST
+P: Moh. Ananda Firmansyah Putra
+M: mrvlous@proton.me
+W: https://github.com/mrvlous
+S: Maintained
+F: *
