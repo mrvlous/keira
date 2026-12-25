@@ -40,7 +40,7 @@ Keira implements a robust, secure and standardized system call vector table prov
      - ``%eax`` ($-1$ to $-4095$ for ``errno``)
      - ``%rax`` ($-1$ to $-4095$ for ``errno``)
 
-2. Complete System Call Vector Directory (111 Vectors)
+2. Complete System Call Vector Directory (112 Vectors)
 ======================================================
 
 .. list-table::
@@ -607,11 +607,16 @@ Keira implements a robust, secure and standardized system call vector table prov
      - Process
      - ``pid_t setsid(void)``
      - Establishes a new session and process group for the calling task
+   * - ``115``
+     - ``SYS_LINK``
+     - File I/O
+     - ``int link(const char *oldpath, const char *newpath)``
+     - Creates a hard link sharing the target inode on EXT4
 
 3. Linux-Compatible Aliases & Reserved Vectors
 ==============================================
 
-Vectors ``17`` through ``19`` are currently unassigned. In addition to the 111 canonical vectors (``1..114``), ``crates/syscall/src/dispatcher/router.rs`` accepts five Linux-compatible ABI vector aliases:
+Vectors ``17`` through ``19`` are currently unassigned. In addition to the 112 canonical vectors (``1..115``), ``crates/syscall/src/dispatcher/router.rs`` accepts five Linux-compatible ABI vector aliases:
 
 .. list-table::
    :header-rows: 1

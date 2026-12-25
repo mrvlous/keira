@@ -29,7 +29,7 @@ Conforming to the AMD64 ABI:
    * - Register
      - Function
    * - ``RAX``
-     - System call vector number (1 - 114 and Linux-compat aliases)
+     - System call vector number (1 - 115 and Linux-compat aliases)
    * - ``RDI``
      - First parameter
    * - ``RSI``

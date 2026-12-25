@@ -6,7 +6,7 @@ Milestone 38: POSIX Discretionary Access Control (DAC), File Permissions, Owners
 Overview
 ========
 
-Milestone 38 introduced an in-kernel POSIX Discretionary Access Control (DAC) security engine, kernel-level file permission and ownership registries, real metadata tracking via ``stat`` and two Ring 3 core utilities (``/bin/chmod`` and ``/bin/chown``). (In the current ``v0.11.0`` release, Keira provides **56 native ELF binaries** and **111 active system call vectors** across IDs 1..114.)
+Milestone 38 introduced an in-kernel POSIX Discretionary Access Control (DAC) security engine, kernel-level file permission and ownership registries, real metadata tracking via ``stat`` and two Ring 3 core utilities (``/bin/chmod`` and ``/bin/chown``). (In the current ``v0.11.0`` release, Keira provides **56 native ELF binaries** and **112 active system call vectors** across IDs 1..115.)
 
 Prior to Milestone 38, file permissions and ownership were evaluated strictly under coarse Mandatory Access Control (MAC) sandboxing, while file attribute queries (``stat``) returned hardcoded placeholder values. Milestone 38 implements true POSIX multi-user DAC semantics: files track numerical owner UID, group GID and mode bitmasks, allowing privileged superusers and file owners to restrict read, write and execute privileges across User, Group and Others classes.
 
@@ -78,6 +78,6 @@ Technical Specifications
 - **Kernel Crates Modified**: ``crates/fs``, ``crates/syscall``
 - **Userland Components Added**: ``userland/coreutils/chmod.c``, ``userland/coreutils/chown.c``, ``userland/libc/src/unistd/chown.c``
 - **Userland Components Updated**: ``userland/coreutils/ls.c``, ``userland/shell/sh.c``, ``userland/libc/src/stat/chmod.c``, ``userland/libc/src/stat/stat.c``, ``userland/libc/src/syscall/file.c``, ``userland/libc/include/sys/stat.h``, ``userland/libc/include/sys/syscall.h``, ``userland/libc/include/unistd.h``, ``userland/Makefile``
-- **Total Registered System Calls**: 99 vectors at Milestone 38 (111 active vectors in ``v0.11.0``)
+- **Total Registered System Calls**: 99 vectors at Milestone 38 (112 active vectors in ``v0.11.0``)
 - **Total Userland Utilities**: 41 binaries at Milestone 38 (56 binaries in ``v0.11.0``)
 - **Hardware Architecture Parity**: 100% verified on both ``x86_64`` and ``i686``

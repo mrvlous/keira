@@ -40,7 +40,7 @@ Inspired by the Linux kernel repository structure (``torvalds/linux``), Keira st
    |                                       |                                 |
    |         +-----------------------------+-----------------------------+   |
    |         |                 Syscall Dispatch Engine                   |   |
-   |         |             (crates/syscall - 111 Syscalls)               |   |
+   |         |             (crates/syscall - 112 Syscalls)               |   |
    |         +-----+---------------+---------------+---------------+-----+   |
    |               |               |               |               |         |
    |         +-----v-----+   +-----v-----+   +-----v-----+   +-----v-----+   |

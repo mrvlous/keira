@@ -31,7 +31,7 @@ Through Milestone 51, Keira achieves:
        end
 
        subgraph SyscallBoundary["POSIX Syscall ABI Vector Boundary"]
-           SYSCALL["Int 0x80 / Syscall Dispatcher (111 Syscalls)"]
+           SYSCALL["Int 0x80 / Syscall Dispatcher (112 Syscalls)"]
        end
 
        subgraph PureKernelCore["Freestanding Monolithic Kernel (Ring 0)"]

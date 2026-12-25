@@ -18,8 +18,8 @@ Keira establishes numerical system call constants across seven functional subsys
      - Primary System Calls
    * - **File I/O & Filesystem**
      - ``numbers/io.rs``
-     - 26
-     - ``open``, ``read``, ``write``, ``close``, ``lseek``, ``splice``, ``vmsplice``, ``sync``, ``fsync``, ``fcntl``, ``ioctl``, ``dup``, ``dup2``, ``getdents``, ``unlink``, ``mkdir``, ``symlink``, ``readlink``, ``mount``, ``umount``, ``chmod``, ``chown``, ``stat``, ``fstat``, ``poll`` and ``select``
+     - 27
+     - ``open``, ``read``, ``write``, ``close``, ``lseek``, ``splice``, ``vmsplice``, ``sync``, ``fsync``, ``fcntl``, ``ioctl``, ``dup``, ``dup2``, ``getdents``, ``unlink``, ``mkdir``, ``symlink``, ``readlink``, ``mount``, ``umount``, ``chmod``, ``chown``, ``stat``, ``fstat``, ``poll``, ``select`` and ``link``
    * - **System Executive & Hardware**
      - ``numbers/system.rs``
      - 23
@@ -46,8 +46,8 @@ Keira establishes numerical system call constants across seven functional subsys
      - ``kill``, ``sigaction``, ``sigreturn``, ``sigprocmask`` and ``sigpending``
    * - **Total Registered Constants**
      -
-     - **111**
-     - **111 unique vectors spanning IDs 1 through 114** (audited across ``x86_64`` and ``i686``)
+     - **112**
+     - **112 unique vectors spanning IDs 1 through 115** (audited across ``x86_64`` and ``i686``)
 
 2. Macro Constant Declarations
 ==============================
@@ -167,3 +167,4 @@ The kernel exports canonical ``#define`` macros in ``<sys/syscall.h>`` matching 
    #define SYS_GETPGRP            112
    #define SYS_GETPGID            113
    #define SYS_SETSID             114
+   #define SYS_LINK               115

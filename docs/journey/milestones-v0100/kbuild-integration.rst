@@ -12,7 +12,7 @@ Historical Context & The Build Scalability Barrier
 --------------------------------------------------
 
 Across 59 preceding milestones, Keira Kernel evolved into a full-featured SMP
-monolithic kernel spanning 12 crates, 111 active POSIX system calls (IDs 1..114),
+monolithic kernel spanning 12 crates, 112 active POSIX system calls (IDs 1..115),
 bare-metal networking and 56 Ring 3 userland utilities. However, source files and compilation targets
 were manually enumerated in root ``Makefile`` and ``userland/Makefile``.
 
