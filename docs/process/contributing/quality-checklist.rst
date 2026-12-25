@@ -66,7 +66,7 @@ Execute all host unit tests across the 12 kernel crates:
 
 .. code-block:: bash
 
-   # Runs 15 Kconfig/Kbuild tests, 27 smoke runner tests, 484 Rust unit tests and 2 doc-tests
+   # Runs Kconfig/Kbuild tests, QEMU smoke-runner tests, workspace Rust unit tests and doc-tests
    make test-unit
 
 6. Userland Diagnostic Testing
