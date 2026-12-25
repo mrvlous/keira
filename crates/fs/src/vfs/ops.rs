@@ -72,6 +72,29 @@ pub mod node {
         res
     }
 
+    pub fn create_link(old_path: &str, new_path: &str) -> Result<(), &'static str> {
+        let (old_clean, old_fs) = route_path(old_path);
+        let (new_clean, new_fs) = route_path(new_path);
+        if old_fs != new_fs {
+            return Err("VFS Error: Cross-device link");
+        }
+        match old_fs {
+            FilesystemType::Ext4 => crate::ext4::ext4_link(old_clean, new_clean),
+            _ => Err("VFS Error: Hard links not supported on this filesystem"),
+        }
+    }
+
+    pub fn get_link_count(path: &str) -> Result<u32, &'static str> {
+        let mut sym_buf = [0u8; 128];
+        let actual_path = crate::vfs::ops::symlink::resolve_symlinks(path, &mut sym_buf)?;
+        let (clean_path, fs_type) = route_path(actual_path);
+        match fs_type {
+            FilesystemType::Ext4 => crate::ext4::ext4_get_link_count(clean_path),
+            FilesystemType::Fat | FilesystemType::Tmpfs => Ok(1),
+            FilesystemType::Initrd | FilesystemType::Proc | FilesystemType::Dev => Ok(1),
+        }
+    }
+
     pub fn exists(path: &str) -> bool {
         if let Some(res) = crate::cache::dcache_lookup(path) {
             return match res {

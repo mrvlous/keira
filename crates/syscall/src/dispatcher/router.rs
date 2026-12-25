@@ -174,6 +174,7 @@ fn syscall_dispatcher_inner(
         112 => handle_getpgrp(),
         113 => handle_getpgid(arg1),
         114 => handle_setsid(),
+        115 => handle_link(arg1, arg2),
         _ => errno_to_ret(ENOSYS),
     }
 }

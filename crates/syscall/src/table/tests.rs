@@ -56,6 +56,7 @@ pub mod test {
         assert_eq!(SYS_GETPGRP, 112);
         assert_eq!(SYS_GETPGID, 113);
         assert_eq!(SYS_SETSID, 114);
+        assert_eq!(SYS_LINK, 115);
     }
 
     #[test]
@@ -96,6 +97,7 @@ pub mod test {
         assert_eq!(syscall_name(SYS_GETPGRP), "sys_getpgrp");
         assert_eq!(syscall_name(SYS_GETPGID), "sys_getpgid");
         assert_eq!(syscall_name(SYS_SETSID), "sys_setsid");
+        assert_eq!(syscall_name(SYS_LINK), "sys_link");
         assert_eq!(syscall_name(999), "sys_unknown");
     }
 
@@ -109,6 +111,7 @@ pub mod test {
         assert!(is_valid_syscall(SYS_CHOWN));
         assert!(is_valid_syscall(SYS_STAT));
         assert!(is_valid_syscall(SYS_FSTAT));
+        assert!(is_valid_syscall(SYS_LINK));
         assert!(is_valid_syscall(SYS_POLL));
         assert!(is_valid_syscall(SYS_SELECT));
         assert!(!is_valid_syscall(999));
@@ -122,6 +125,7 @@ pub mod test {
         assert!(is_io_syscall(SYS_CHOWN));
         assert!(is_io_syscall(SYS_STAT));
         assert!(is_io_syscall(SYS_FSTAT));
+        assert!(is_io_syscall(SYS_LINK));
         assert!(is_io_syscall(SYS_POLL));
         assert!(is_io_syscall(SYS_SELECT));
         assert!(!is_io_syscall(SYS_MMAP));

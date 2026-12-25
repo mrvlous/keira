@@ -2,7 +2,7 @@
 
 # System Call Interface & Dispatch Crate (keira-syscall)
 #
-# Implements 111 active POSIX system call vectors spanning IDs 1..=114,
+# Implements 112 active POSIX system call vectors spanning IDs 1..=115,
 # x86_64 SYSCALL and i686 INT 0x80 calling conventions, TSS setup and user copies.
 
 [package]

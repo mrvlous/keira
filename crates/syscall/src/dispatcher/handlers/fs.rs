@@ -14,8 +14,9 @@
 //! File system and descriptor I/O system call handlers.
 
 use keira_fs::vfs::{
-    check_access, create_file, exists, get_file_size, get_metadata, is_dir, read_file,
-    read_file_offset, set_ownership, set_permissions, write_file, write_file_offset, R_OK, W_OK,
+    check_access, create_file, create_link, exists, get_file_size, get_link_count, get_metadata,
+    is_dir, read_file, read_file_offset, set_ownership, set_permissions, write_file,
+    write_file_offset, R_OK, W_OK,
 };
 use keira_io::vga;
 use keira_mem::pmm;
@@ -27,7 +28,7 @@ use keira_task::types::{FileDescriptor, MAX_FDS};
 use crate::user_copy::{
     copy_from_user, copy_to_user, errno_to_ret, read_user_string, validate_user_ptr, EACCES,
     EAGAIN, EBADF, EBUSY, EEXIST, EFAULT, EINVAL, EIO, EISDIR, EMFILE, ENAMETOOLONG, ENODEV,
-    ENOENT, ENOMEM, ENOSPC, ENOTDIR, ENOTEMPTY, EPERM, EPIPE, ESRCH,
+    ENOENT, ENOMEM, ENOSPC, ENOTDIR, ENOTEMPTY, ENOTSUP, EPERM, EPIPE, ESRCH, EXDEV,
 };
 
 /// Kernel representation of POSIX `struct stat` for userland ABI compatibility.
@@ -1475,6 +1476,112 @@ pub fn handle_mkdir(arg1: u64, _arg2: u64) -> u64 {
     }
 }
 
+/// Syscall 115: Create a hard link `new_path` referring to `old_path`.
+pub fn handle_link(arg1: u64, arg2: u64) -> u64 {
+    let old_ptr = arg1 as *const u8;
+    let new_ptr = arg2 as *const u8;
+
+    let mut old_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `old_buf`.
+    let old_len = match unsafe { read_user_string(old_ptr, &mut old_buf) } {
+        Ok(l) => l,
+        Err(e) => return errno_to_ret(e),
+    };
+    let old_str = match core::str::from_utf8(&old_buf[..old_len]) {
+        Ok(s) => s,
+        Err(_) => return errno_to_ret(EINVAL),
+    };
+
+    let mut new_buf = [0u8; 128];
+    // SAFETY: `read_user_string` checks null, user bounds and page mappings into `new_buf`.
+    let new_len = match unsafe { read_user_string(new_ptr, &mut new_buf) } {
+        Ok(l) => l,
+        Err(e) => return errno_to_ret(e),
+    };
+    let new_str = match core::str::from_utf8(&new_buf[..new_len]) {
+        Ok(s) => s,
+        Err(_) => return errno_to_ret(EINVAL),
+    };
+    if old_str.is_empty() || new_str.is_empty() {
+        return errno_to_ret(ENOENT);
+    }
+
+    let mut old_resolved = [0u8; 128];
+    let old_path = if !old_str.starts_with('/') {
+        // SAFETY: Syscall runs with interrupts masked while reading `TASKS[CURRENT_TASK_IDX]`.
+        unsafe {
+            let Some(ref t) = TASKS[CURRENT_TASK_IDX] else {
+                return errno_to_ret(ENOENT);
+            };
+            let cwd = core::str::from_utf8(&t.cwd[..t.cwd_len]).unwrap_or("/");
+            match crate::dispatcher::handlers::process::normalize_path(
+                cwd,
+                old_str,
+                &mut old_resolved,
+            ) {
+                Ok(n) => core::str::from_utf8(&old_resolved[..n]).unwrap_or("/"),
+                Err(e) => return errno_to_ret(e),
+            }
+        }
+    } else {
+        old_str
+    };
+
+    let mut new_resolved = [0u8; 128];
+    let new_path = if !new_str.starts_with('/') {
+        // SAFETY: Syscall runs with interrupts masked while reading `TASKS[CURRENT_TASK_IDX]`.
+        unsafe {
+            let Some(ref t) = TASKS[CURRENT_TASK_IDX] else {
+                return errno_to_ret(ENOENT);
+            };
+            let cwd = core::str::from_utf8(&t.cwd[..t.cwd_len]).unwrap_or("/");
+            match crate::dispatcher::handlers::process::normalize_path(
+                cwd,
+                new_str,
+                &mut new_resolved,
+            ) {
+                Ok(n) => core::str::from_utf8(&new_resolved[..n]).unwrap_or("/"),
+                Err(e) => return errno_to_ret(e),
+            }
+        }
+    } else {
+        new_str
+    };
+
+    // SAFETY: Syscall runs with interrupts masked so `CURRENT_TASK_IDX` is stable.
+    let task_id = unsafe { CURRENT_TASK_IDX };
+    if !keira_task::security::check_path_access(
+        task_id as u64,
+        old_path,
+        keira_task::security::MAC_READ,
+    ) || !keira_task::security::check_path_access(
+        task_id as u64,
+        new_path,
+        keira_task::security::MAC_WRITE,
+    ) {
+        return errno_to_ret(EACCES);
+    }
+
+    match create_link(old_path, new_path) {
+        Ok(()) => 0,
+        Err(e) => {
+            if e.contains("Cross-device") {
+                errno_to_ret(EXDEV)
+            } else if e.contains("not supported") {
+                errno_to_ret(ENOTSUP)
+            } else if e.contains("already exists") || e.contains("File exists") {
+                errno_to_ret(EEXIST)
+            } else if e.contains("directories") {
+                errno_to_ret(EPERM)
+            } else if e.contains("No such") || e.contains("not found") {
+                errno_to_ret(ENOENT)
+            } else {
+                errno_to_ret(EIO)
+            }
+        }
+    }
+}
+
 /// Syscall 92: Create a symbolic link pointing to a target pathname.
 pub fn handle_symlink(arg1: u64, arg2: u64) -> u64 {
     let target_ptr = arg1 as *const u8;
@@ -2042,7 +2149,11 @@ pub fn handle_stat(arg1: u64, arg2: u64) -> u64 {
         st_dev: 1,
         st_ino: 1,
         st_mode: mode,
-        st_nlink: if target_is_dir { 2 } else { 1 },
+        st_nlink: if target_is_dir {
+            2
+        } else {
+            get_link_count(target_path).unwrap_or(1)
+        },
         st_uid: uid,
         st_gid: gid,
         st_rdev: 0,
@@ -2150,7 +2261,11 @@ pub fn handle_fstat(arg1: u64, arg2: u64) -> u64 {
                         100 + fd as u64,
                         uid,
                         gid,
-                        if target_is_dir { 2 } else { 1 },
+                        if target_is_dir {
+                            2
+                        } else {
+                            get_link_count(path_str).unwrap_or(1)
+                        },
                         0u64,
                     )
                 }

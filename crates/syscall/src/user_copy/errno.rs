@@ -25,6 +25,7 @@ pub const ENOMEM: i64 = 12;
 pub const EACCES: i64 = 13;
 pub const EFAULT: i64 = 14;
 pub const EEXIST: i64 = 17;
+pub const EXDEV: i64 = 18;
 pub const EINVAL: i64 = 22;
 pub const EMFILE: i64 = 24;
 pub const EFBIG: i64 = 27;
@@ -32,6 +33,7 @@ pub const ENOSPC: i64 = 28;
 pub const ENOTDIR: i64 = 20;
 pub const EISDIR: i64 = 21;
 pub const ENOSYS: i64 = 38;
+pub const EMLINK: i64 = 31;
 pub const ENOTEMPTY: i64 = 39;
 pub const ENAMETOOLONG: i64 = 36;
 pub const ELOOP: i64 = 40;
@@ -40,6 +42,7 @@ pub const ENODEV: i64 = 19;
 pub const EPIPE: i64 = 32;
 pub const ENFILE: i64 = 23;
 pub const EPROTONOSUPPORT: i64 = 93;
+pub const ENOTSUP: i64 = 95;
 pub const EAFNOSUPPORT: i64 = 97;
 
 /// Converts a signed POSIX error number into an unsigned syscall return value (`-err as u64`).

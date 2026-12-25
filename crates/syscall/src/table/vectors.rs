@@ -129,6 +129,7 @@ pub fn syscall_name(num: u64) -> &'static str {
         SYS_GETPGRP => "sys_getpgrp",
         SYS_GETPGID => "sys_getpgid",
         SYS_SETSID => "sys_setsid",
+        SYS_LINK => "sys_link",
         _ => "sys_unknown",
     }
 }
@@ -160,6 +161,7 @@ pub fn is_io_syscall(num: u64) -> bool {
             | SYS_VMSPLICE
             | SYS_SYMLINK
             | SYS_READLINK
+            | SYS_LINK
             | SYS_MOUNT
             | SYS_UMOUNT
             | SYS_CHMOD
