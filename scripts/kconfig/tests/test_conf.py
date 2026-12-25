@@ -78,6 +78,40 @@ class TestDefconfigProfiles(unittest.TestCase):
         self.assertFalse(kconf.symbols["USERLAND_COMPILER_KCC"].get_value(kconf))
         self.assertFalse(kconf.symbols["USERLAND_TESTS"].get_value(kconf))
 
+        # Forcing dependent options in a pure profile must not make them visible or emitted.
+        kconf.symbols["USERLAND_COMPILER_KCC"].value = True
+        kconf.symbols["USERLAND_TESTS"].value = True
+        self.assertFalse(kconf.symbols["USERLAND_COMPILER_KCC"].get_value(kconf))
+        self.assertFalse(kconf.symbols["USERLAND_TESTS"].get_value(kconf))
+
+        out_path = os.path.join(self.temp_dir, ".config_pure")
+        kconf.write_config(out_path)
+        header_path = os.path.join(self.temp_dir, "autoconf_pure.h")
+        kconf.write_autoconf(header_path)
+        with open(out_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        with open(header_path, "r", encoding="utf-8") as f:
+            header = f.read()
+        self.assertIn("# CONFIG_USERLAND is not set", content)
+        self.assertNotIn("CONFIG_USERLAND_COMPILER_KCC", content)
+        self.assertNotIn("CONFIG_USERLAND_TESTS", content)
+        self.assertNotIn("CONFIG_USERLAND_COMPILER_KCC", header)
+        self.assertNotIn("CONFIG_USERLAND_TESTS", header)
+
+    def test_example_config_matches_x86_64_defconfig(self):
+        example = Kconfig("Kconfig")
+        example.load_config(".example.config")
+        baseline = Kconfig("Kconfig")
+        baseline.load_config("arch/x86/configs/x86_64_defconfig")
+
+        names = set(example.symbols) | set(baseline.symbols)
+        for name in names:
+            self.assertEqual(
+                example.symbols[name].get_value(example),
+                baseline.symbols[name].get_value(baseline),
+                f"mismatch for {name}",
+            )
+
     def test_autoconf_header_generation(self):
         kconf = Kconfig("Kconfig")
         kconf.load_config("arch/x86/configs/x86_64_defconfig")
