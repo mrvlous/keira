@@ -60,7 +60,7 @@ fn test_ext4_dir_lookup() {
 
 struct MockExt4Disk;
 
-static mut MOCK_EXT4_STORAGE: [[u8; 512]; 512] = [[0u8; 512]; 512];
+static mut MOCK_EXT4_STORAGE: [[u8; 512]; 16384] = [[0u8; 512]; 16384];
 static MOCK_EXT4_DISK: MockExt4Disk = MockExt4Disk;
 
 impl keira_io::storage::block::BlockDevice for MockExt4Disk {
@@ -89,7 +89,7 @@ impl keira_io::storage::block::BlockDevice for MockExt4Disk {
     }
 
     fn get_size_sectors(&self) -> u32 {
-        512
+        16384
     }
 
     fn get_name(&self) -> &'static str {
@@ -100,20 +100,20 @@ impl keira_io::storage::block::BlockDevice for MockExt4Disk {
 fn format_mock_ext4_image() {
     // SAFETY: Mock storage is cleared exclusively by this test before mounting `MOCK_EXT4_DISK`.
     unsafe {
-        MOCK_EXT4_STORAGE = [[0u8; 512]; 512];
+        MOCK_EXT4_STORAGE = [[0u8; 512]; 16384];
     }
 
     let sb = Ext4Superblock {
         inodes_count: 64,
-        blocks_count_lo: 64,
+        blocks_count_lo: 2048,
         r_blocks_count_lo: 0,
-        free_blocks_count_lo: 53,
+        free_blocks_count_lo: 2037,
         free_inodes_count: 53,
         first_data_block: 0,
         log_block_size: 2,
         log_cluster_size: 2,
-        blocks_per_group: 64,
-        clusters_per_group: 64,
+        blocks_per_group: 2048,
+        clusters_per_group: 2048,
         inodes_per_group: 64,
         magic: EXT4_SUPER_MAGIC,
         state: EXT4_STATE_CLEAN,
@@ -144,7 +144,7 @@ fn format_mock_ext4_image() {
         bg_block_bitmap_lo: 2,
         bg_inode_bitmap_lo: 3,
         bg_inode_table_lo: 4,
-        bg_free_blocks_count_lo: 53,
+        bg_free_blocks_count_lo: 2037,
         bg_free_inodes_count_lo: 53,
         bg_used_dirs_count_lo: 1,
     };
@@ -229,7 +229,7 @@ fn test_ext4_rw_kflushd_extents_and_unlink() {
 
     let (_, _, _, _, _) = get_ext4_stats();
     let initial_sb = get_ext4_superblock().expect("active sb");
-    assert_eq!(initial_sb.free_blocks_count_lo, 53);
+    assert_eq!(initial_sb.free_blocks_count_lo, 2037);
     assert_eq!(initial_sb.free_inodes_count, 53);
 
     ext4_create_dir("/work").expect("create dir");
@@ -281,7 +281,7 @@ fn test_ext4_rw_kflushd_extents_and_unlink() {
     sync_filesystem().expect("sync filesystem");
 
     let final_sb = get_ext4_superblock().expect("final sb");
-    assert_eq!(final_sb.free_blocks_count_lo, 53);
+    assert_eq!(final_sb.free_blocks_count_lo, 2037);
     assert_eq!(final_sb.free_inodes_count, 53);
 }
 
@@ -300,4 +300,46 @@ fn test_ext4_scratch_block_pool_lifecycle() {
     drop(b1);
     let b3 = superblock::acquire_scratch_block().expect("re-acquire scratch block");
     assert!(b3.iter().all(|&byte| byte == 0));
+}
+
+#[test]
+fn test_ext4_extent_tree_multi_level_depth() {
+    format_mock_ext4_image();
+    let _ = keira_io::storage::block::register_device(&MOCK_EXT4_DISK);
+    init_with_device("ext4").expect("mount mock ext4 device");
+    ext4_create_file("/deep.bin").expect("create deep file");
+    let (_, ino, _) = disk_lookup_path("/deep.bin").expect("lookup deep");
+    let mut inode = read_inode_disk(ino).expect("read deep inode");
+    let mut expected_odd = 0u64;
+    let mut expected_even = 0u64;
+    // Insert interleaved logical blocks so physically sequential allocations cannot merge.
+    for i in 0..1361u32 {
+        let logical = if i < 681 { i * 2 } else { (i - 681) * 2 + 1 };
+        let phys = alloc_and_map_block_disk(ino, &mut inode, logical).expect("map logical block");
+        if logical == 1359 {
+            expected_odd = phys;
+        }
+        if logical == 1358 {
+            expected_even = phys;
+        }
+    }
+    let hdr = inode.extent_header().expect("header");
+    assert!(
+        hdr.eh_depth >= 2,
+        "expected depth >= 2, got {}",
+        hdr.eh_depth
+    );
+    assert_eq!(
+        resolve_logical_block_disk(&inode, 1359).expect("resolve odd"),
+        Some(expected_odd)
+    );
+    assert_eq!(
+        resolve_logical_block_disk(&inode, 1358).expect("resolve even"),
+        Some(expected_even)
+    );
+    assert!(resolve_logical_block_disk(&inode, 5000)
+        .expect("resolve absent")
+        .is_none());
+    free_all_extents_disk(&mut inode).expect("free deep extents");
+    sync_filesystem().expect("sync deep");
 }

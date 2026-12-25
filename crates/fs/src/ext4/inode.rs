@@ -460,6 +460,58 @@ pub mod lookup {
         hdr.write_bytes(&mut inode.i_block[..12]);
     }
 
+    pub const EXT4_EXTENT_ROOT_MAX: usize = 4;
+    pub const EXT4_EXTENT_NODE_MAX: usize = 340;
+    pub const EXT4_EXTENT_MAX_DEPTH: u16 = 5;
+
+    enum InsertOutcome {
+        Done,
+        Split {
+            first_logical: u32,
+            right_block: u64,
+        },
+    }
+
+    fn find_extent_in_leaf(buffer: &[u8], entries: usize, logical_block: u32) -> Option<u64> {
+        for i in 0..entries {
+            let off = 12 + i * 12;
+            if let Some(ext) = super::extent::Ext4Extent::from_bytes(&buffer[off..off + 12]) {
+                let span = ext.block_count();
+                if span > 0
+                    && logical_block >= ext.ee_block
+                    && logical_block < ext.ee_block.saturating_add(span)
+                {
+                    let delta = (logical_block - ext.ee_block) as u64;
+                    return Some(ext.physical_block() + delta);
+                }
+            }
+        }
+        None
+    }
+
+    fn choose_child_index(
+        buffer: &[u8],
+        entries: usize,
+        logical_block: u32,
+    ) -> Option<(usize, super::extent::Ext4ExtentIdx)> {
+        if entries == 0 {
+            return None;
+        }
+        let first = super::extent::Ext4ExtentIdx::from_bytes(&buffer[12..24])?;
+        let mut chosen_i = 0usize;
+        let mut chosen = first;
+        for i in 0..entries {
+            let off = 12 + i * 12;
+            if let Some(idx) = super::extent::Ext4ExtentIdx::from_bytes(&buffer[off..off + 12]) {
+                if logical_block >= idx.ei_block {
+                    chosen_i = i;
+                    chosen = idx;
+                }
+            }
+        }
+        Some((chosen_i, chosen))
+    }
+
     /// Map a logical 4 KiB file block `logical_block` to its physical block via extent tree.
     pub fn resolve_logical_block_disk(
         inode: &Ext4Inode,
@@ -469,64 +521,41 @@ pub mod lookup {
             Some(h) => h,
             None => return Ok(None),
         };
-
+        if hdr.eh_depth > EXT4_EXTENT_MAX_DEPTH {
+            return Err("EXT4: Extent tree depth exceeds supported limit");
+        }
+        let root_max = (hdr.eh_max as usize).clamp(1, EXT4_EXTENT_ROOT_MAX);
+        let root_entries = (hdr.eh_entries as usize).min(root_max);
         if hdr.eh_depth == 0 {
-            let count = (hdr.eh_entries as usize).min(4);
-            for i in 0..count {
-                let off = 12 + i * 12;
-                if let Some(ext) =
-                    super::extent::Ext4Extent::from_bytes(&inode.i_block[off..off + 12])
-                {
-                    let span = ext.block_count();
-                    if logical_block >= ext.ee_block
-                        && logical_block < ext.ee_block.saturating_add(span)
-                    {
-                        let delta = (logical_block - ext.ee_block) as u64;
-                        return Ok(Some(ext.physical_block() + delta));
-                    }
-                }
-            }
-            return Ok(None);
+            return Ok(find_extent_in_leaf(
+                &inode.i_block,
+                root_entries,
+                logical_block,
+            ));
         }
 
-        if hdr.eh_depth == 1 {
-            let idx_count = (hdr.eh_entries as usize).min(4);
-            let mut chosen: Option<super::extent::Ext4ExtentIdx> = None;
-            for i in 0..idx_count {
-                let off = 12 + i * 12;
-                if let Some(idx) =
-                    super::extent::Ext4ExtentIdx::from_bytes(&inode.i_block[off..off + 12])
-                {
-                    if logical_block >= idx.ei_block {
-                        chosen = Some(idx);
-                    }
-                }
+        let (_, first_idx) = choose_child_index(&inode.i_block[..], root_entries, logical_block)
+            .ok_or("EXT4: Empty internal extent root")?;
+        let mut phys = first_idx.leaf_block();
+        let mut depth = hdr.eh_depth - 1;
+        let mut node = crate::ext4::superblock::acquire_scratch_block()?;
+        loop {
+            crate::ext4::superblock::read_block_4k(phys, &mut node)?;
+            let nh = super::extent::Ext4ExtentHeader::from_bytes(&node[..12])
+                .ok_or("EXT4: Corrupt extent node header")?;
+            if nh.eh_depth != depth {
+                return Err("EXT4: Corrupt extent node depth");
             }
-            let idx = match chosen {
-                Some(v) => v,
-                None => return Ok(None),
-            };
-            let mut leaf_blk = crate::ext4::superblock::acquire_scratch_block()?;
-            crate::ext4::superblock::read_block_4k(idx.leaf_block(), &mut leaf_blk)?;
-            let leaf_hdr = super::extent::Ext4ExtentHeader::from_bytes(&leaf_blk[..12])
-                .ok_or("EXT4: Corrupt leaf extent header")?;
-            let entries = (leaf_hdr.eh_entries as usize).min(340);
-            for i in 0..entries {
-                let off = 12 + i * 12;
-                if let Some(ext) = super::extent::Ext4Extent::from_bytes(&leaf_blk[off..off + 12]) {
-                    let span = ext.block_count();
-                    if logical_block >= ext.ee_block
-                        && logical_block < ext.ee_block.saturating_add(span)
-                    {
-                        let delta = (logical_block - ext.ee_block) as u64;
-                        return Ok(Some(ext.physical_block() + delta));
-                    }
-                }
+            let max = (nh.eh_max as usize).clamp(1, EXT4_EXTENT_NODE_MAX);
+            let entries = (nh.eh_entries as usize).min(max);
+            if depth == 0 {
+                return Ok(find_extent_in_leaf(&node[..], entries, logical_block));
             }
-            return Ok(None);
+            let (_, child) = choose_child_index(&node[..], entries, logical_block)
+                .ok_or("EXT4: Empty internal extent node")?;
+            phys = child.leaf_block();
+            depth -= 1;
         }
-
-        Err("EXT4: Extent tree depth > 1 unsupported")
     }
 
     /// Insert `ext` into packed serialized extent slots keeping `ee_block` ascending.
@@ -548,6 +577,360 @@ pub mod lookup {
         }
         let off = pos * 12;
         ext.write_bytes(&mut entries_buf[off..off + 12]);
+    }
+
+    /// Insert `idx` into packed serialized internal index slots keeping `ei_block` ascending.
+    fn insert_sorted_index(
+        entries_buf: &mut [u8],
+        count: usize,
+        idx: super::extent::Ext4ExtentIdx,
+    ) {
+        let mut pos = count;
+        for i in 0..count {
+            let off = i * 12;
+            if let Some(cur) = super::extent::Ext4ExtentIdx::from_bytes(&entries_buf[off..off + 12])
+            {
+                if idx.ei_block < cur.ei_block {
+                    pos = i;
+                    break;
+                }
+            }
+        }
+        for i in (pos..count).rev() {
+            let src = i * 12;
+            let dst = (i + 1) * 12;
+            entries_buf.copy_within(src..src + 12, dst);
+        }
+        let off = pos * 12;
+        idx.write_bytes(&mut entries_buf[off..off + 12]);
+    }
+
+    fn try_merge_extent(
+        entries_buf: &mut [u8],
+        count: usize,
+        logical_block: u32,
+        new_phys: u64,
+    ) -> bool {
+        for i in 0..count {
+            let off = i * 12;
+            let Some(ext) = super::extent::Ext4Extent::from_bytes(&entries_buf[off..off + 12])
+            else {
+                continue;
+            };
+            let span = ext.block_count();
+            let end = ext.ee_block.saturating_add(span);
+            if ext.ee_len < 32768
+                && end == logical_block
+                && ext.physical_block().saturating_add(span as u64) == new_phys
+            {
+                let mut merged = ext;
+                merged.ee_len += 1;
+                merged.write_bytes(&mut entries_buf[off..off + 12]);
+                return true;
+            }
+            if ext.ee_len < 32768
+                && logical_block.saturating_add(1) == ext.ee_block
+                && new_phys.saturating_add(1) == ext.physical_block()
+            {
+                let mut merged = ext;
+                merged.ee_block = logical_block;
+                merged.ee_len += 1;
+                merged.ee_start_hi = ((new_phys >> 32) & 0xFFFF) as u16;
+                merged.ee_start_lo = (new_phys & 0xFFFF_FFFF) as u32;
+                merged.write_bytes(&mut entries_buf[off..off + 12]);
+                return true;
+            }
+        }
+        false
+    }
+
+    fn insert_external_node(
+        phys: u64,
+        expected_depth: u16,
+        logical_block: u32,
+        new_ext: super::extent::Ext4Extent,
+        tree_blocks: &mut u32,
+    ) -> Result<InsertOutcome, &'static str> {
+        let mut buf = crate::ext4::superblock::acquire_scratch_block()?;
+        crate::ext4::superblock::read_block_4k(phys, &mut buf)?;
+        let mut hdr = super::extent::Ext4ExtentHeader::from_bytes(&buf[..12])
+            .ok_or("EXT4: Corrupt extent node header")?;
+        if hdr.eh_depth != expected_depth {
+            return Err("EXT4: Corrupt extent node depth");
+        }
+        let max_entries = (hdr.eh_max as usize).clamp(1, EXT4_EXTENT_NODE_MAX);
+        let entries = (hdr.eh_entries as usize).min(max_entries);
+
+        if hdr.eh_depth == 0 {
+            let new_phys = new_ext.physical_block();
+            if try_merge_extent(&mut buf[12..], entries, logical_block, new_phys) {
+                crate::ext4::superblock::write_block_4k(phys, &buf)?;
+                return Ok(InsertOutcome::Done);
+            }
+            if entries < max_entries {
+                insert_sorted_extent(&mut buf[12..], entries, new_ext);
+                hdr.eh_entries = (entries + 1) as u16;
+                hdr.write_bytes(&mut buf[..12]);
+                crate::ext4::superblock::write_block_4k(phys, &buf)?;
+                return Ok(InsertOutcome::Done);
+            }
+
+            let split_idx = entries / 2;
+            let right_count = entries - split_idx;
+            let mut right_buf = crate::ext4::superblock::acquire_scratch_block()?;
+            let right_bytes = right_count * 12;
+            right_buf[12..12 + right_bytes]
+                .copy_from_slice(&buf[12 + split_idx * 12..12 + entries * 12]);
+            buf[12 + split_idx * 12..12 + entries * 12].fill(0);
+            let right_first_orig = super::extent::Ext4Extent::from_bytes(&right_buf[12..24])
+                .map_or(logical_block, |e| e.ee_block);
+            let right_block = crate::ext4::bitmap::alloc_data_block()?;
+            *tree_blocks += 1;
+
+            let (left_n, right_n) = if logical_block < right_first_orig {
+                insert_sorted_extent(&mut buf[12..], split_idx, new_ext);
+                (split_idx + 1, right_count)
+            } else {
+                insert_sorted_extent(&mut right_buf[12..], right_count, new_ext);
+                (split_idx, right_count + 1)
+            };
+
+            let generation = hdr.eh_generation;
+            hdr.eh_entries = left_n as u16;
+            hdr.write_bytes(&mut buf[..12]);
+            let right_hdr = super::extent::Ext4ExtentHeader {
+                eh_magic: super::extent::EXT4_EXTENT_HEADER_MAGIC,
+                eh_entries: right_n as u16,
+                eh_max: EXT4_EXTENT_NODE_MAX as u16,
+                eh_depth: 0,
+                eh_generation: generation,
+            };
+            right_hdr.write_bytes(&mut right_buf[..12]);
+            crate::ext4::superblock::write_block_4k(phys, &buf)?;
+            crate::ext4::superblock::write_block_4k(right_block, &right_buf)?;
+            let right_first = super::extent::Ext4Extent::from_bytes(&right_buf[12..24])
+                .map_or(right_first_orig, |e| e.ee_block);
+            return Ok(InsertOutcome::Split {
+                first_logical: right_first,
+                right_block,
+            });
+        }
+
+        let (chosen_i, mut chosen_idx) = choose_child_index(&buf[..], entries, logical_block)
+            .ok_or("EXT4: Empty internal extent node")?;
+        let outcome = insert_external_node(
+            chosen_idx.leaf_block(),
+            hdr.eh_depth - 1,
+            logical_block,
+            new_ext,
+            tree_blocks,
+        )?;
+        let need_left_key_update = logical_block < chosen_idx.ei_block;
+        if need_left_key_update {
+            chosen_idx.ei_block = logical_block;
+            let off = 12 + chosen_i * 12;
+            chosen_idx.write_bytes(&mut buf[off..off + 12]);
+        }
+        match outcome {
+            InsertOutcome::Done => {
+                if need_left_key_update {
+                    crate::ext4::superblock::write_block_4k(phys, &buf)?;
+                }
+                Ok(InsertOutcome::Done)
+            }
+            InsertOutcome::Split {
+                first_logical,
+                right_block,
+            } => {
+                let new_idx = super::extent::Ext4ExtentIdx {
+                    ei_block: first_logical,
+                    ei_leaf_lo: (right_block & 0xFFFF_FFFF) as u32,
+                    ei_leaf_hi: ((right_block >> 32) & 0xFFFF) as u16,
+                    ei_unused: 0,
+                };
+                if entries < max_entries {
+                    insert_sorted_index(&mut buf[12..], entries, new_idx);
+                    hdr.eh_entries = (entries + 1) as u16;
+                    hdr.write_bytes(&mut buf[..12]);
+                    crate::ext4::superblock::write_block_4k(phys, &buf)?;
+                    return Ok(InsertOutcome::Done);
+                }
+
+                let split_idx = entries / 2;
+                let right_count = entries - split_idx;
+                let mut right_buf = crate::ext4::superblock::acquire_scratch_block()?;
+                let right_bytes = right_count * 12;
+                right_buf[12..12 + right_bytes]
+                    .copy_from_slice(&buf[12 + split_idx * 12..12 + entries * 12]);
+                buf[12 + split_idx * 12..12 + entries * 12].fill(0);
+                let right_first_orig = super::extent::Ext4ExtentIdx::from_bytes(&right_buf[12..24])
+                    .map_or(first_logical, |i| i.ei_block);
+                let new_right_block = crate::ext4::bitmap::alloc_data_block()?;
+                *tree_blocks += 1;
+                let (left_n, right_n) = if first_logical < right_first_orig {
+                    insert_sorted_index(&mut buf[12..], split_idx, new_idx);
+                    (split_idx + 1, right_count)
+                } else {
+                    insert_sorted_index(&mut right_buf[12..], right_count, new_idx);
+                    (split_idx, right_count + 1)
+                };
+                let generation = hdr.eh_generation;
+                let depth = hdr.eh_depth;
+                hdr.eh_entries = left_n as u16;
+                hdr.write_bytes(&mut buf[..12]);
+                let right_hdr = super::extent::Ext4ExtentHeader {
+                    eh_magic: super::extent::EXT4_EXTENT_HEADER_MAGIC,
+                    eh_entries: right_n as u16,
+                    eh_max: EXT4_EXTENT_NODE_MAX as u16,
+                    eh_depth: depth,
+                    eh_generation: generation,
+                };
+                right_hdr.write_bytes(&mut right_buf[..12]);
+                crate::ext4::superblock::write_block_4k(phys, &buf)?;
+                crate::ext4::superblock::write_block_4k(new_right_block, &right_buf)?;
+                let right_first = super::extent::Ext4ExtentIdx::from_bytes(&right_buf[12..24])
+                    .map_or(right_first_orig, |i| i.ei_block);
+                Ok(InsertOutcome::Split {
+                    first_logical: right_first,
+                    right_block: new_right_block,
+                })
+            }
+        }
+    }
+
+    fn promote_root(inode: &mut Ext4Inode, tree_blocks: &mut u32) -> Result<(), &'static str> {
+        let mut hdr = super::extent::Ext4ExtentHeader::from_bytes(&inode.i_block[..12])
+            .ok_or("EXT4: Failed to parse initialized extent header")?;
+        let old_depth = hdr.eh_depth;
+        if old_depth >= EXT4_EXTENT_MAX_DEPTH {
+            return Err("EXT4: Extent tree depth exceeds supported limit");
+        }
+        let root_max = (hdr.eh_max as usize).clamp(1, EXT4_EXTENT_ROOT_MAX);
+        let entries = (hdr.eh_entries as usize).min(root_max).max(1);
+        let first_logical = if old_depth == 0 {
+            super::extent::Ext4Extent::from_bytes(&inode.i_block[12..24])
+                .ok_or("EXT4: Corrupt inline leaf extent")?
+                .ee_block
+        } else {
+            super::extent::Ext4ExtentIdx::from_bytes(&inode.i_block[12..24])
+                .ok_or("EXT4: Corrupt inline extent index")?
+                .ei_block
+        };
+
+        let mut moved_buf = crate::ext4::superblock::acquire_scratch_block()?;
+        let copy_len = 12 + entries * 12;
+        moved_buf[..copy_len].copy_from_slice(&inode.i_block[..copy_len]);
+        let generation = hdr.eh_generation;
+        hdr.eh_max = EXT4_EXTENT_NODE_MAX as u16;
+        hdr.write_bytes(&mut moved_buf[..12]);
+        let node_phys = crate::ext4::bitmap::alloc_data_block()?;
+        crate::ext4::superblock::write_block_4k(node_phys, &moved_buf)?;
+        *tree_blocks += 1;
+
+        let root_hdr = super::extent::Ext4ExtentHeader {
+            eh_magic: super::extent::EXT4_EXTENT_HEADER_MAGIC,
+            eh_entries: 1,
+            eh_max: EXT4_EXTENT_ROOT_MAX as u16,
+            eh_depth: old_depth + 1,
+            eh_generation: generation,
+        };
+        inode.i_block.fill(0);
+        root_hdr.write_bytes(&mut inode.i_block[..12]);
+        let root_idx = super::extent::Ext4ExtentIdx {
+            ei_block: first_logical,
+            ei_leaf_lo: (node_phys & 0xFFFF_FFFF) as u32,
+            ei_leaf_hi: ((node_phys >> 32) & 0xFFFF) as u16,
+            ei_unused: 0,
+        };
+        root_idx.write_bytes(&mut inode.i_block[12..24]);
+        Ok(())
+    }
+
+    fn insert_extent_into_inode(
+        inode: &mut Ext4Inode,
+        logical_block: u32,
+        new_ext: super::extent::Ext4Extent,
+        tree_blocks: &mut u32,
+    ) -> Result<(), &'static str> {
+        let mut attempts = 0u8;
+        loop {
+            let mut hdr = super::extent::Ext4ExtentHeader::from_bytes(&inode.i_block[..12])
+                .ok_or("EXT4: Failed to parse initialized extent header")?;
+            if hdr.eh_depth > EXT4_EXTENT_MAX_DEPTH {
+                return Err("EXT4: Extent tree depth exceeds supported limit");
+            }
+            let root_max = (hdr.eh_max as usize).clamp(1, EXT4_EXTENT_ROOT_MAX);
+            let root_entries = (hdr.eh_entries as usize).min(root_max);
+            if root_entries >= root_max {
+                promote_root(inode, tree_blocks)?;
+                attempts += 1;
+                if attempts > 2 {
+                    return Err("EXT4: Extent tree growth did not converge");
+                }
+                continue;
+            }
+
+            let mut root_buf = crate::ext4::superblock::acquire_scratch_block()?;
+            root_buf[..60].copy_from_slice(&inode.i_block);
+            if hdr.eh_depth == 0 {
+                if try_merge_extent(
+                    &mut root_buf[12..],
+                    root_entries,
+                    logical_block,
+                    new_ext.physical_block(),
+                ) {
+                    inode.i_block.copy_from_slice(&root_buf[..60]);
+                    return Ok(());
+                }
+                insert_sorted_extent(&mut root_buf[12..], root_entries, new_ext);
+                hdr.eh_entries = (root_entries + 1) as u16;
+                hdr.write_bytes(&mut root_buf[..12]);
+                inode.i_block.copy_from_slice(&root_buf[..60]);
+                return Ok(());
+            }
+
+            let (chosen_i, mut chosen_idx) =
+                choose_child_index(&root_buf[..], root_entries, logical_block)
+                    .ok_or("EXT4: Empty internal extent root")?;
+            let outcome = insert_external_node(
+                chosen_idx.leaf_block(),
+                hdr.eh_depth - 1,
+                logical_block,
+                new_ext,
+                tree_blocks,
+            )?;
+            let need_left_key_update = logical_block < chosen_idx.ei_block;
+            if need_left_key_update {
+                chosen_idx.ei_block = logical_block;
+                let off = 12 + chosen_i * 12;
+                chosen_idx.write_bytes(&mut root_buf[off..off + 12]);
+            }
+            match outcome {
+                InsertOutcome::Done => {
+                    if need_left_key_update {
+                        hdr.write_bytes(&mut root_buf[..12]);
+                    }
+                    inode.i_block.copy_from_slice(&root_buf[..60]);
+                    return Ok(());
+                }
+                InsertOutcome::Split {
+                    first_logical,
+                    right_block,
+                } => {
+                    let new_idx = super::extent::Ext4ExtentIdx {
+                        ei_block: first_logical,
+                        ei_leaf_lo: (right_block & 0xFFFF_FFFF) as u32,
+                        ei_leaf_hi: ((right_block >> 32) & 0xFFFF) as u16,
+                        ei_unused: 0,
+                    };
+                    insert_sorted_index(&mut root_buf[12..], root_entries, new_idx);
+                    hdr.eh_entries = (root_entries + 1) as u16;
+                    hdr.write_bytes(&mut root_buf[..12]);
+                    inode.i_block.copy_from_slice(&root_buf[..60]);
+                    return Ok(());
+                }
+            }
+        }
     }
 
     /// Resolve `logical_block`, allocating and indexing a new physical 4 KiB block if absent.
@@ -579,215 +962,70 @@ pub mod lookup {
         if inode.extent_header().is_none() {
             init_inode_extent_header(inode);
         }
-        let mut hdr = super::extent::Ext4ExtentHeader::from_bytes(&inode.i_block[..12])
-            .ok_or("EXT4: Failed to parse initialized extent header")?;
-
         let new_ext = super::extent::Ext4Extent {
             ee_block: logical_block,
             ee_len: 1,
             ee_start_hi: ((new_phys >> 32) & 0xFFFF) as u16,
             ee_start_lo: (new_phys & 0xFFFF_FFFF) as u32,
         };
-
-        if hdr.eh_depth == 0 {
-            let entries = (hdr.eh_entries as usize).min(4);
-            if entries > 0 {
-                let last_off = 12 + (entries - 1) * 12;
-                if let Some(mut last) =
-                    super::extent::Ext4Extent::from_bytes(&inode.i_block[last_off..last_off + 12])
-                {
-                    let last_span = last.block_count();
-                    if last.ee_len < 32768
-                        && last.ee_block.saturating_add(last_span) == logical_block
-                        && last.physical_block() + (last_span as u64) == new_phys
-                    {
-                        last.ee_len += 1;
-                        last.write_bytes(&mut inode.i_block[last_off..last_off + 12]);
-                        inode.i_blocks_lo = inode.i_blocks_lo.saturating_add(8);
-                        write_inode_disk(inode_num, inode)?;
-                        return Ok(new_phys);
-                    }
-                }
-            }
-
-            if entries < (hdr.eh_max as usize).min(4) {
-                insert_sorted_extent(&mut inode.i_block[12..60], entries, new_ext);
-                hdr.eh_entries += 1;
-                hdr.write_bytes(&mut inode.i_block[..12]);
-                inode.i_blocks_lo = inode.i_blocks_lo.saturating_add(8);
-                write_inode_disk(inode_num, inode)?;
-                return Ok(new_phys);
-            }
-
-            // Promote full inline leaf header into depth-1 external extent leaf block
-            let leaf_block_phys = crate::ext4::bitmap::alloc_data_block()?;
-            let mut leaf_buf = crate::ext4::superblock::acquire_scratch_block()?;
-            let leaf_hdr = super::extent::Ext4ExtentHeader {
-                eh_magic: super::extent::EXT4_EXTENT_HEADER_MAGIC,
-                eh_entries: hdr.eh_entries + 1,
-                eh_max: 340,
-                eh_depth: 0,
-                eh_generation: hdr.eh_generation,
-            };
-            leaf_hdr.write_bytes(&mut leaf_buf[..12]);
-            let copy_len = (hdr.eh_entries as usize) * 12;
-            leaf_buf[12..12 + copy_len].copy_from_slice(&inode.i_block[12..12 + copy_len]);
-            insert_sorted_extent(&mut leaf_buf[12..], hdr.eh_entries as usize, new_ext);
-            crate::ext4::superblock::write_block_4k(leaf_block_phys, &leaf_buf)?;
-
-            let first_logical =
-                super::extent::Ext4Extent::from_bytes(&leaf_buf[12..24]).map_or(0, |e| e.ee_block);
-            inode.i_block.fill(0);
-            let root_hdr = super::extent::Ext4ExtentHeader {
-                eh_magic: super::extent::EXT4_EXTENT_HEADER_MAGIC,
-                eh_entries: 1,
-                eh_max: 4,
-                eh_depth: 1,
-                eh_generation: hdr.eh_generation,
-            };
-            root_hdr.write_bytes(&mut inode.i_block[..12]);
-            let root_idx = super::extent::Ext4ExtentIdx {
-                ei_block: first_logical,
-                ei_leaf_lo: (leaf_block_phys & 0xFFFF_FFFF) as u32,
-                ei_leaf_hi: ((leaf_block_phys >> 32) & 0xFFFF) as u16,
-                ei_unused: 0,
-            };
-            root_idx.write_bytes(&mut inode.i_block[12..24]);
-            inode.i_blocks_lo = inode.i_blocks_lo.saturating_add(16);
-            write_inode_disk(inode_num, inode)?;
-            return Ok(new_phys);
-        }
-
-        if hdr.eh_depth == 1 && hdr.eh_entries > 0 {
-            let idx_count = (hdr.eh_entries as usize).min(4);
-            let mut chosen_i = 0usize;
-            for i in 0..idx_count {
-                let off = 12 + i * 12;
-                if let Some(idx) =
-                    super::extent::Ext4ExtentIdx::from_bytes(&inode.i_block[off..off + 12])
-                {
-                    if logical_block >= idx.ei_block {
-                        chosen_i = i;
-                    }
-                }
-            }
-            let idx_off = 12 + chosen_i * 12;
-            let mut idx =
-                super::extent::Ext4ExtentIdx::from_bytes(&inode.i_block[idx_off..idx_off + 12])
-                    .ok_or("EXT4: Corrupt root extent index")?;
-            let leaf_phys = idx.leaf_block();
-            let mut leaf_buf = crate::ext4::superblock::acquire_scratch_block()?;
-            crate::ext4::superblock::read_block_4k(leaf_phys, &mut leaf_buf)?;
-            let mut leaf_hdr = super::extent::Ext4ExtentHeader::from_bytes(&leaf_buf[..12])
-                .ok_or("EXT4: Corrupt leaf extent header")?;
-            let entries = (leaf_hdr.eh_entries as usize).min(340);
-            if entries > 0 {
-                let last_off = 12 + (entries - 1) * 12;
-                if let Some(mut last) =
-                    super::extent::Ext4Extent::from_bytes(&leaf_buf[last_off..last_off + 12])
-                {
-                    let last_span = last.block_count();
-                    if last.ee_len < 32768
-                        && last.ee_block.saturating_add(last_span) == logical_block
-                        && last.physical_block() + (last_span as u64) == new_phys
-                    {
-                        last.ee_len += 1;
-                        last.write_bytes(&mut leaf_buf[last_off..last_off + 12]);
-                        crate::ext4::superblock::write_block_4k(leaf_phys, &leaf_buf)?;
-                        inode.i_blocks_lo = inode.i_blocks_lo.saturating_add(8);
-                        write_inode_disk(inode_num, inode)?;
-                        return Ok(new_phys);
-                    }
-                }
-            }
-            if entries < (leaf_hdr.eh_max as usize).min(340) {
-                insert_sorted_extent(&mut leaf_buf[12..], entries, new_ext);
-                leaf_hdr.eh_entries += 1;
-                leaf_hdr.write_bytes(&mut leaf_buf[..12]);
-                crate::ext4::superblock::write_block_4k(leaf_phys, &leaf_buf)?;
-                if logical_block < idx.ei_block {
-                    idx.ei_block = logical_block;
-                    idx.write_bytes(&mut inode.i_block[idx_off..idx_off + 12]);
-                }
-                inode.i_blocks_lo = inode.i_blocks_lo.saturating_add(8);
-                write_inode_disk(inode_num, inode)?;
-                return Ok(new_phys);
-            }
-
-            if idx_count < (hdr.eh_max as usize).min(4) {
-                let new_leaf_phys = crate::ext4::bitmap::alloc_data_block()?;
-                let split_idx = entries / 2;
-                let right_count = entries - split_idx;
-                let mut right_buf = crate::ext4::superblock::acquire_scratch_block()?;
-                let right_bytes = right_count * 12;
-                right_buf[12..12 + right_bytes]
-                    .copy_from_slice(&leaf_buf[12 + split_idx * 12..12 + entries * 12]);
-                leaf_buf[12 + split_idx * 12..12 + entries * 12].fill(0);
-
-                let right_split_block = super::extent::Ext4Extent::from_bytes(&right_buf[12..24])
-                    .map_or(logical_block, |e| e.ee_block);
-
-                let (left_n, right_n) = if logical_block < right_split_block {
-                    insert_sorted_extent(&mut leaf_buf[12..], split_idx, new_ext);
-                    if logical_block < idx.ei_block {
-                        idx.ei_block = logical_block;
-                        idx.write_bytes(&mut inode.i_block[idx_off..idx_off + 12]);
-                    }
-                    (split_idx + 1, right_count)
-                } else {
-                    insert_sorted_extent(&mut right_buf[12..], right_count, new_ext);
-                    (split_idx, right_count + 1)
-                };
-
-                leaf_hdr.eh_entries = left_n as u16;
-                leaf_hdr.write_bytes(&mut leaf_buf[..12]);
-                let right_hdr = super::extent::Ext4ExtentHeader {
-                    eh_magic: super::extent::EXT4_EXTENT_HEADER_MAGIC,
-                    eh_entries: right_n as u16,
-                    eh_max: 340,
-                    eh_depth: 0,
-                    eh_generation: hdr.eh_generation,
-                };
-                right_hdr.write_bytes(&mut right_buf[..12]);
-                crate::ext4::superblock::write_block_4k(leaf_phys, &leaf_buf)?;
-                crate::ext4::superblock::write_block_4k(new_leaf_phys, &right_buf)?;
-
-                let new_right_first = super::extent::Ext4Extent::from_bytes(&right_buf[12..24])
-                    .map_or(logical_block, |e| e.ee_block);
-                let ins_pos = chosen_i + 1;
-                for i in (ins_pos..idx_count).rev() {
-                    let src = 12 + i * 12;
-                    let dst = 12 + (i + 1) * 12;
-                    inode.i_block.copy_within(src..src + 12, dst);
-                }
-                let new_idx = super::extent::Ext4ExtentIdx {
-                    ei_block: new_right_first,
-                    ei_leaf_lo: (new_leaf_phys & 0xFFFF_FFFF) as u32,
-                    ei_leaf_hi: ((new_leaf_phys >> 32) & 0xFFFF) as u16,
-                    ei_unused: 0,
-                };
-                let new_idx_off = 12 + ins_pos * 12;
-                new_idx.write_bytes(&mut inode.i_block[new_idx_off..new_idx_off + 12]);
-                hdr.eh_entries += 1;
-                hdr.write_bytes(&mut inode.i_block[..12]);
-                inode.i_blocks_lo = inode.i_blocks_lo.saturating_add(16);
-                write_inode_disk(inode_num, inode)?;
-                return Ok(new_phys);
-            }
-        }
-
-        Err("EXT4: Extent leaf node capacity exceeded")
+        let mut tree_blocks = 0u32;
+        insert_extent_into_inode(inode, logical_block, new_ext, &mut tree_blocks)?;
+        inode.i_blocks_lo = inode
+            .i_blocks_lo
+            .saturating_add(8u32.saturating_mul(1u32.saturating_add(tree_blocks)));
+        write_inode_disk(inode_num, inode)?;
+        Ok(new_phys)
     }
 
-    /// Release all data blocks and external leaf blocks referenced by `inode`.
+    fn free_extent_tree_node(phys: u64, expected_depth: u16) -> Result<(), &'static str> {
+        if expected_depth > EXT4_EXTENT_MAX_DEPTH {
+            return Err("EXT4: Extent tree depth exceeds supported limit");
+        }
+        let mut node = crate::ext4::superblock::acquire_scratch_block()?;
+        crate::ext4::superblock::read_block_4k(phys, &mut node)?;
+        let hdr = super::extent::Ext4ExtentHeader::from_bytes(&node[..12])
+            .ok_or("EXT4: Corrupt extent node header")?;
+        if hdr.eh_depth != expected_depth {
+            return Err("EXT4: Corrupt extent node depth");
+        }
+        let max = (hdr.eh_max as usize).clamp(1, EXT4_EXTENT_NODE_MAX);
+        let entries = (hdr.eh_entries as usize).min(max);
+        if expected_depth == 0 {
+            for i in 0..entries {
+                let off = 12 + i * 12;
+                if let Some(ext) = super::extent::Ext4Extent::from_bytes(&node[off..off + 12]) {
+                    let base = ext.physical_block();
+                    for j in 0..ext.block_count() {
+                        let _ = crate::ext4::bitmap::free_data_block(base + (j as u64));
+                    }
+                }
+            }
+        } else {
+            for i in 0..entries {
+                let off = 12 + i * 12;
+                if let Some(idx) = super::extent::Ext4ExtentIdx::from_bytes(&node[off..off + 12]) {
+                    free_extent_tree_node(idx.leaf_block(), expected_depth - 1)?;
+                }
+            }
+        }
+        drop(node);
+        let _ = crate::ext4::bitmap::free_data_block(phys);
+        Ok(())
+    }
+
+    /// Release all data blocks and external tree blocks referenced by `inode`.
     pub fn free_all_extents_disk(inode: &mut Ext4Inode) -> Result<(), &'static str> {
         let hdr = match super::extent::Ext4ExtentHeader::from_bytes(&inode.i_block[..12]) {
             Some(h) => h,
             None => return Ok(()),
         };
+        if hdr.eh_depth > EXT4_EXTENT_MAX_DEPTH {
+            return Err("EXT4: Extent tree depth exceeds supported limit");
+        }
+        let root_max = (hdr.eh_max as usize).clamp(1, EXT4_EXTENT_ROOT_MAX);
+        let entries = (hdr.eh_entries as usize).min(root_max);
         if hdr.eh_depth == 0 {
-            let count = (hdr.eh_entries as usize).min(4);
-            for i in 0..count {
+            for i in 0..entries {
                 let off = 12 + i * 12;
                 if let Some(ext) =
                     super::extent::Ext4Extent::from_bytes(&inode.i_block[off..off + 12])
@@ -798,35 +1036,13 @@ pub mod lookup {
                     }
                 }
             }
-        } else if hdr.eh_depth == 1 {
-            let idx_count = (hdr.eh_entries as usize).min(4);
-            let mut leaf_buf = crate::ext4::superblock::acquire_scratch_block()?;
-            for i in 0..idx_count {
+        } else {
+            for i in 0..entries {
                 let off = 12 + i * 12;
                 if let Some(idx) =
                     super::extent::Ext4ExtentIdx::from_bytes(&inode.i_block[off..off + 12])
                 {
-                    let leaf_phys = idx.leaf_block();
-                    if crate::ext4::superblock::read_block_4k(leaf_phys, &mut leaf_buf).is_ok() {
-                        if let Some(lh) =
-                            super::extent::Ext4ExtentHeader::from_bytes(&leaf_buf[..12])
-                        {
-                            let count = (lh.eh_entries as usize).min(340);
-                            for j in 0..count {
-                                let e_off = 12 + j * 12;
-                                if let Some(ext) = super::extent::Ext4Extent::from_bytes(
-                                    &leaf_buf[e_off..e_off + 12],
-                                ) {
-                                    let base = ext.physical_block();
-                                    for b in 0..ext.block_count() {
-                                        let _ =
-                                            crate::ext4::bitmap::free_data_block(base + (b as u64));
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    let _ = crate::ext4::bitmap::free_data_block(leaf_phys);
+                    free_extent_tree_node(idx.leaf_block(), hdr.eh_depth - 1)?;
                 }
             }
         }
