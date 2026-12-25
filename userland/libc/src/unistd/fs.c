@@ -71,6 +71,19 @@ int symlink(const char *target, const char *linkpath) {
     return 0;
 }
 
+int link(const char *oldpath, const char *newpath) {
+    if (!oldpath || !newpath) {
+        errno = EINVAL;
+        return -1;
+    }
+    int ret = sys_link(oldpath, newpath);
+    if (ret < 0) {
+        errno = -ret;
+        return -1;
+    }
+    return 0;
+}
+
 ssize_t readlink(const char *pathname, char *buf, size_t bufsiz) {
     if (!pathname || !buf || bufsiz == 0) {
         errno = EINVAL;

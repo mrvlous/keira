@@ -52,6 +52,7 @@ extern int errno;
 #define EDOM 33
 #define ERANGE 34
 #define ENAMETOOLONG 36
+#define ENOTSUP 95
 #define ENOSYS 38
 #define ENOTEMPTY 39
 #define ELOOP 40

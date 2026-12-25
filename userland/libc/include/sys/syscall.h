@@ -134,6 +134,7 @@
 #define SYS_getpgid 113
 #define SYS_SETSID 114
 #define SYS_setsid 114
+#define SYS_LINK 115
 
 struct stat;
 struct rlimit;
@@ -187,6 +188,7 @@ int sys_getdents(int fd, void *dirp, size_t count);
 int sys_unlink(const char *pathname);
 int sys_mkdir(const char *pathname, mode_t mode);
 int sys_symlink(const char *target, const char *linkpath);
+int sys_link(const char *oldpath, const char *newpath);
 ssize_t sys_readlink(const char *pathname, char *buf, size_t bufsiz);
 int sys_mount(const char *source, const char *target, const char *filesystemtype,
               unsigned long mountflags, const void *data);

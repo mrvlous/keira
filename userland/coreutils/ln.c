@@ -87,17 +87,17 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    if (!symbolic) {
-        fprintf(stderr, "ln: hard links are not supported; use -s (--symbolic)\n");
-        return 1;
-    }
-
     if (force) {
         unlink(linkname);
     }
 
-    if (symlink(target, linkname) != 0) {
-        fprintf(stderr, "ln: failed to create symbolic link '%s': ", linkname);
+    int link_ret = symbolic ? symlink(target, linkname) : link(target, linkname);
+    if (link_ret != 0) {
+        if (symbolic) {
+            fprintf(stderr, "ln: failed to create symbolic link '%s': ", linkname);
+        } else {
+            fprintf(stderr, "ln: failed to create hard link '%s': ", linkname);
+        }
         if (errno == EEXIST) {
             fprintf(stderr, "File exists\n");
         } else if (errno == EACCES) {
@@ -108,6 +108,10 @@ int main(int argc, char **argv) {
             fprintf(stderr, "File name too long\n");
         } else if (errno == ENOSPC) {
             fprintf(stderr, "No space left on device\n");
+        } else if (errno == ENOTSUP) {
+            fprintf(stderr, "Operation not supported\n");
+        } else if (errno == EPERM) {
+            fprintf(stderr, "Operation not permitted\n");
         } else {
             fprintf(stderr, "Unknown error (%d)\n", errno);
         }

@@ -41,6 +41,7 @@ off_t lseek(int fd, off_t offset, int whence);
 int unlink(const char *pathname);
 int rmdir(const char *pathname);
 int symlink(const char *target, const char *linkpath);
+int link(const char *oldpath, const char *newpath);
 ssize_t readlink(const char *pathname, char *buf, size_t bufsiz);
 int chown(const char *pathname, uid_t owner, gid_t group);
 

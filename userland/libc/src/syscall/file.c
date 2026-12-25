@@ -81,6 +81,10 @@ int sys_symlink(const char *target, const char *linkpath) {
     return (int)syscall2(SYS_SYMLINK, (uint64_t)(uintptr_t)target, (uint64_t)(uintptr_t)linkpath);
 }
 
+int sys_link(const char *oldpath, const char *newpath) {
+    return (int)syscall2(SYS_LINK, (uint64_t)(uintptr_t)oldpath, (uint64_t)(uintptr_t)newpath);
+}
+
 ssize_t sys_readlink(const char *pathname, char *buf, size_t bufsiz) {
     return (ssize_t)syscall3(SYS_READLINK, (uint64_t)(uintptr_t)pathname, (uint64_t)(uintptr_t)buf,
                              (uint64_t)bufsiz);
