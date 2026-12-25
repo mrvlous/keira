@@ -13,7 +13,7 @@
 
 //! Safe string reading from user memory with page fault checks.
 
-use crate::user_copy::errno::EFAULT;
+use crate::user_copy::errno::{EFAULT, ENAMETOOLONG};
 use crate::user_copy::validate::{USER_MAX_ADDR, USER_MIN_ADDR};
 
 #[cfg(all(target_arch = "x86_64", not(test)))]
@@ -43,7 +43,11 @@ pub unsafe fn read_user_string_bounded(
         return Err(EFAULT);
     }
 
-    let mut len = 0;
+    let base = ptr as u64;
+    if !(USER_MIN_ADDR..=USER_MAX_ADDR).contains(&base) {
+        return Err(EFAULT);
+    }
+
     let limit = buf.len().min(max_bytes);
     if limit == 0 {
         return Ok(0);
@@ -52,13 +56,13 @@ pub unsafe fn read_user_string_bounded(
     #[cfg(all(target_arch = "x86_64", not(test)))]
     let mut current_page: u64 = 0;
 
-    while len < limit.saturating_sub(1) {
-        let addr = match (ptr as u64).checked_add(len as u64) {
+    let mut len = 0;
+    loop {
+        let addr = match base.checked_add(len as u64) {
             Some(a) => a,
             None => return Err(EFAULT),
         };
-
-        if !(USER_MIN_ADDR..=USER_MAX_ADDR).contains(&addr) {
+        if addr > USER_MAX_ADDR {
             return Err(EFAULT);
         }
 
@@ -77,12 +81,13 @@ pub unsafe fn read_user_string_bounded(
 
         let c = *ptr.add(len);
         if c == 0 {
-            break;
+            buf[len] = 0;
+            return Ok(len);
+        }
+        if len + 1 >= limit {
+            return Err(ENAMETOOLONG);
         }
         buf[len] = c;
         len += 1;
     }
-
-    buf[len] = 0;
-    Ok(len)
 }
