@@ -82,6 +82,17 @@ pub mod irq_safe {
     };
     use core::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, Ordering};
 
+    #[cfg(not(target_os = "none"))]
+    extern crate std;
+
+    #[cfg(not(target_os = "none"))]
+    std::thread_local! {
+        static HOST_CORE_ID: i32 = {
+            static NEXT_HOST_CORE_ID: AtomicI32 = AtomicI32::new(0);
+            NEXT_HOST_CORE_ID.fetch_add(1, Ordering::Relaxed)
+        };
+    }
+
     #[inline(always)]
     pub fn current_core_id() -> i32 {
         #[cfg(all(target_os = "none", target_arch = "x86_64"))]
@@ -96,7 +107,7 @@ pub mod irq_safe {
         }
         #[cfg(not(target_os = "none"))]
         {
-            0
+            HOST_CORE_ID.with(|id| *id)
         }
     }
 
