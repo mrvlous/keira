@@ -162,6 +162,17 @@ def _verify_x86_64_coreutils(proc, mon):
     tail -n 1 /tmp/e2e/notes.txt
     grep beta_line /tmp/e2e/notes_link.txt
     ls -l /tmp/e2e
+    echo cp_payload_2026 > /tmp/e2e/cp_source.txt
+    cp /tmp/e2e/cp_source.txt /tmp/e2e/cp_copy.txt
+    grep cp_payload_2026 /tmp/e2e/cp_copy.txt
+    mkdir -p /tmp/e2e/cp_dir/sub
+    echo nested_payload > /tmp/e2e/cp_dir/sub/file.txt
+    cp -r /tmp/e2e/cp_dir /tmp/e2e/cp_dir_copy
+    grep nested_payload /tmp/e2e/cp_dir_copy/sub/file.txt
+    mv /tmp/e2e/cp_copy.txt /tmp/e2e/cp_moved.txt
+    test -f /tmp/e2e/cp_moved.txt
+    mv /tmp/e2e/cp_dir_copy /tmp/e2e/cp_dir_moved
+    test -f /tmp/e2e/cp_dir_moved/sub/file.txt && echo CP_MV_OK
     rm /tmp/e2e/notes_link.txt
     mkdir -p /tmp/e2e_mnt
     mount -t tmpfs none /tmp/e2e_mnt
@@ -176,9 +187,12 @@ def _verify_x86_64_coreutils(proc, mon):
     ok_grep, vga_core = mon.send_cmd_wait(
         proc, "grep -n beta /tmp/e2e/notes.txt", marker="2:beta_line", timeout=6.0
     )
+    ok_cpmv, vga_cpmv = mon.send_cmd_wait(
+        proc, "test -f /tmp/e2e/cp_moved.txt && test -f /tmp/e2e/cp_dir_moved/sub/file.txt && echo CP_MV_OK", marker="CP_MV_OK", timeout=6.0
+    )
     mon.capture_screenshot("coreutils_creds", "x86_64")
-    if not (ok_umnt and ok_grep):
-        print(f"  [FAIL] File/grep/umount pipeline failed:\n{vga_umnt}\n{vga_core}")
+    if not (ok_umnt and ok_grep and ok_cpmv):
+        print(f"  [FAIL] File/grep/cp/mv/umount pipeline failed:\n{vga_umnt}\n{vga_core}\n{vga_cpmv}")
         return False
 
     ok_df, _ = mon.send_cmd_wait(proc, "df", marker="Mounted on", timeout=5.0, delay=0.35)
@@ -553,6 +567,13 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         "run /bin/grep localhost /etc/hosts", "run /bin/wc -l /etc/hosts",
         "run /bin/head -n 2 /etc/hosts", "run /bin/tail -n 1 /etc/hosts",
         "run /bin/lsmod", "run /bin/mkdir -p /tmp/e2e_32", "run /bin/touch /tmp/e2e_32/f.txt",
+        "run /bin/echo cp32_payload > /tmp/e2e_32/f.txt",
+        "run /bin/cp /tmp/e2e_32/f.txt /tmp/e2e_32/copy.txt",
+        "run /bin/grep cp32_payload /tmp/e2e_32/copy.txt",
+        "run /bin/mv /tmp/e2e_32/copy.txt /tmp/e2e_32/moved.txt",
+        "run /bin/cp -r /tmp/e2e_32 /tmp/e2e_32_copy",
+        "run /bin/mv /tmp/e2e_32_copy /tmp/e2e_32_moved",
+        "run /bin/test -f /tmp/e2e_32_moved/moved.txt && echo CP32_MV_OK",
         "run /bin/ln -s /tmp/e2e_32/f.txt /tmp/e2e_32/l.txt",
         "run /bin/chmod 640 /tmp/e2e_32/f.txt", "run /bin/chown 0:0 /tmp/e2e_32/f.txt",
         "run /bin/ls -l /tmp/e2e_32", "run /bin/rm /tmp/e2e_32/l.txt",
