@@ -41,8 +41,9 @@ pub use self::inode::{
 };
 pub use self::ops::{
     ext4_create_dir, ext4_create_file, ext4_dir_has_child, ext4_exists, ext4_get_dir_entry_by_path,
-    ext4_get_file_size, ext4_is_dir, ext4_read_file, ext4_read_file_offset, ext4_remove_entry,
-    ext4_statfs, ext4_write_file, ext4_write_file_offset, sync_filesystem, writeback_page,
+    ext4_get_file_size, ext4_get_link_count, ext4_is_dir, ext4_link, ext4_read_file,
+    ext4_read_file_offset, ext4_remove_entry, ext4_statfs, ext4_write_file, ext4_write_file_offset,
+    sync_filesystem, writeback_page,
 };
 pub use self::superblock::{
     active_ext4_device, get_ext4_stats, get_ext4_superblock, init, init_with_device,

@@ -343,3 +343,31 @@ fn test_ext4_extent_tree_multi_level_depth() {
     free_all_extents_disk(&mut inode).expect("free deep extents");
     sync_filesystem().expect("sync deep");
 }
+#[test]
+fn test_ext4_hard_link_lifecycle() {
+    format_mock_ext4_image();
+    let _ = keira_io::storage::block::register_device(&MOCK_EXT4_DISK);
+    init_with_device("ext4").expect("mount mock ext4 device");
+    ext4_create_file("/origin.txt").expect("create origin");
+    let payload = b"hard link shared payload";
+    ext4_write_file("/origin.txt", payload).expect("write origin");
+    ext4_link("/origin.txt", "/alias.txt").expect("create hard link");
+    assert_eq!(ext4_get_link_count("/origin.txt").expect("origin nlink"), 2);
+    assert_eq!(ext4_get_link_count("/alias.txt").expect("alias nlink"), 2);
+
+    ext4_remove_entry("/origin.txt").expect("remove origin name");
+    assert!(!ext4_exists("/origin.txt"));
+    assert!(ext4_exists("/alias.txt"));
+    assert_eq!(
+        ext4_get_link_count("/alias.txt").expect("remaining nlink"),
+        1
+    );
+
+    let mut read_back = [0u8; 64];
+    let n = ext4_read_file("/alias.txt", &mut read_back).expect("read alias");
+    assert_eq!(&read_back[..n], payload);
+    ext4_remove_entry("/alias.txt").expect("remove alias");
+    let final_sb = get_ext4_superblock().expect("final sb");
+    assert_eq!(final_sb.free_blocks_count_lo, 2037);
+    assert_eq!(final_sb.free_inodes_count, 53);
+}

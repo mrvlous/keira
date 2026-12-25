@@ -21,6 +21,7 @@ use crate::ext4::bitmap::{alloc_inode, free_inode};
 use crate::ext4::dir::{
     disk_add_dir_entry, disk_get_dir_entry, disk_lookup_in_dir, disk_lookup_path,
     disk_remove_dir_entry, split_parent_and_name, Ext4DirTuple, EXT4_FT_DIR, EXT4_FT_REG_FILE,
+    EXT4_FT_SYMLINK,
 };
 use crate::ext4::inode::{
     alloc_and_map_block_disk, free_all_extents_disk, init_inode_extent_header, read_inode_disk,
@@ -157,6 +158,49 @@ pub fn ext4_create_dir(path: &str) -> Result<(), &'static str> {
     write_inode_disk(parent_ino, &parent_inode)
 }
 
+/// Create a hard link at `new_path` referring to the same EXT4 inode as `old_path`.
+pub fn ext4_link(old_path: &str, new_path: &str) -> Result<(), &'static str> {
+    let _guard = EXT4_LOCK.lock();
+    ensure_ready()?;
+    let old_trimmed = old_path.trim_matches('/');
+    let new_trimmed = new_path.trim_matches('/');
+    if old_trimmed.is_empty() || new_trimmed.is_empty() {
+        return Err("EXT4: Invalid hard link path");
+    }
+    let (_, old_ino, mut old_inode) = disk_lookup_path(old_path)?;
+    if old_inode.is_dir() {
+        return Err("EXT4: Hard links to directories are not permitted");
+    }
+    if disk_lookup_path(new_path).is_ok() {
+        return Err("EXT4: File already exists");
+    }
+    let file_type = if old_inode.is_regular_file() {
+        EXT4_FT_REG_FILE
+    } else if old_inode.is_symlink() {
+        EXT4_FT_SYMLINK
+    } else {
+        return Err("EXT4: Unsupported inode type for hard link");
+    };
+    let (parent_path, name) = split_parent_and_name(new_path)?;
+    let (_, parent_ino, parent_inode) = disk_lookup_path(parent_path)?;
+    if !parent_inode.is_dir() {
+        return Err("EXT4: Parent is not a directory");
+    }
+    disk_add_dir_entry(parent_ino, old_ino, file_type, name)?;
+    old_inode.i_links_count = old_inode.i_links_count.saturating_add(1);
+    write_inode_disk(old_ino, &old_inode)?;
+    crate::cache::dcache_invalidate(new_path);
+    Ok(())
+}
+
+/// Return the on-disk hard link count for EXT4 path `path`.
+pub fn ext4_get_link_count(path: &str) -> Result<u32, &'static str> {
+    let _guard = EXT4_LOCK.lock();
+    ensure_ready()?;
+    let (_, _, inode) = disk_lookup_path(path)?;
+    Ok(inode.i_links_count as u32)
+}
+
 /// Unlink a regular file or empty directory at `path` and reclaim its extents and inode.
 pub fn ext4_remove_entry(path: &str) -> Result<(), &'static str> {
     let _guard = EXT4_LOCK.lock();
@@ -188,11 +232,6 @@ pub fn ext4_remove_entry(path: &str) -> Result<(), &'static str> {
     let (parent_path, name) = split_parent_and_name(path)?;
     let (_, parent_ino, _) = disk_lookup_path(parent_path)?;
 
-    // SAFETY: `EXT4_LOCK` serializes EXT4 ops while `invalidate_inode` locks `PAGE_CACHE_LOCK`.
-    unsafe {
-        invalidate_inode(EXT4_CACHE_DEV_ID, target_ino);
-    }
-
     disk_remove_dir_entry(parent_ino, name)?;
 
     if is_dir {
@@ -203,7 +242,12 @@ pub fn ext4_remove_entry(path: &str) -> Result<(), &'static str> {
 
     target_inode.i_links_count = target_inode.i_links_count.saturating_sub(1);
     if target_inode.i_links_count == 0 || is_dir {
+        // SAFETY: `EXT4_LOCK` serializes EXT4 ops while `invalidate_inode` locks `PAGE_CACHE_LOCK`.
+        unsafe {
+            invalidate_inode(EXT4_CACHE_DEV_ID, target_ino);
+        }
         free_all_extents_disk(&mut target_inode)?;
+        target_inode.i_dtime = 1700000000;
         let _ = write_inode_disk(target_ino, &target_inode);
         free_inode(target_ino, is_dir)?;
     } else {
