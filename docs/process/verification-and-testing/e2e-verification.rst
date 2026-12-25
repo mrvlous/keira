@@ -15,9 +15,9 @@ Suite Architecture
 - ``scripts/selftests/e2e/monitor.py``: QEMU HMP UNIX socket client,
   deterministic 8x16 VGA font OCR and PNG screendump capture into
   ``build/e2e_screenshots/``.
-- ``scripts/selftests/e2e/supervisor.py``: Verifies 38 Ring 0 supervisor base
-  diagnostic commands and 17 aliases (while ``suites.py`` also invokes ``run``
-  and ``poweroff``).
+- ``scripts/selftests/e2e/supervisor.py``: Verifies the supervisor base
+  diagnostic command dispatch including all alias invocations, while
+  ``suites.py`` also exercises ``run`` and ``sh`` transitions.
 - ``scripts/selftests/e2e/suites.py``: Executes pure Ring 0 bare ISO checks,
   coreutils, procfs, local HTTP and public TLS 1.3 HTTPS API fetches,
   EXT4 read-write checks with host ``e2fsck -fn``, native ``kcc``
