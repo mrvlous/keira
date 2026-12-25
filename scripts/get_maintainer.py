@@ -31,18 +31,22 @@ def parse_maintainers(file_path="MAINTAINERS"):
     current_entries = []
 
     with open(file_path, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#"):
+        for raw_line in f:
+            stripped = raw_line.strip()
+            if not stripped or stripped.startswith("#"):
                 continue
-            if line.startswith(("P:", "M:", "W:", "S:", "F:")):
-                key, val = line.split(":", 1)
+            if raw_line[0] in " \t":
+                continue
+            if stripped.startswith(("P:", "M:", "W:", "S:", "F:")):
+                if current_title is None:
+                    continue
+                key, val = stripped.split(":", 1)
                 current_entries.append((key.strip(), val.strip()))
             else:
                 if current_title and current_entries:
                     sections.append((current_title, current_entries))
                     current_entries = []
-                current_title = line
+                current_title = stripped
 
     if current_title and current_entries:
         sections.append((current_title, current_entries))
@@ -50,21 +54,23 @@ def parse_maintainers(file_path="MAINTAINERS"):
     return sections
 
 def find_maintainers(target_path, sections):
-    matched = []
+    specific = []
+    fallback = []
+    norm_target = target_path[2:] if target_path.startswith("./") else target_path
+    norm_target = norm_target.rstrip("/")
     for title, entries in sections:
         files = [val for key, val in entries if key == "F"]
         for pattern in files:
-            norm_pattern = pattern.rstrip("/")
-            norm_target = target_path[2:] if target_path.startswith("./") else target_path
-            norm_target = norm_target.rstrip("/")
-            if (
-                pattern == "*"
-                or fnmatch.fnmatch(norm_target, norm_pattern)
-                or norm_target.startswith(norm_pattern + "/")
-            ):
-                matched.append((title, entries))
+            if pattern == "*":
+                fallback.append((title, entries))
                 break
-    return matched
+            norm_pattern = pattern.rstrip("/")
+            if fnmatch.fnmatch(norm_target, norm_pattern) or norm_target.startswith(
+                norm_pattern + "/"
+            ):
+                specific.append((title, entries))
+                break
+    return specific if specific else fallback
 
 def main():
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
@@ -83,7 +89,7 @@ def main():
         person = next((val for k, val in entries if k == "P"), "Unknown")
         email = next((val for k, val in entries if k == "M"), "")
         status = next((val for k, val in entries if k == "S"), "")
-        key = (person, email)
+        key = (title, person, email)
         if key not in seen:
             seen.add(key)
             if email:
