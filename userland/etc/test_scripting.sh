@@ -94,5 +94,33 @@ test -f /etc/hostname
 LAST_ERR=$?
 echo "[TEST 6] Exit status test: last_status=$LAST_ERR"
 
+# 8. Core File Copy and Move Utilities
+echo "[TEST 7] Evaluating cp and mv file operations..."
+echo "script_copy_payload" > /tmp/sh_cp_src.txt
+cp /tmp/sh_cp_src.txt /tmp/sh_cp_dst.txt
+if [ -f /tmp/sh_cp_dst.txt ]; then
+    echo "  [OK]   cp created destination file"
+else
+    echo "  [FAIL] cp destination missing"
+    exit 1
+fi
+mv /tmp/sh_cp_dst.txt /tmp/sh_mv_dst.txt
+if [ -f /tmp/sh_mv_dst.txt ]; then
+    echo "  [OK]   mv created moved destination file"
+else
+    echo "  [FAIL] mv destination missing"
+    exit 1
+fi
+if [ -f /tmp/sh_cp_dst.txt ]; then
+    echo "  [FAIL] mv left source behind"
+    exit 1
+fi
+if grep script_copy_payload /tmp/sh_mv_dst.txt > /tmp/sh_cp_grep.txt; then
+    echo "  [OK]   cp/mv payload verified"
+else
+    echo "  [FAIL] cp/mv payload mismatch"
+    exit 1
+fi
+
 echo "[TEST] All shell scripting language tests passed successfully!"
 exit 0
