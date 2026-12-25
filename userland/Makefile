@@ -6,7 +6,7 @@
 # the native compiler toolchain (kcc) and categorized system binaries for Keira Kernel:
 #   1. CRT0 (Assembly) : Compiles Ring 3 architecture startup entry stubs.
 #   2. LIBC (C Lib)    : Archives freestanding standard library into libc.a.
-#   3. Executables     : Compiles and links 54 userland binaries across core, proc, sys, init, shell, net, toolchain and test suites.
+#   3. Executables     : Compiles and links 56 userland binaries across core, proc, sys, init, shell, net, toolchain and test suites.
 #   4. Install         : Exports runtime binaries and headers to destination root.
 
 SHELL           := /bin/bash
@@ -113,7 +113,7 @@ LIB_OBJS        := $(patsubst $(LIBC_DIR)/src/%.c,$(OBJ_DIR)/libc/%.o,$(LIB_SRCS
 include Kbuild
 
 # Categorized binary groups resolved dynamically from Kbuild manifests
-CORE_BINS       := $(filter cat chmod chown clear echo grep head insmod ln ls lsmod mkdir rm rmmod tail test touch wc,$(bin-y))
+CORE_BINS       := $(filter cat chmod chown clear cp echo grep head insmod ln ls lsmod mkdir mv rm rmmod tail test touch wc,$(bin-y))
 PROC_BINS       := $(filter kill pmap ps,$(bin-y))
 SYS_BINS        := $(filter df dmesg hostname id mount sleep su umount uname whoami,$(bin-y))
 INIT_BINS       := $(filter init poweroff reboot,$(bin-y))

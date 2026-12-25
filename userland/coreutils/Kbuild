@@ -9,6 +9,7 @@ bin-y		+= cat \
 		   chmod \
 		   chown \
 		   clear \
+		   cp \
 		   echo \
 		   grep \
 		   head \
@@ -17,6 +18,7 @@ bin-y		+= cat \
 		   ls \
 		   lsmod \
 		   mkdir \
+		   mv \
 		   rm \
 		   rmmod \
 		   tail \
