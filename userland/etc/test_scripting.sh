@@ -124,6 +124,7 @@ fi
 
 # 9. Hard Link Creation and Unlink Retention on EXT4
 echo "[TEST 8] Evaluating hard link behavior on EXT4..."
+rm -f /mnt/ext4/sh_hardlink_origin.txt /mnt/ext4/sh_hardlink_alias.txt
 echo "hard_link_script_payload" > /mnt/ext4/sh_hardlink_origin.txt
 ln /mnt/ext4/sh_hardlink_origin.txt /mnt/ext4/sh_hardlink_alias.txt
 if [ -f /mnt/ext4/sh_hardlink_alias.txt ]; then
@@ -143,6 +144,45 @@ if grep hard_link_script_payload /mnt/ext4/sh_hardlink_alias.txt > /tmp/sh_hardl
     echo "  [OK]   hard link payload preserved"
 else
     echo "  [FAIL] hard link payload mismatch"
+    exit 1
+fi
+
+# 10. Sorting and Tee Pipeline Utilities
+echo "[TEST 9] Evaluating sort and tee pipeline utilities..."
+echo gamma > /tmp/sh_sort_in.txt
+echo alpha >> /tmp/sh_sort_in.txt
+echo beta >> /tmp/sh_sort_in.txt
+sort /tmp/sh_sort_in.txt > /tmp/sh_sort_out.txt
+head -n 1 /tmp/sh_sort_out.txt > /tmp/sh_sort_first.txt
+if grep alpha /tmp/sh_sort_first.txt > /tmp/sh_sort_first_check.txt; then
+    echo "  [OK]   sort ordering verified"
+else
+    echo "  [FAIL] sort ordering mismatch"
+    exit 1
+fi
+echo 10 > /tmp/sh_sort_numin.txt
+echo 2 >> /tmp/sh_sort_numin.txt
+echo 33 >> /tmp/sh_sort_numin.txt
+sort -n /tmp/sh_sort_numin.txt > /tmp/sh_sort_num.txt
+head -n 1 /tmp/sh_sort_num.txt > /tmp/sh_sort_num_first.txt
+if grep 2 /tmp/sh_sort_num_first.txt > /tmp/sh_sort_num_check.txt; then
+    echo "  [OK]   sort numeric ordering verified"
+else
+    echo "  [FAIL] sort numeric ordering mismatch"
+    exit 1
+fi
+echo tee_script_payload | tee /tmp/sh_tee_file.txt > /tmp/sh_tee_stdout.txt
+if grep tee_script_payload /tmp/sh_tee_file.txt > /tmp/sh_tee_file_check.txt; then
+    echo "  [OK]   tee file capture verified"
+else
+    echo "  [FAIL] tee file capture mismatch"
+    exit 1
+fi
+echo tee_script_append | tee -a /tmp/sh_tee_file.txt > /tmp/sh_tee_append.txt
+if grep tee_script_append /tmp/sh_tee_file.txt > /tmp/sh_tee_append_check.txt; then
+    echo "  [OK]   tee append mode verified"
+else
+    echo "  [FAIL] tee append mode mismatch"
     exit 1
 fi
 
