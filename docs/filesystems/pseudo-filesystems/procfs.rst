@@ -31,6 +31,8 @@ System-Wide Telemetry Nodes
      - Status, PID, pass counters and dirty page metrics for active Ring 0 kernel daemons (``kthreadd``, ``kswapd0``, ``kflushd``).
    * - ``/proc/net/dev``
      - Per-interface network packet statistics (RX/TX bytes, packets, drops and errors) for ``lo`` and ``eth0``.
+   * - ``/proc/cgroups``
+     - Live cgroup hierarchy telemetry with ID, name, task count, memory usage and limit in KiB, CPU shares and accumulated CPU ticks.
 
 Per-Process Telemetry Nodes (``/proc/[pid]/``)
 ----------------------------------------------
