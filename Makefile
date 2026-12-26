@@ -81,6 +81,7 @@ KERNEL_BIN      := $(BIN_DIR)/$(KERNEL_ELF_NAME)
 SYSTEM_MAP      := $(BUILD_DIR)/System.map
 DISK_IMG        := $(DISK_DIR)/disk.img
 EXT4_IMG        := $(DISK_DIR)/ext4.img
+SWAP_IMG        := $(DISK_DIR)/swap.img
 INITRD_IMG      := $(DISK_DIR)/initramfs.img
 
 ifeq ($(CONFIG_SMP),y)
@@ -155,7 +156,9 @@ else
                        -drive file=$(DISK_IMG),format=raw,id=sata0,if=none \
                        -device ide-hd,drive=sata0,bus=ahci0.0 \
                        -drive file=$(EXT4_IMG),format=raw,id=sata1,if=none \
-                       -device ide-hd,drive=sata1,bus=ahci0.1
+                       -device ide-hd,drive=sata1,bus=ahci0.1 \
+                       -drive file=$(SWAP_IMG),format=raw,id=sata2,if=none \
+                       -device ide-hd,drive=sata2,bus=ahci0.2
 endif
 
 QEMU_FLAGS      := -cdrom $(KERNEL_ISO) \
@@ -310,7 +313,7 @@ preflight-lint: ## Validate presence of static analysis utilities
 ifeq ($(USERLAND),0)
     DISK_TARGET :=
 else
-    DISK_TARGET := $(DISK_IMG) $(EXT4_IMG)
+    DISK_TARGET := $(DISK_IMG) $(EXT4_IMG) $(SWAP_IMG)
 endif
 
 all: preflight $(KERNEL_ISO) $(DISK_TARGET) ## Build kernel, ISO image and FAT16/EXT4 disk images for current ARCH
@@ -333,7 +336,7 @@ fll: full
 
 iso: preflight $(KERNEL_ISO) ## Package GRUB Multiboot2 bootable ISO image
 
-disk: preflight $(DISK_IMG) $(EXT4_IMG) ## Create and populate FAT16 and EXT4 hard disk images
+disk: preflight $(DISK_IMG) $(EXT4_IMG) $(SWAP_IMG) ## Create and populate FAT16, EXT4 and swap disk images
 
 initrd initramfs: preflight $(INITRD_IMG) ## Build RAM Disk USTAR initramfs archive
 
@@ -537,6 +540,12 @@ $(EXT4_IMG): | dirs
 	$(Q)dd if=/dev/zero of=$(EXT4_IMG) bs=1M count=16 2>/dev/null
 	$(Q)mkfs.ext4 -F -q -b 4096 -L KEIRA_EXT4_ROOT -O ^has_journal,extent,filetype,^metadata_csum,^64bit,^orphan_file $(EXT4_IMG)
 	@$(LOG_DONE) "$(EXT4_IMG) ready"
+
+$(SWAP_IMG): | dirs
+	@rm -f $(SWAP_IMG)
+	@$(LOG_DISK) "Creating 16MB swap disk image ($(ARCH))..."
+	$(Q)dd if=/dev/zero of=$(SWAP_IMG) bs=1M count=16 2>/dev/null
+	@$(LOG_DONE) "$(SWAP_IMG) ready"
 
 $(INITRD_IMG): $(FS_ROOT_STAMP) | dirs
 	@$(LOG_INFO) "Building RAM Disk (Initramfs) ($(ARCH))..."

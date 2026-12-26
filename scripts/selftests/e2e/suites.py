@@ -44,7 +44,7 @@ def _test_failed(output):
     markers = ("[FAIL]", "[FAILED]", "[FAILURE]", "[CHILD ERROR]", "[ASSERTION FAILED]")
     return any(marker in output for marker in markers)
 
-def _launch_qemu(qbin, iso_path, sock_path, disk=None, ext4_disk=None):
+def _launch_qemu(qbin, iso_path, sock_path, disk=None, ext4_disk=None, swap_disk=None):
     """Launches a headless QEMU instance with optional AHCI FAT16/EXT4 drives."""
     if os.path.exists(sock_path):
         os.remove(sock_path)
@@ -59,6 +59,13 @@ def _launch_qemu(qbin, iso_path, sock_path, disk=None, ext4_disk=None):
                 "-device", "ide-hd,drive=sata1,bus=ahci0.1",
             ]
         )
+        if swap_disk:
+            cmd.extend(
+                [
+                    "-drive", f"file={swap_disk},format=raw,id=sata2,if=none,file.locking=off",
+                    "-device", "ide-hd,drive=sata2,bus=ahci0.2",
+                ]
+            )
     cmd.extend(
         [
             "-device", "e1000,netdev=net0", "-netdev", "user,id=net0",
@@ -237,6 +244,8 @@ def _verify_x86_64_coreutils(proc, mon):
     mon.send_cmd_wait(proc, "cat /proc/buddyinfo", marker="Zone", timeout=4.0)
     mon.send_cmd_wait(proc, "cat /proc/workqueues", marker="kworker", timeout=4.0)
     mon.send_cmd_wait(proc, "cat /proc/cgroups", marker="cgroup id name tasks", timeout=4.0)
+    mon.send_cmd_wait(proc, "cat /proc/vmstat", marker="pswpin", timeout=4.0)
+    mon.send_cmd_wait(proc, "cat /proc/meminfo", marker="SwapTotal:", timeout=4.0)
     mon.capture_screenshot("procfs_sysinfo", "x86_64")
     return True
 
@@ -381,8 +390,9 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
         return False
     disk = "build/x86/x86_64/disk/disk.img"
     ext4_disk = "build/x86/x86_64/disk/ext4.img"
+    swap_disk = "build/x86/x86_64/disk/swap.img"
     sock = os.path.join(tempfile.gettempdir(), "e2e_mon_full_x86_64.sock")
-    proc = _launch_qemu("qemu-system-x86_64", isos[-1], sock, disk, ext4_disk)
+    proc = _launch_qemu("qemu-system-x86_64", isos[-1], sock, disk, ext4_disk, swap_disk)
 
     ok, log = wait_for_serial(proc, "init: executing userspace init binary:", 30.0)
     if not ok:
@@ -573,8 +583,9 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         return False
     disk = "build/x86/i686/disk/disk.img"
     ext4_disk = "build/x86/i686/disk/ext4.img"
+    swap_disk = "build/x86/i686/disk/swap.img"
     sock = os.path.join(tempfile.gettempdir(), "e2e_mon_full_i686.sock")
-    proc = _launch_qemu("qemu-system-i386", isos[-1], sock, disk, ext4_disk)
+    proc = _launch_qemu("qemu-system-i386", isos[-1], sock, disk, ext4_disk, swap_disk)
 
     ok, log = wait_for_serial(proc, "init: userspace execution interface ready", 30.0)
     if not ok:
