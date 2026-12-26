@@ -26,6 +26,57 @@ pub mod manager {
     static mut SWAP_USED_PAGES: u64 = 0;
     static mut SWAP_IN_COUNT: u64 = 0;
     static mut SWAP_OUT_COUNT: u64 = 0;
+    static mut SWAP_BACKEND_READ: Option<SwapReadHook> = None;
+    static mut SWAP_BACKEND_WRITE: Option<SwapWriteHook> = None;
+    static mut SWAP_BACKEND_CAPACITY: u64 = MAX_SWAP_SLOTS as u64;
+
+    pub type SwapReadHook = fn(slot: usize, buf: &mut [u8; 4096]) -> Result<(), &'static str>;
+    pub type SwapWriteHook = fn(slot: usize, data: &[u8; 4096]) -> Result<(), &'static str>;
+
+    /// Registers a persistent block backend for swap slot page reads and writes.
+    ///
+    /// # Safety
+    ///
+    /// Callers must invoke this during single-threaded kernel initialization before swap I/O.
+    pub unsafe fn register_swap_backend(
+        read_hook: SwapReadHook,
+        write_hook: SwapWriteHook,
+        capacity_slots: u64,
+    ) {
+        SWAP_BACKEND_READ = Some(read_hook);
+        SWAP_BACKEND_WRITE = Some(write_hook);
+        SWAP_BACKEND_CAPACITY = core::cmp::min(capacity_slots, MAX_SWAP_SLOTS as u64);
+    }
+
+    /// Returns true when a persistent swap backend has been registered.
+    pub fn has_backend() -> bool {
+        // SAFETY: Hook registration occurs during single-threaded initialization.
+        unsafe { SWAP_BACKEND_READ.is_some() && SWAP_BACKEND_WRITE.is_some() }
+    }
+
+    /// Writes one 4 KiB page to the backend storage for `slot`.
+    pub fn write_swap_page(slot: usize, data: &[u8; 4096]) -> Result<(), &'static str> {
+        // SAFETY: Swap backend hooks are registered once during kernel initialization.
+        let hook = unsafe { SWAP_BACKEND_WRITE }.ok_or("Swap backend unavailable")?;
+        hook(slot, data)
+    }
+
+    /// Reads one 4 KiB page from the backend storage for `slot`.
+    pub fn read_swap_page(slot: usize, buf: &mut [u8; 4096]) -> Result<(), &'static str> {
+        // SAFETY: Swap backend hooks are registered once during kernel initialization.
+        let hook = unsafe { SWAP_BACKEND_READ }.ok_or("Swap backend unavailable")?;
+        hook(slot, buf)
+    }
+
+    /// Resets swap backend hooks to the default in-memory slot-only mode.
+    pub fn clear_swap_backend() {
+        // SAFETY: Callers serialize swap subsystem state transitions.
+        unsafe {
+            SWAP_BACKEND_READ = None;
+            SWAP_BACKEND_WRITE = None;
+            SWAP_BACKEND_CAPACITY = MAX_SWAP_SLOTS as u64;
+        }
+    }
 
     #[derive(Copy, Clone, Debug, PartialEq, Eq)]
     pub struct SwapStats {
@@ -53,7 +104,7 @@ pub mod manager {
             SWAP_DEVICE_LEN = copy_len;
 
             SWAP_BITMAP = [0u64; SWAP_BITMAP_WORDS];
-            SWAP_TOTAL_PAGES = MAX_SWAP_SLOTS as u64;
+            SWAP_TOTAL_PAGES = SWAP_BACKEND_CAPACITY.min(MAX_SWAP_SLOTS as u64);
             SWAP_USED_PAGES = 0;
             SWAP_IN_COUNT = 0;
             SWAP_OUT_COUNT = 0;
@@ -88,6 +139,9 @@ pub mod manager {
         unsafe {
             if !SWAP_ACTIVE {
                 return Err("Swap space is not active");
+            }
+            if SWAP_USED_PAGES > 0 {
+                return Err("Swap space is still in use");
             }
 
             SWAP_ACTIVE = false;

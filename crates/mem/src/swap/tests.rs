@@ -15,8 +15,65 @@
 
 use super::*;
 
+static SWAP_TEST_MUTEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+static mut TEST_SWAP_STORE: [[u8; 4096]; 2] = [[0u8; 4096]; 2];
+
+fn test_swap_read(slot: usize, buf: &mut [u8; 4096]) -> Result<(), &'static str> {
+    if slot >= 2 {
+        return Err("Invalid slot");
+    }
+    // SAFETY: Single-threaded unit test holds `SWAP_TEST_MUTEX`.
+    unsafe {
+        *buf = TEST_SWAP_STORE[slot];
+    }
+    Ok(())
+}
+
+fn test_swap_write(slot: usize, data: &[u8; 4096]) -> Result<(), &'static str> {
+    if slot >= 2 {
+        return Err("Invalid slot");
+    }
+    // SAFETY: Single-threaded unit test holds `SWAP_TEST_MUTEX`.
+    unsafe {
+        TEST_SWAP_STORE[slot] = *data;
+    }
+    Ok(())
+}
+
+#[test]
+fn test_swap_backend_page_roundtrip() {
+    let _lock = SWAP_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    clear_swap_backend();
+    assert!(!has_backend());
+    // SAFETY: Test owns swap backend registration under the swap test mutex.
+    unsafe {
+        register_swap_backend(test_swap_read, test_swap_write, 2);
+    }
+    assert!(has_backend());
+    assert!(swapon("/dev/swap", 0).is_ok());
+    let stats = swap_stats();
+    assert_eq!(stats.total_pages, 2);
+
+    let mut page = [0u8; 4096];
+    for (i, b) in page.iter_mut().enumerate() {
+        *b = (i % 251) as u8;
+    }
+    let slot = alloc_swap_slot().expect("slot allocated");
+    assert!(write_swap_page(slot, &page).is_ok());
+    let mut read_back = [0u8; 4096];
+    assert!(read_swap_page(slot, &mut read_back).is_ok());
+    assert_eq!(page, read_back);
+    assert!(swapoff(None).is_err());
+    assert!(free_swap_slot(slot).is_ok());
+    assert!(swapoff(None).is_ok());
+    clear_swap_backend();
+}
+
 #[test]
 fn test_swap_lifecycle_and_allocation() {
+    let _lock = SWAP_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    clear_swap_backend();
     let _ = swapoff(None);
     assert!(!is_active());
     assert_eq!(alloc_swap_slot(), None);
