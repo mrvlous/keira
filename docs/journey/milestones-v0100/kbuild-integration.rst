@@ -13,7 +13,7 @@ Historical Context & The Build Scalability Barrier
 
 Across 59 preceding milestones, Keira Kernel evolved into a full-featured SMP
 monolithic kernel spanning 12 crates, 112 active POSIX system calls (IDs 1..115),
-bare-metal networking and 56 Ring 3 userland utilities. However, source files and compilation targets
+bare-metal networking and 58 Ring 3 userland utilities. However, source files and compilation targets
 were manually enumerated in root ``Makefile`` and ``userland/Makefile``.
 
 While functional for early milestones, centralized source arrays created distinct
@@ -67,7 +67,7 @@ The Kbuild infrastructure was verified through extensive testing:
 1. **Dual-Architecture Parity**: Both 64-bit (``x86_64``) and 32-bit (``i686``)
    targets compile, archive and boot cleanly in QEMU.
 2. **Clean Make Orchestration**: Master ``Makefile`` and ``userland/Makefile``
-   dynamically resolve 56 userland binaries and architecture assembly sources.
+   dynamically resolve 58 userland binaries and architecture assembly sources.
 3. **Toolchain Consistency**: Enforced 8-column hardware tabs for all ``Kbuild*``
    manifests via ``.editorconfig`` and added tracking in ``MAINTAINERS``.
 4. **Code Quality**: Validated 100% compliance via ``scripts/checkpatch.py`` and

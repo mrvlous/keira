@@ -31,7 +31,7 @@ Keira is fundamentally a freestanding monolithic kernel in Ring 0, not an operat
    |             OPTIONAL RING 3 REFERENCE USERSPACE (userland/)           |
    |   - Freestanding C Runtime Library (libc.a & crt0.asm)                |
    |   - Interactive Command Interpreter (sh) with Built-in Help           |
-   |   - 56 Native Utility Binaries, Compiler (kcc) & Test Suites          |
+   |   - 58 Native Utility Binaries, Compiler (kcc) & Test Suites          |
    +-----------------------------------------------------------------------+
 
 2. Hardware Privilege Boundary & Processor Control
