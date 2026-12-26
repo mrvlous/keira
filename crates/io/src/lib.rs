@@ -46,7 +46,7 @@ pub use self::serial::uart::{
 };
 pub use self::storage::ahci::{
     self, flush_dma_cache, init as ahci_init, sata_dma_transfer_slot, sata_flush_cache_slot,
-    AhciBlockDevice, AHCI_DEVICE, AHCI_SECONDARY_DEVICE,
+    AhciBlockDevice, AHCI_DEVICE, AHCI_SECONDARY_DEVICE, AHCI_TERTIARY_DEVICE,
 };
 pub use self::storage::block::{
     self, flush_mounted_device, for_each_device, get_device, get_mounted_device, mount_device,

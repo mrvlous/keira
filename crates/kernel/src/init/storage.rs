@@ -17,6 +17,28 @@ use keira_fs::fat;
 use keira_io::bus::pci;
 use keira_io::storage::{ahci, block, ide};
 
+fn swap_read_slot(slot: usize, buf: &mut [u8; 4096]) -> Result<(), &'static str> {
+    let dev = keira_io::get_device("ahci2").ok_or("Swap device unavailable")?;
+    let base = (slot as u32) * 8;
+    for i in 0..8u32 {
+        let mut sec = [0u8; 512];
+        dev.read_sector(base + i, &mut sec)?;
+        buf[(i as usize) * 512..(i as usize + 1) * 512].copy_from_slice(&sec);
+    }
+    Ok(())
+}
+
+fn swap_write_slot(slot: usize, data: &[u8; 4096]) -> Result<(), &'static str> {
+    let dev = keira_io::get_device("ahci2").ok_or("Swap device unavailable")?;
+    let base = (slot as u32) * 8;
+    for i in 0..8u32 {
+        let mut sec = [0u8; 512];
+        sec.copy_from_slice(&data[(i as usize) * 512..(i as usize + 1) * 512]);
+        dev.write_sector(base + i, &sec)?;
+    }
+    Ok(())
+}
+
 fn file_backing_read(path: &str, offset: u64, buf: &mut [u8]) -> Result<usize, &'static str> {
     keira_fs::vfs::read_file_offset(path, offset, buf)
 }
@@ -106,6 +128,17 @@ pub unsafe fn init_storage_and_fs() {
                 keira_core::pr_warn!("ext4", "secondary /dev/sdb EXT4 mount skipped: {}", e);
             }
         }
+    }
+
+    if let Some(swap_dev) = keira_io::get_device("ahci2") {
+        let sectors = swap_dev.get_size_sectors() as u64;
+        let slots = sectors / 8;
+        // SAFETY: Swap backend registration runs during single-core storage initialization.
+        unsafe {
+            keira_mem::register_swap_backend(swap_read_slot, swap_write_slot, slots);
+            let _ = keira_mem::swapon("/dev/swap", 0);
+        }
+        keira_core::pr_info!("swap", "disk swap backend registered on /dev/ahci2");
     }
 
     keira_mem::vmm::register_file_backing_hooks(file_backing_read, file_backing_sync);

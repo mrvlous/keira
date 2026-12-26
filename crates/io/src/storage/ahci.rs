@@ -64,10 +64,10 @@ pub mod device {
         }
 
         fn get_name(&self) -> &'static str {
-            if self.dev_index == 0 {
-                "ahci0"
-            } else {
-                "ahci1"
+            match self.dev_index {
+                0 => "ahci0",
+                1 => "ahci1",
+                _ => "ahci2",
             }
         }
 
@@ -80,10 +80,13 @@ pub mod device {
 
     pub static mut AHCI_DEVICE: Option<AhciBlockDevice> = None;
     pub static mut AHCI_SECONDARY_DEVICE: Option<AhciBlockDevice> = None;
+    pub static mut AHCI_TERTIARY_DEVICE: Option<AhciBlockDevice> = None;
 }
 
 pub mod driver {
-    use super::device::{AhciBlockDevice, AHCI_DEVICE, AHCI_SECONDARY_DEVICE};
+    use super::device::{
+        AhciBlockDevice, AHCI_DEVICE, AHCI_SECONDARY_DEVICE, AHCI_TERTIARY_DEVICE,
+    };
     use super::registers::*;
     use crate::bus::pci;
     use crate::storage::block::register_device;
@@ -114,7 +117,11 @@ pub mod driver {
     pub(crate) static AHCI_IO_LOCK: keira_core::sync::IrqMutex<()> =
         keira_core::sync::IrqMutex::new(());
     pub(crate) static mut ABAR_VIRTUAL: u64 = 0;
-    pub(crate) static mut PORT_DMA: [AhciPortDma; 2] = [AhciPortDma::empty(), AhciPortDma::empty()];
+    pub(crate) static mut PORT_DMA: [AhciPortDma; 3] = [
+        AhciPortDma::empty(),
+        AhciPortDma::empty(),
+        AhciPortDma::empty(),
+    ];
 
     /// Reads a 32-bit register from the AHCI Host Bus Adapter MMIO space at `offset`.
     ///
@@ -559,13 +566,22 @@ pub mod driver {
                                 if let Some(ref dev_ref) = AHCI_DEVICE {
                                     register_device(dev_ref)?;
                                 }
-                            } else {
+                            } else if next_slot == 1 {
                                 AHCI_SECONDARY_DEVICE = Some(AhciBlockDevice {
                                     dev_index: 1,
                                     port_num: port,
                                     size_sectors,
                                 });
                                 if let Some(ref dev_ref) = AHCI_SECONDARY_DEVICE {
+                                    register_device(dev_ref)?;
+                                }
+                            } else {
+                                AHCI_TERTIARY_DEVICE = Some(AhciBlockDevice {
+                                    dev_index: 2,
+                                    port_num: port,
+                                    size_sectors,
+                                });
+                                if let Some(ref dev_ref) = AHCI_TERTIARY_DEVICE {
                                     register_device(dev_ref)?;
                                 }
                             }
