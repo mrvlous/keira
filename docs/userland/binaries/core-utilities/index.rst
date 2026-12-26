@@ -27,7 +27,9 @@ Subtopics & Specifications
    mv
    rm
    rmmod
+   sort
    tail
+   tee
    test
    touch
    wc
