@@ -236,6 +236,7 @@ def _verify_x86_64_coreutils(proc, mon):
     time.sleep(0.4)
     mon.send_cmd_wait(proc, "cat /proc/buddyinfo", marker="Zone", timeout=4.0)
     mon.send_cmd_wait(proc, "cat /proc/workqueues", marker="kworker", timeout=4.0)
+    mon.send_cmd_wait(proc, "cat /proc/cgroups", marker="cgroup id name tasks", timeout=4.0)
     mon.capture_screenshot("procfs_sysinfo", "x86_64")
     return True
 
@@ -594,6 +595,7 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         "run /bin/uname -a", "run /bin/hostname", "run /bin/id", "run /bin/whoami",
         "run /bin/df", "run /bin/ps", "run /bin/pmap", "run /bin/sysinfo",
         "run /bin/cat /proc/buddyinfo", "run /bin/cat /proc/workqueues",
+        "run /bin/cat /proc/cgroups",
         "run /bin/grep localhost /etc/hosts", "run /bin/wc -l /etc/hosts",
         "run /bin/head -n 2 /etc/hosts", "run /bin/tail -n 1 /etc/hosts",
         "run /bin/lsmod", "run /bin/mkdir -p /tmp/e2e_32", "run /bin/touch /tmp/e2e_32/f.txt",

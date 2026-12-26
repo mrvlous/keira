@@ -30,6 +30,7 @@ fn test_procfs_nodes_exist() {
     assert!(exists("modules"));
     assert!(exists("kallsyms"));
     assert!(exists("partitions"));
+    assert!(exists("cgroups"));
     assert!(exists("self/status"));
     assert!(exists("self/cmdline"));
     assert!(exists("self/mounts"));
@@ -194,4 +195,19 @@ fn test_read_workqueues() {
     let s = core::str::from_utf8(&buf[..n]).expect("utf8 workqueues");
     assert!(s.contains("# Workqueue"));
     assert!(s.contains("Pending"));
+}
+
+#[test]
+fn test_read_cgroups_hook() {
+    fn dummy_cgroup_hook(buf: &mut [u8]) -> usize {
+        let data = b"# cgroup id name tasks mem_used_kb mem_max_kb cpu_shares cpu_ticks\n";
+        let len = data.len().min(buf.len());
+        buf[..len].copy_from_slice(&data[..len]);
+        len
+    }
+    register_cgroup_hook(dummy_cgroup_hook);
+    let mut buf = [0u8; 256];
+    let n = read_proc_file("cgroups", &mut buf).expect("read cgroups failed");
+    let s = core::str::from_utf8(&buf[..n]).expect("utf8 cgroups");
+    assert!(s.contains("# cgroup id name tasks"));
 }

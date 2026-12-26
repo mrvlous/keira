@@ -62,7 +62,8 @@ fn test_virtual_directory_enumeration() {
     assert_eq!(proc::get_proc_entry(13).map(|e| e.name), Some("buddyinfo"));
     assert_eq!(proc::get_proc_entry(14).map(|e| e.name), Some("waitqueue"));
     assert_eq!(proc::get_proc_entry(15).map(|e| e.name), Some("workqueues"));
-    assert_eq!(proc::get_proc_entry(16), None);
+    assert_eq!(proc::get_proc_entry(16).map(|e| e.name), Some("cgroups"));
+    assert_eq!(proc::get_proc_entry(17), None);
 }
 
 #[test]

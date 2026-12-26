@@ -203,6 +203,20 @@ int run_test_abi_ipc(void) {
     }
     close(dev_zero);
 
+    memset(proc_buf, 0, sizeof(proc_buf));
+    int cg_fd = open("/proc/cgroups", O_RDONLY, 0);
+    if (cg_fd < 0 || read(cg_fd, proc_buf, sizeof(proc_buf) - 1) <= 0) {
+        puts("  [FAIL] Failed to read /proc/cgroups");
+        if (cg_fd >= 0)
+            close(cg_fd);
+        return 1;
+    }
+    close(cg_fd);
+    if (strstr(proc_buf, "cgroup id name tasks") == NULL) {
+        puts("  [FAIL] /proc/cgroups missing cgroup header token");
+        return 1;
+    }
+
     puts("  [INFO] ProcFS metrics and DevFS dynamic nodes verified");
     puts("  [OK]   Dynamic pseudo-filesystem operational");
 
