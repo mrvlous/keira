@@ -172,7 +172,24 @@ def _verify_x86_64_coreutils(proc, mon):
     mv /tmp/e2e/cp_copy.txt /tmp/e2e/cp_moved.txt
     test -f /tmp/e2e/cp_moved.txt
     mv /tmp/e2e/cp_dir_copy /tmp/e2e/cp_dir_moved
-    test -f /tmp/e2e/cp_dir_moved/sub/file.txt && echo CP_MV_OK
+    echo 10 > /tmp/e2e/sort_num_in.txt
+    echo 2 >> /tmp/e2e/sort_num_in.txt
+    echo 33 >> /tmp/e2e/sort_num_in.txt
+    sort -n /tmp/e2e/sort_num_in.txt > /tmp/e2e/sort_num.txt
+    echo delta > /tmp/e2e/sort_lex_in.txt
+    echo alpha >> /tmp/e2e/sort_lex_in.txt
+    echo gamma >> /tmp/e2e/sort_lex_in.txt
+    sort /tmp/e2e/sort_lex_in.txt > /tmp/e2e/sort_lex.txt
+    echo b > /tmp/e2e/sort_uniq_in.txt
+    echo a >> /tmp/e2e/sort_uniq_in.txt
+    echo b >> /tmp/e2e/sort_uniq_in.txt
+    sort -u /tmp/e2e/sort_uniq_in.txt > /tmp/e2e/sort_uniq.txt
+    sort -r /tmp/e2e/sort_lex.txt > /tmp/e2e/sort_rev.txt
+    echo tee_payload_2026 > /tmp/e2e/tee_in.txt
+    tee /tmp/e2e/tee_one.txt /tmp/e2e/tee_two.txt < /tmp/e2e/tee_in.txt > /tmp/e2e/tee_stdout.txt
+    echo tee_append > /tmp/e2e/tee_append_in.txt
+    tee -a /tmp/e2e/tee_one.txt < /tmp/e2e/tee_append_in.txt > /tmp/e2e/tee_append_stdout.txt
+    test -f /tmp/e2e/cp_dir_moved/sub/file.txt
     rm /tmp/e2e/notes_link.txt
     mkdir -p /tmp/e2e_mnt
     mount -t tmpfs none /tmp/e2e_mnt
@@ -190,9 +207,21 @@ def _verify_x86_64_coreutils(proc, mon):
     ok_cpmv, vga_cpmv = mon.send_cmd_wait(
         proc, "test -f /tmp/e2e/cp_moved.txt && test -f /tmp/e2e/cp_dir_moved/sub/file.txt && echo CP_MV_OK", marker="CP_MV_OK", timeout=6.0
     )
+    ok_sort, vga_sort = mon.send_cmd_wait(
+        proc,
+        "head -n 1 /tmp/e2e/sort_num.txt && head -n 1 /tmp/e2e/sort_lex.txt && head -n 1 /tmp/e2e/sort_rev.txt && cat /tmp/e2e/sort_uniq.txt",
+        marker="alpha",
+        timeout=6.0,
+    )
+    ok_tee, vga_tee = mon.send_cmd_wait(
+        proc,
+        "cat /tmp/e2e/tee_stdout.txt && cat /tmp/e2e/tee_two.txt && cat /tmp/e2e/tee_one.txt",
+        marker="tee_append",
+        timeout=6.0,
+    )
     mon.capture_screenshot("coreutils_creds", "x86_64")
-    if not (ok_umnt and ok_grep and ok_cpmv):
-        print(f"  [FAIL] File/grep/cp/mv/umount pipeline failed:\n{vga_umnt}\n{vga_core}\n{vga_cpmv}")
+    if not (ok_umnt and ok_grep and ok_cpmv and ok_sort and ok_tee):
+        print(f"  [FAIL] File/grep/cp/mv/sort/tee/umount pipeline failed:\n{vga_umnt}\n{vga_core}\n{vga_cpmv}\n{vga_sort}\n{vga_tee}")
         return False
 
     ok_df, _ = mon.send_cmd_wait(proc, "df", marker="Mounted on", timeout=5.0, delay=0.35)
@@ -574,7 +603,11 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         "run /bin/mv /tmp/e2e_32/copy.txt /tmp/e2e_32/moved.txt",
         "run /bin/cp -r /tmp/e2e_32 /tmp/e2e_32_copy",
         "run /bin/mv /tmp/e2e_32_copy /tmp/e2e_32_moved",
-        "run /bin/test -f /tmp/e2e_32_moved/moved.txt && echo CP32_MV_OK",
+        "run /bin/test -f /tmp/e2e_32_moved/moved.txt",
+        "run /bin/echo sort_b > /tmp/e2e_32/sort_a.txt",
+        "run /bin/echo sort_a > /tmp/e2e_32/sort_b.txt",
+        "run /bin/sort /tmp/e2e_32/sort_a.txt /tmp/e2e_32/sort_b.txt",
+        "run /bin/sort -r /tmp/e2e_32/sort_a.txt",
         "run /bin/ln -s /tmp/e2e_32/f.txt /tmp/e2e_32/l.txt",
         "run /bin/chmod 640 /tmp/e2e_32/f.txt", "run /bin/chown 0:0 /tmp/e2e_32/f.txt",
         "run /bin/ls -l /tmp/e2e_32", "run /bin/rm /tmp/e2e_32/l.txt",
