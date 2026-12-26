@@ -27,6 +27,7 @@ pub fn read_vmstat(buf: &mut [u8]) -> Result<usize, &'static str> {
 
     let (total_faults, cow_faults, stack_faults, demand_faults, _violations, tlb_flushes) =
         keira_mem::vmm_get_fault_stats();
+    let (swap_in, swap_out) = keira_mem::vmm_get_swap_stats();
     let (cow_active, cow_peak, cow_replicate, cow_inplace) = keira_mem::vmm_get_cow_stats();
 
     let mut nr_slab_reclaimable = 0usize;
@@ -47,6 +48,8 @@ pub fn read_vmstat(buf: &mut [u8]) -> Result<usize, &'static str> {
          nr_slab_unreclaimable {}\n\
          pgpgin 0\n\
          pgpgout 0\n\
+         pswpin {}\n\
+         pswpout {}\n\
          pgfault {}\n\
          pgmajfault {}\n\
          pgfault_cow {}\n\
@@ -62,6 +65,8 @@ pub fn read_vmstat(buf: &mut [u8]) -> Result<usize, &'static str> {
         nr_slab_reclaimable,
         nr_slab_unreclaimable,
         total_faults,
+        swap_in,
+        swap_out,
         demand_faults,
         cow_faults,
         cow_inplace,
