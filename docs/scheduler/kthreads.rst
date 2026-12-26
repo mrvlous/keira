@@ -23,7 +23,7 @@ A kernel thread differs from a standard userspace task in several key aspects:
 During scheduler subsystem initialization (``keira_task::scheduler::init()``), Keira initializes four baseline kernel daemons:
 
 1. **``[kthreadd]`` (PID 1)**: The master kernel thread daemon serving as the structural ancestor and manager for deferred kernel worker contexts.
-2. **``[kswapd0]`` (PID 2)**: Background physical memory reclamation and slab cache monitoring daemon waiting on ``KSWAPD_WQ``.
+2. **``[kswapd0]`` (PID 2)**: Background physical memory reclamation daemon waiting on ``KSWAPD_WQ``; under pressure it evicts clean page cache and swaps anonymous pages to the active swap backend before releasing frames.
 3. **``[kflushd]`` (PID 3)**: Background dirty page cache buffer flush and filesystem metadata synchronization daemon waiting on ``KFLUSHD_WQ``.
 4. **``[kworker/0:0]`` (PID 4)**: Deferred kernel workqueue executor thread draining ``system_wq`` and ``events_unbound`` upon ``WORKQUEUE_WQ`` wakeups.
 

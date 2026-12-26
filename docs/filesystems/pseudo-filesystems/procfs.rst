@@ -33,6 +33,8 @@ System-Wide Telemetry Nodes
      - Per-interface network packet statistics (RX/TX bytes, packets, drops and errors) for ``lo`` and ``eth0``.
    * - ``/proc/cgroups``
      - Live cgroup hierarchy telemetry with ID, name, task count, memory usage and limit in KiB, CPU shares and accumulated CPU ticks.
+   * - ``/proc/vmstat``
+     - Virtual memory counters including ``nr_free_pages``, fault metrics, ``pswpin`` swap-in pages and ``pswpout`` swap-out pages.
 
 Per-Process Telemetry Nodes (``/proc/[pid]/``)
 ----------------------------------------------
