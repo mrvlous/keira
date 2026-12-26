@@ -25,4 +25,9 @@ pub use namespace::{
     create_cgroup, delete_cgroup, get_cgroup_stats, get_cgroup_table, init,
     translate_pid_to_namespace, CGROUP_TABLE, NEXT_CGROUP_ID,
 };
-pub use quota::{check_memory_limit, set_cgroup_limits};
+pub use quota::{
+    account_task_cpu_tick, attach_task_to_cgroup, cgroup_cpu_allowed, charge_cgroup_memory,
+    charge_current_task_memory, charge_task_memory, check_memory_limit, format_proc_cgroups,
+    release_cgroup_memory, release_current_task_memory, release_task_cgroup_accounting,
+    reset_cgroup_accounting, set_cgroup_limits,
+};

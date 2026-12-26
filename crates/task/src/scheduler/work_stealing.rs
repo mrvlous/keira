@@ -28,7 +28,7 @@ pub mod balancer {
         unsafe {
             let ptr = &raw const TASKS;
             if let Some(ref task) = (*ptr)[task_idx] {
-                task.state == TaskState::Ready
+                task.state == TaskState::Ready && crate::cgroups::cgroup_cpu_allowed(task.cgroup_id)
             } else {
                 false
             }

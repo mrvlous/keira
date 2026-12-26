@@ -59,7 +59,14 @@ pub fn handle_brk(arg1: u64) -> u64 {
             let old_page_top = (old_brk + pmm::PAGE_SIZE - 1) & !(pmm::PAGE_SIZE - 1);
             let new_page_top = (new_brk + pmm::PAGE_SIZE - 1) & !(pmm::PAGE_SIZE - 1);
 
-            if new_page_top < old_page_top {
+            if new_page_top > old_page_top {
+                let delta = new_page_top - old_page_top;
+                if keira_task::charge_current_task_memory(delta).is_err() {
+                    return errno_to_ret(ENOMEM);
+                }
+            } else if new_page_top < old_page_top {
+                let delta = old_page_top - new_page_top;
+                keira_task::release_current_task_memory(delta);
                 let mut curr_page = new_page_top;
                 while curr_page < old_page_top {
                     let _ = vmm::free_and_unmap_page(curr_page);
@@ -90,9 +97,16 @@ pub fn handle_mmap(arg1: u64, arg2: u64, arg3: u64, arg4: u64, arg5: u64, arg6: 
         let fd = arg5 as i32;
 
         if (flags & vmm::MAP_ANONYMOUS) != 0 || fd == -1 {
+            let charged = arg2.div_ceil(pmm::PAGE_SIZE) * pmm::PAGE_SIZE;
+            if keira_task::charge_current_task_memory(charged).is_err() {
+                return errno_to_ret(ENOMEM);
+            }
             match vmm::sys_mmap_file(arg1, arg2, arg3 as u32, flags, None, 0, 0) {
                 Ok(vaddr) => vaddr,
-                Err(_) => errno_to_ret(ENOMEM),
+                Err(_) => {
+                    keira_task::release_current_task_memory(charged);
+                    errno_to_ret(ENOMEM)
+                }
             }
         } else {
             if fd < 0 || fd >= MAX_FDS as i32 {
@@ -130,9 +144,16 @@ pub fn handle_mmap(arg1: u64, arg2: u64, arg3: u64, arg4: u64, arg5: u64, arg6: 
                 Err(_) => return errno_to_ret(ENOENT),
             };
 
+            let charged = arg2.div_ceil(pmm::PAGE_SIZE) * pmm::PAGE_SIZE;
+            if keira_task::charge_current_task_memory(charged).is_err() {
+                return errno_to_ret(ENOMEM);
+            }
             match vmm::sys_mmap_file(arg1, arg2, prot, flags, Some(path_str), arg6, file_size) {
                 Ok(vaddr) => vaddr,
-                Err(_) => errno_to_ret(ENOMEM),
+                Err(_) => {
+                    keira_task::release_current_task_memory(charged);
+                    errno_to_ret(ENOMEM)
+                }
             }
         }
     }
@@ -143,7 +164,11 @@ pub fn handle_munmap(arg1: u64, arg2: u64) -> u64 {
     // SAFETY: Syscall runs with an active identity-mapped PML4 and serialized `VMA_TABLE`.
     unsafe {
         match vmm::sys_munmap(arg1, arg2) {
-            Ok(()) => 0,
+            Ok(()) => {
+                let charged = arg2.div_ceil(pmm::PAGE_SIZE) * pmm::PAGE_SIZE;
+                keira_task::release_current_task_memory(charged);
+                0
+            }
             Err(_) => errno_to_ret(EINVAL),
         }
     }

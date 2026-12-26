@@ -252,8 +252,11 @@ pub mod clone {
                         pgid: parent.pgid,
                         sid: parent.sid,
                         on_cpu: false,
+                        cgroup_id: parent.cgroup_id,
+                        cgroup_charged_bytes: 0,
                     };
 
+                    crate::cgroups::attach_task_to_cgroup(parent.cgroup_id);
                     TASKS[chosen_slot] = Some(child_task);
                     chosen_slot
                 } else {
@@ -417,12 +420,14 @@ pub mod spawn {
         let parent_id = CURRENT_TASK_IDX;
         let mut parent_pgid = slot_idx;
         let mut parent_sid = slot_idx;
+        let mut parent_cgid = 0u32;
         if let Some(ref parent) = TASKS[parent_id] {
             child_cwd[..parent.cwd_len].copy_from_slice(&parent.cwd[..parent.cwd_len]);
             parent_cwd_len = parent.cwd_len;
             parent_pml4 = parent.pml4_phys;
             parent_pgid = parent.pgid;
             parent_sid = parent.sid;
+            parent_cgid = parent.cgroup_id;
         }
         let new_task = Task {
             id: slot_idx,
@@ -465,8 +470,11 @@ pub mod spawn {
             pgid: parent_pgid,
             sid: parent_sid,
             on_cpu: false,
+            cgroup_id: parent_cgid,
+            cgroup_charged_bytes: 0,
         };
 
+        crate::cgroups::attach_task_to_cgroup(parent_cgid);
         TASKS[slot_idx] = Some(new_task);
         let core_id = keira_arch::cpu::get_current_core_id();
         crate::scheduler::work_stealing::push_local(core_id, slot_idx);
@@ -590,6 +598,7 @@ pub mod spawn {
         let mut parent_seccomp = crate::security::seccomp::SeccompState::disabled();
         let mut parent_pgid = slot_idx;
         let mut parent_sid = slot_idx;
+        let mut parent_cgid = 0u32;
 
         if let Some(ref parent) = TASKS[parent_id] {
             child_cwd[..parent.cwd_len].copy_from_slice(&parent.cwd[..parent.cwd_len]);
@@ -603,6 +612,7 @@ pub mod spawn {
             parent_seccomp = parent.seccomp;
             parent_pgid = parent.pgid;
             parent_sid = parent.sid;
+            parent_cgid = parent.cgroup_id;
         }
 
         for (fd, item) in child_fds.iter_mut().enumerate().take(3) {
@@ -662,8 +672,11 @@ pub mod spawn {
             pgid: parent_pgid,
             sid: parent_sid,
             on_cpu: false,
+            cgroup_id: parent_cgid,
+            cgroup_charged_bytes: 0,
         };
 
+        crate::cgroups::attach_task_to_cgroup(parent_cgid);
         TASKS[slot_idx] = Some(new_task);
         let core_id = keira_arch::cpu::get_current_core_id();
         crate::scheduler::work_stealing::push_local(core_id, slot_idx);

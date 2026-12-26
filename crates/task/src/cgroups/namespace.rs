@@ -33,9 +33,10 @@ pub mod table {
             name: [b'r', b'o', b'o', b't', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             name_len: 4,
             max_memory_bytes: 64 * 1024 * 1024,
-            used_memory_bytes: 8 * 1024 * 1024,
+            used_memory_bytes: 0,
             max_cpu_shares: 1024,
-            task_count: 3,
+            task_count: 0,
+            cpu_ticks: 0,
             in_use: true,
         },
         // 1: system.slice
@@ -46,9 +47,10 @@ pub mod table {
             ],
             name_len: 12,
             max_memory_bytes: 16 * 1024 * 1024,
-            used_memory_bytes: 2 * 1024 * 1024,
+            used_memory_bytes: 0,
             max_cpu_shares: 512,
-            task_count: 2,
+            task_count: 0,
+            cpu_ticks: 0,
             in_use: true,
         },
         // 2: user.slice
@@ -59,9 +61,10 @@ pub mod table {
             ],
             name_len: 10,
             max_memory_bytes: 32 * 1024 * 1024,
-            used_memory_bytes: 4 * 1024 * 1024,
+            used_memory_bytes: 0,
             max_cpu_shares: 512,
-            task_count: 1,
+            task_count: 0,
+            cpu_ticks: 0,
             in_use: true,
         },
         Cgroup::empty(),
@@ -142,6 +145,7 @@ pub mod table {
                 slot.used_memory_bytes = 0;
                 slot.max_cpu_shares = cpu_shares;
                 slot.task_count = 0;
+                slot.cpu_ticks = 0;
                 slot.in_use = true;
                 return Ok(id);
             }

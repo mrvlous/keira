@@ -477,11 +477,15 @@ pub mod state {
             pgid: 0,
             sid: 0,
             on_cpu: true,
+            cgroup_id: 0,
+            cgroup_charged_bytes: 0,
         };
         for slot in TASKS[1..].iter_mut() {
             *slot = None;
         }
         TASKS[0] = Some(main_task);
+        crate::cgroups::reset_cgroup_accounting();
+        crate::cgroups::attach_task_to_cgroup(0);
         CURRENT_TASK_IDX = 0;
         SCHEDULER_INITIALIZED = true;
         crate::scheduler::kthread::init_kthreads();
@@ -502,6 +506,7 @@ pub mod state {
         keira_fs::proc::register_aslr_hook(Some(crate::aslr::get_aslr_policy));
         keira_fs::proc::register_waitqueue_hook(crate::wait::format_waitqueue_stats);
         keira_fs::proc::register_workqueues_hook(crate::workqueue::format_workqueue_stats);
+        keira_fs::proc::register_cgroup_hook(crate::cgroups::format_proc_cgroups);
     }
 
     fn mmap_aslr_offset_provider() -> u64 {

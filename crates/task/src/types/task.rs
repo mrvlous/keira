@@ -61,6 +61,8 @@ pub mod descriptor {
         pub pgid: usize,
         pub sid: usize,
         pub on_cpu: bool,
+        pub cgroup_id: u32,
+        pub cgroup_charged_bytes: u64,
     }
 
     impl Task {
@@ -160,6 +162,8 @@ pub mod descriptor {
                 pgid: 5,
                 sid: 5,
                 on_cpu: false,
+                cgroup_id: 0,
+                cgroup_charged_bytes: 0,
             };
             assert_eq!(task.comm_str(), "user_app");
             task.set_comm("/bin/curl");

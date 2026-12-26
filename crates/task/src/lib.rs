@@ -32,8 +32,11 @@ pub use aslr::{
     AslrStatus, ASLR_MODE_CONSERVATIVE, ASLR_MODE_DISABLED, ASLR_MODE_FULL,
 };
 pub use cgroups::{
-    check_memory_limit, create_cgroup, delete_cgroup, get_cgroup_stats, get_cgroup_table,
-    init as cgroups_init, set_cgroup_limits, translate_pid_to_namespace, Cgroup, MAX_CGROUPS,
+    account_task_cpu_tick, attach_task_to_cgroup, cgroup_cpu_allowed, charge_cgroup_memory,
+    charge_current_task_memory, charge_task_memory, check_memory_limit, create_cgroup,
+    delete_cgroup, format_proc_cgroups, get_cgroup_stats, get_cgroup_table, init as cgroups_init,
+    release_cgroup_memory, release_current_task_memory, release_task_cgroup_accounting,
+    reset_cgroup_accounting, set_cgroup_limits, translate_pid_to_namespace, Cgroup, MAX_CGROUPS,
 };
 pub use rlimit::{
     default_rlimits, format_task_limits, resource_name, resource_unit, RLimit, RLIMIT_AS,

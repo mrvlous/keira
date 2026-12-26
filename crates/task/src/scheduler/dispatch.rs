@@ -74,6 +74,7 @@ pub mod tick {
             return current_rsp;
         };
 
+        crate::cgroups::account_task_cpu_tick(current_idx);
         if let Some(ref mut task) = TASKS[current_idx] {
             task.cpu_ticks += 1;
             if task.state == TaskState::Running || task.state == TaskState::Ready {

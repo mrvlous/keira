@@ -296,8 +296,17 @@ pub fn handle_exec(arg1: u64, arg2: u64) -> u64 {
 
             vmm::switch_address_space(parent_pml4);
 
+            let stack_charge = stack_pages * pmm::PAGE_SIZE;
             match spawn_user("user_app", entry_point, initial_user_rsp, child_pml4) {
                 Ok(pid) => {
+                    if keira_task::charge_task_memory(pid, stack_charge).is_err() {
+                        keira_task::release_task_cgroup_accounting(pid);
+                        let tasks = &mut *core::ptr::addr_of_mut!(keira_task::scheduler::TASKS);
+                        tasks[pid] = None;
+                        vmm::switch_address_space(parent_pml4);
+                        vmm::free_user_pages(child_pml4, top_stack_page + pmm::PAGE_SIZE);
+                        return errno_to_ret(ENOMEM);
+                    }
                     if let Some(ref mut task) = keira_task::scheduler::TASKS[pid] {
                         task.set_comm(filename_str);
                         task.set_cmdline(exec_args);

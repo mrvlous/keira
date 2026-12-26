@@ -177,6 +177,7 @@ pub mod reap {
                             vmm::cleanup_vmas_for_pml4(child.pml4_phys);
                         }
                         crate::signal::reset_signal_handlers(reaped_id);
+                        crate::cgroups::release_task_cgroup_accounting(i);
                         *child_slot = None;
                     }
                 }
@@ -231,7 +232,8 @@ pub mod wait {
 
                 // 1. Check if child already exited (Zombie)
                 let mut reaped = None;
-                for child_slot in TASKS.iter_mut().take(MAX_TASKS).skip(1) {
+                for (slot_index, child_slot) in TASKS.iter_mut().enumerate().take(MAX_TASKS).skip(1)
+                {
                     if let Some(ref child) = child_slot {
                         if child.parent_id == parent_idx
                             && (target_pid == -1 || child.id == target_pid as usize)
@@ -263,8 +265,9 @@ pub mod wait {
                                 } else if child.pml4_phys != 0 && is_last_pml4_user {
                                     vmm::cleanup_vmas_for_pml4(child.pml4_phys);
                                 }
-                                *child_slot = None;
                                 reset_signal_handlers(id);
+                                crate::cgroups::release_task_cgroup_accounting(slot_index);
+                                *child_slot = None;
                                 reaped = Some((id, encoded_status));
                                 break;
                             }

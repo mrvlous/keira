@@ -25,6 +25,7 @@ pub mod types {
         pub used_memory_bytes: u64,
         pub max_cpu_shares: u32,
         pub task_count: u32,
+        pub cpu_ticks: u64,
         pub in_use: bool,
     }
 
@@ -39,6 +40,7 @@ pub mod types {
                 used_memory_bytes: 0,
                 max_cpu_shares: 0,
                 task_count: 0,
+                cpu_ticks: 0,
                 in_use: false,
             }
         }
