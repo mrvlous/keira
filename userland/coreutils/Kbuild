@@ -21,7 +21,9 @@ bin-y		+= cat \
 		   mv \
 		   rm \
 		   rmmod \
+		   sort \
 		   tail \
 		   test \
+		   tee \
 		   touch \
 		   wc
