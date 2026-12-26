@@ -38,5 +38,8 @@ void *mmap(void *addr, size_t length, int prot, int flags, int fd, off_t offset)
 int munmap(void *addr, size_t length);
 int mprotect(void *addr, size_t len, int prot);
 int msync(void *addr, size_t length, int flags);
+int madvise(void *addr, size_t length, int advice);
+
+#define MADV_PAGEOUT 21
 
 #endif /* _KEIRA_SYS_MMAN_H */

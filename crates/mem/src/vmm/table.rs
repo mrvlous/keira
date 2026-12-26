@@ -32,6 +32,39 @@ pub mod entry {
 
     pub const PAGE_COW: u64 = 1 << 9;
 
+    /// Software bit marking a non-present PTE that encodes a swap slot.
+    pub const PAGE_SWAP: u64 = 1 << 10;
+
+    /// Shift used to pack the swap slot index into the physical address field.
+    pub const SWAP_PTE_SHIFT: u64 = 12;
+
+    /// Mask storing swap slot bits in a software swap PTE.
+    pub const SWAP_PTE_SLOT_MASK: u64 = 0x000F_FFFF_FFFF_F000 >> SWAP_PTE_SHIFT;
+
+    /// Builds a non-present PTE encoding swap `slot` while preserving permission flags.
+    pub const fn make_swap_pte(slot: u64, original_pte: u64) -> u64 {
+        ((slot & SWAP_PTE_SLOT_MASK) << SWAP_PTE_SHIFT)
+            | (original_pte
+                & (PAGE_USER
+                    | PAGE_WRITABLE
+                    | PAGE_NO_EXECUTE
+                    | PAGE_WRITE_THROUGH
+                    | PAGE_NO_CACHE
+                    | PAGE_ACCESSED
+                    | PAGE_DIRTY))
+            | PAGE_SWAP
+    }
+
+    /// Returns `true` when `pte` is a non-present swap marker.
+    pub const fn is_swap_pte(pte: u64) -> bool {
+        (pte & PAGE_PRESENT) == 0 && (pte & PAGE_SWAP) != 0
+    }
+
+    /// Extracts the swap slot index from a swap PTE.
+    pub const fn swap_pte_slot(pte: u64) -> usize {
+        ((pte & (SWAP_PTE_SLOT_MASK << SWAP_PTE_SHIFT)) >> SWAP_PTE_SHIFT) as usize
+    }
+
     pub const PAGE_NO_EXECUTE: u64 = 1 << 63;
 
     pub const GB_1_IDENTITY_MAP: u64 = 0x4000_0000;
@@ -258,6 +291,61 @@ pub mod walk {
                 return None;
             }
 
+            Some(pt.add(pt_idx))
+        }
+    }
+
+    /// Walks `pml4_phys` and returns a mutable pointer to a leaf PTE for `virtual_addr`,
+    /// including non-present swap-marker entries.
+    ///
+    /// # Safety
+    ///
+    /// Under `#[cfg(not(test))]`, `pml4_phys` and all traversed valid RAM page-table frames must
+    /// be identity-mapped and writable while callers synchronize concurrent edits.
+    pub unsafe fn get_pte_entry_mut_in_pml4(pml4_phys: u64, virtual_addr: u64) -> Option<*mut u64> {
+        #[cfg(test)]
+        {
+            let _ = (pml4_phys, virtual_addr);
+            None
+        }
+        #[cfg(not(test))]
+        {
+            if pml4_phys == 0 || !pmm::is_valid_ram_range(pml4_phys, pmm::PAGE_SIZE) {
+                return None;
+            }
+            let pml4_idx = ((virtual_addr >> 39) & 0x1FF) as usize;
+            let pdpt_idx = ((virtual_addr >> 30) & 0x1FF) as usize;
+            let pd_idx = ((virtual_addr >> 21) & 0x1FF) as usize;
+            let pt_idx = ((virtual_addr >> 12) & 0x1FF) as usize;
+
+            let pml4 = pml4_phys as *const u64;
+            let pml4_entry = *pml4.add(pml4_idx);
+            if (pml4_entry & PAGE_PRESENT) == 0 {
+                return None;
+            }
+            let pdpt_phys = pml4_entry & PTE_ADDR_MASK;
+            if !pmm::is_valid_ram_range(pdpt_phys, pmm::PAGE_SIZE) {
+                return None;
+            }
+            let pdpt = pdpt_phys as *const u64;
+            let pdpt_entry = *pdpt.add(pdpt_idx);
+            if (pdpt_entry & PAGE_PRESENT) == 0 || (pdpt_entry & PAGE_HUGE) != 0 {
+                return None;
+            }
+            let pd_phys = pdpt_entry & PTE_ADDR_MASK;
+            if !pmm::is_valid_ram_range(pd_phys, pmm::PAGE_SIZE) {
+                return None;
+            }
+            let pd = pd_phys as *const u64;
+            let pd_entry = *pd.add(pd_idx);
+            if (pd_entry & PAGE_PRESENT) == 0 || (pd_entry & PAGE_HUGE) != 0 {
+                return None;
+            }
+            let pt_phys = pd_entry & PTE_ADDR_MASK;
+            if !pmm::is_valid_ram_range(pt_phys, pmm::PAGE_SIZE) {
+                return None;
+            }
+            let pt = pt_phys as *mut u64;
             Some(pt.add(pt_idx))
         }
     }

@@ -47,6 +47,16 @@ int sys_mprotect(void *addr, size_t len, int prot) {
     return 0;
 }
 
+int sys_madvise(void *addr, size_t length, int advice) {
+    int64_t ret = syscall3(SYS_MADVISE, (uint64_t)(uintptr_t)addr, (uint64_t)length,
+                           (uint64_t)(uint32_t)advice);
+    if (ret < 0) {
+        errno = (int)(-ret);
+        return -1;
+    }
+    return 0;
+}
+
 int sys_msync(void *addr, size_t length, int flags) {
     int64_t ret =
         syscall3(SYS_MSYNC, (uint64_t)(uintptr_t)addr, (uint64_t)length, (uint64_t)(uint32_t)flags);
@@ -71,4 +81,8 @@ int mprotect(void *addr, size_t len, int prot) {
 
 int msync(void *addr, size_t length, int flags) {
     return sys_msync(addr, length, flags);
+}
+
+int madvise(void *addr, size_t length, int advice) {
+    return sys_madvise(addr, length, advice);
 }

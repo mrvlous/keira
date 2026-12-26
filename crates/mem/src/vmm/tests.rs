@@ -1017,3 +1017,16 @@ fn test_split_2m_and_1g_huge_page_entries() {
         (0x0020_0000u64 + (511 << 12)) | expected_flags
     );
 }
+
+#[test]
+fn test_swap_pte_marker_roundtrip() {
+    let original = PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER | PAGE_NO_EXECUTE | PAGE_ACCESSED;
+    let pte = make_swap_pte(321, original);
+    assert!(!is_swap_pte(original));
+    assert!(is_swap_pte(pte));
+    assert_eq!(pte & PAGE_PRESENT, 0);
+    assert_eq!(swap_pte_slot(pte), 321);
+    assert_eq!(pte & PAGE_USER, PAGE_USER);
+    assert_eq!(pte & PAGE_WRITABLE, PAGE_WRITABLE);
+    assert_eq!(pte & PAGE_NO_EXECUTE, PAGE_NO_EXECUTE);
+}

@@ -16,7 +16,8 @@
 pub mod tree {
     use super::super::area::cleanup_vmas_for_pml4;
     use super::super::table::{
-        PAGE_HUGE, PAGE_PRESENT, PAGE_USER, PTE_ADDR_MASK, PTE_ADDR_MASK_1G, PTE_ADDR_MASK_2M,
+        is_swap_pte, swap_pte_slot, PAGE_HUGE, PAGE_PRESENT, PAGE_USER, PTE_ADDR_MASK,
+        PTE_ADDR_MASK_1G, PTE_ADDR_MASK_2M,
     };
     use crate::pmm;
 
@@ -120,7 +121,9 @@ pub mod tree {
         if level == 1 {
             for i in 0..512 {
                 let entry = *table.add(i);
-                if (entry & PAGE_PRESENT) != 0 && (entry & PAGE_USER) != 0 {
+                if is_swap_pte(entry) {
+                    let _ = crate::swap::free_swap_slot(swap_pte_slot(entry));
+                } else if (entry & PAGE_PRESENT) != 0 && (entry & PAGE_USER) != 0 {
                     let frame = entry & PTE_ADDR_MASK;
                     if frame >= pmm::KERNEL_BASE_1MB
                         && pmm::is_valid_ram_range(frame, pmm::PAGE_SIZE)
@@ -264,6 +267,10 @@ pub mod kswapd {
         let mut reclaimed = 0;
         if let Some(f) = reclaim_fn {
             reclaimed = f(target_pages);
+        }
+        if reclaimed < target_pages && crate::swap::is_active() && crate::swap::has_backend() {
+            let remaining = target_pages - reclaimed;
+            reclaimed += crate::vmm::fault::kswapd_swap_out_anonymous(remaining);
         }
 
         KSWAPD_PAGES_RECLAIMED = KSWAPD_PAGES_RECLAIMED.wrapping_add(reclaimed as u64);

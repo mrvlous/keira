@@ -56,8 +56,9 @@ pub use slab::{
     INODE_CACHE, MAGAZINE_CAPACITY, MAX_CPU_CORES, TASK_CACHE, VMA_CACHE,
 };
 pub use swap::{
-    alloc_swap_slot, free_swap_slot, is_active as swap_is_active, swap_stats, swapoff, swapon,
-    sys_swapoff, sys_swapon, SwapStats,
+    alloc_swap_slot, clear_swap_backend, free_swap_slot, has_backend, is_active as swap_is_active,
+    read_swap_page, register_swap_backend, swap_stats, swapoff, swapon, sys_swapoff, sys_swapon,
+    write_swap_page, SwapReadHook, SwapStats, SwapWriteHook,
 };
 pub use vmm::{
     active_pml4, boot_pml4, cleanup_vmas_for_pml4, clone_kernel_pml4, clone_user_address_space,
@@ -66,14 +67,14 @@ pub use vmm::{
     get_phys_addr, get_phys_addr_in_pml4, get_pte_in_pml4, get_vmas_for_pml4, init_boot_pml4,
     is_page_mapped_in_pml4, madvise_pages, map_huge_2m_page, map_page, mmap_anonymous,
     mprotect_pages, munmap_pages, register_file_backing_hooks, register_mmap_aslr_hook,
-    switch_address_space, sys_mmap, sys_mmap_file, sys_mprotect, sys_msync, sys_munmap,
-    sys_munmap_ext, total_active_vmas, translate_pte_to_phys, unmap_huge_2m_page, unmap_page,
-    validate_virt_addr_range, verify_vma_pte_invariants, vmm_get_cow_stats, vmm_get_fault_stats,
-    FileReadHook, FileSyncHook, Vma, GB_1_IDENTITY_MAP, MAP_SHARED, MAX_VMAS, MS_ASYNC,
-    MS_INVALIDATE, MS_SYNC, PAGE_ACCESSED, PAGE_COW, PAGE_DIRTY, PAGE_HUGE, PAGE_NO_CACHE,
-    PAGE_NO_EXECUTE, PAGE_PRESENT, PAGE_USER, PAGE_WRITABLE, PAGE_WRITE_THROUGH, PROT_EXEC,
-    PROT_NONE, PROT_READ, PROT_WRITE, PTE_ADDR_MASK, PTE_ADDR_MASK_1G, PTE_ADDR_MASK_2M,
-    PTE_ADDR_MASK_4K, USER_MAX_VADDR, USER_MIN_VADDR,
+    swap_out_page, switch_address_space, sys_mmap, sys_mmap_file, sys_mprotect, sys_msync,
+    sys_munmap, sys_munmap_ext, total_active_vmas, translate_pte_to_phys, unmap_huge_2m_page,
+    unmap_page, validate_virt_addr_range, verify_vma_pte_invariants, vmm_get_cow_stats,
+    vmm_get_fault_stats, vmm_get_swap_stats, FileReadHook, FileSyncHook, Vma, GB_1_IDENTITY_MAP,
+    MAP_SHARED, MAX_VMAS, MS_ASYNC, MS_INVALIDATE, MS_SYNC, PAGE_ACCESSED, PAGE_COW, PAGE_DIRTY,
+    PAGE_HUGE, PAGE_NO_CACHE, PAGE_NO_EXECUTE, PAGE_PRESENT, PAGE_USER, PAGE_WRITABLE,
+    PAGE_WRITE_THROUGH, PROT_EXEC, PROT_NONE, PROT_READ, PROT_WRITE, PTE_ADDR_MASK,
+    PTE_ADDR_MASK_1G, PTE_ADDR_MASK_2M, PTE_ADDR_MASK_4K, USER_MAX_VADDR, USER_MIN_VADDR,
 };
 
 /// Initializes early physical and virtual memory subsystems from Multiboot2 descriptors.

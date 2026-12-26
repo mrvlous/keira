@@ -19,7 +19,7 @@ use keira_task::scheduler::{CURRENT_TASK_IDX, TASKS};
 use keira_task::types::MAX_FDS;
 
 use crate::dispatcher::validate::HEAP_MAX_VADDR;
-use crate::user_copy::{errno_to_ret, EACCES, EBADF, EINVAL, ENOENT, ENOMEM, ESRCH};
+use crate::user_copy::{errno_to_ret, EACCES, EBADF, EINVAL, ENODEV, ENOENT, ENOMEM, ESRCH};
 
 /// Syscall 11 & 12: Adjust process heap break (sbrk / brk).
 pub fn handle_brk(arg1: u64) -> u64 {
@@ -191,7 +191,13 @@ pub fn handle_madvise(arg1: u64, arg2: u64, arg3: u64) -> u64 {
     unsafe {
         match vmm::madvise_pages(arg1, arg2, arg3 as u32) {
             Ok(()) => 0,
-            Err(_) => errno_to_ret(EINVAL),
+            Err(e) => {
+                if e.contains("Swap space is not active") {
+                    errno_to_ret(ENODEV)
+                } else {
+                    errno_to_ret(EINVAL)
+                }
+            }
         }
     }
 }

@@ -1344,8 +1344,43 @@ pub mod ops {
     ///
     /// Currently delegates solely to `validate_virt_addr_range` without dereferencing memory or
     /// accessing globals, though callers should pass a valid user range when advising mappings.
-    pub unsafe fn madvise_pages(addr: u64, length: u64, _advice: u32) -> Result<(), &'static str> {
-        validate_virt_addr_range(addr, length)
+    pub const MADV_PAGEOUT: u32 = 21;
+
+    /// Applies a memory advice operation, including ``MADV_PAGEOUT`` anonymous page swapping.
+    ///
+    /// # Safety
+    ///
+    /// `addr` and `length` must reference a valid user VMA range with serialized access to
+    /// `VMA_TABLE`, page tables and swap state.
+    pub unsafe fn madvise_pages(addr: u64, length: u64, advice: u32) -> Result<(), &'static str> {
+        validate_virt_addr_range(addr, length)?;
+        if advice != MADV_PAGEOUT || length == 0 {
+            return Ok(());
+        }
+        if !crate::swap::is_active() || !crate::swap::has_backend() {
+            return Err("Swap space is not active");
+        }
+        let aligned_len = length.div_ceil(pmm::PAGE_SIZE) * pmm::PAGE_SIZE;
+        let first_page = addr & !(pmm::PAGE_SIZE - 1);
+        let end = first_page.saturating_add(aligned_len);
+        let cur_pml4 = active_pml4();
+        let vma =
+            find_active_vma(cur_pml4, first_page).ok_or("No active VMA enclosing madvise range")?;
+        if end > vma.end {
+            return Err("madvise range exceeds VMA boundary");
+        }
+        if vma.file_backed {
+            return Ok(());
+        }
+        let mut curr = first_page;
+        while curr < end {
+            #[cfg(all(not(test), target_arch = "x86_64"))]
+            {
+                let _ = crate::vmm::fault::swap_out_page(curr);
+            }
+            curr += pmm::PAGE_SIZE;
+        }
+        Ok(())
     }
 }
 

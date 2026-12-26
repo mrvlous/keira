@@ -26,7 +26,14 @@ pub mod handler {
         active_pml4, get_pte_mut_in_pml4, PAGE_COW, PAGE_PRESENT, PAGE_USER, PAGE_WRITABLE,
         PTE_ADDR_MASK,
     };
+    #[cfg(all(not(test), target_arch = "x86_64"))]
+    use super::super::table::{
+        get_pte_entry_mut_in_pml4, is_swap_pte, make_swap_pte, swap_pte_slot, PAGE_ACCESSED,
+        PAGE_DIRTY,
+    };
     use crate::pmm;
+    #[cfg(all(not(test), target_arch = "x86_64"))]
+    use crate::swap;
     use keira_arch::cpu::invlpg;
     use keira_core::sync::{IrqSpinLock, LockRank};
 
@@ -57,6 +64,10 @@ pub mod handler {
     pub static PROTECTION_VIOLATIONS: AtomicUsize = AtomicUsize::new(0);
 
     pub static TLB_INVLPG_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+    pub static SWAP_IN_FAULTS: AtomicUsize = AtomicUsize::new(0);
+
+    pub static SWAP_OUT_PAGES: AtomicUsize = AtomicUsize::new(0);
 
     pub fn vmm_get_fault_stats() -> (u64, u64, u64, u64, u64, u64) {
         (
@@ -156,6 +167,45 @@ pub mod handler {
             return false;
         }
 
+        // Swap-in: a non-present PTE with the software swap bit encodes a slot index.
+        #[cfg(all(not(test), target_arch = "x86_64"))]
+        {
+            if let Some(pte_ptr) = get_pte_entry_mut_in_pml4(pml4, fault_page) {
+                let pte = *pte_ptr;
+                if is_swap_pte(pte) {
+                    let slot = swap_pte_slot(pte);
+                    let frame = match pmm::alloc_frame() {
+                        Some(f) => f,
+                        None => {
+                            PROTECTION_VIOLATIONS.fetch_add(1, Ordering::Relaxed);
+                            return false;
+                        }
+                    };
+                    let mut page = [0u8; 4096];
+                    if swap::read_swap_page(slot, &mut page).is_err() {
+                        pmm::free_frame(frame);
+                        PROTECTION_VIOLATIONS.fetch_add(1, Ordering::Relaxed);
+                        return false;
+                    }
+                    core::ptr::copy_nonoverlapping(page.as_ptr(), frame as *mut u8, 4096);
+                    let flags = (pte
+                        & (PAGE_USER
+                            | PAGE_WRITABLE
+                            | PAGE_NO_EXECUTE
+                            | PAGE_ACCESSED
+                            | PAGE_DIRTY))
+                        | PAGE_PRESENT;
+                    *pte_ptr = (frame & PTE_ADDR_MASK) | flags;
+                    let _ = swap::free_swap_slot(slot);
+                    SWAP_IN_FAULTS.fetch_add(1, Ordering::Relaxed);
+                    TLB_INVLPG_COUNT.fetch_add(1, Ordering::Relaxed);
+                    keira_arch::interrupts::smp::tlb_shootdown(fault_page);
+                    invlpg(fault_page as usize);
+                    return true;
+                }
+            }
+        }
+
         let is_stack_fault = (USER_STACK_BOTTOM..USER_STACK_TOP).contains(&cr2)
             && (cr2 >= rsp.saturating_sub(256) || rsp >= USER_STACK_BOTTOM);
 
@@ -235,6 +285,103 @@ pub mod handler {
 
         PROTECTION_VIOLATIONS.fetch_add(1, Ordering::Relaxed);
         false
+    }
+
+    /// Writes a single anonymous page to swap and replaces its PTE with a swap marker.
+    ///
+    /// # Safety
+    ///
+    /// Must run against the active address space with serialized page-table edits and swap state.
+    /// The page must be present, writable anonymous user memory with no active aliases.
+    #[cfg(all(not(test), target_arch = "x86_64"))]
+    pub unsafe fn swap_out_page(virtual_addr: u64) -> Result<(), &'static str> {
+        let page = virtual_addr & !(pmm::PAGE_SIZE - 1);
+        let pml4 = active_pml4();
+        let pte_ptr = get_pte_mut_in_pml4(pml4, page).ok_or("Page not present")?;
+        let pte = *pte_ptr;
+        if (pte & PAGE_PRESENT) == 0 || (pte & PAGE_USER) == 0 {
+            return Err("Not a present user page");
+        }
+        if (pte & PAGE_COW) != 0 {
+            return Err("CoW page cannot be swapped out");
+        }
+        let frame = pte & PTE_ADDR_MASK;
+        if pmm::frame_refcount(frame) > 1 {
+            return Err("Shared page cannot be swapped out");
+        }
+        let slot = swap::alloc_swap_slot().ok_or("Swap space unavailable")?;
+        let mut page_data = [0u8; 4096];
+        core::ptr::copy_nonoverlapping(frame as *const u8, page_data.as_mut_ptr(), 4096);
+        if swap::write_swap_page(slot, &page_data).is_err() {
+            let _ = swap::free_swap_slot(slot);
+            return Err("Swap write failed");
+        }
+        *pte_ptr = make_swap_pte(slot as u64, pte);
+        pmm::release_frame(frame);
+        SWAP_OUT_PAGES.fetch_add(1, Ordering::Relaxed);
+        keira_arch::interrupts::smp::tlb_shootdown(page);
+        invlpg(page as usize);
+        Ok(())
+    }
+
+    /// Scans active anonymous VMAs and swaps out up to `budget` resident pages for kswapd.
+    ///
+    /// # Safety
+    ///
+    /// Must run in Ring 0 with serialized VMA/page-table access.
+    #[cfg(all(not(test), target_arch = "x86_64"))]
+    pub unsafe fn kswapd_swap_out_anonymous(budget: usize) -> usize {
+        if budget == 0 {
+            return 0;
+        }
+        let pml4 = active_pml4();
+        let mut swapped = 0usize;
+        let mut vmas = [crate::vmm::area::Vma::empty(); crate::vmm::area::MAX_VMAS];
+        let count = crate::vmm::area::get_vmas_for_pml4(pml4, &mut vmas);
+        for vma in vmas.iter().take(count) {
+            if swapped >= budget {
+                break;
+            }
+            if vma.file_backed || (vma.flags & crate::vmm::area::MAP_ANONYMOUS) == 0 {
+                continue;
+            }
+            let mut vaddr = vma.start;
+            while vaddr < vma.end && swapped < budget {
+                if crate::vmm::fault::swap_out_page(vaddr).is_ok() {
+                    swapped += 1;
+                }
+                vaddr += pmm::PAGE_SIZE;
+            }
+        }
+        swapped
+    }
+
+    /// Scans active anonymous VMAs and swaps out up to `budget` resident pages for kswapd.
+    ///
+    /// # Safety
+    ///
+    /// Must run in Ring 0 with serialized VMA/page-table access.
+    #[cfg(any(test, not(target_arch = "x86_64")))]
+    pub unsafe fn kswapd_swap_out_anonymous(_budget: usize) -> usize {
+        0
+    }
+
+    /// Swaps out one anonymous page to the active swap backend on supported targets.
+    ///
+    /// # Safety
+    ///
+    /// Callers must serialize page-table and swap state access on the active address space.
+    #[cfg(any(test, not(target_arch = "x86_64")))]
+    pub unsafe fn swap_out_page(_virtual_addr: u64) -> Result<(), &'static str> {
+        Err("Swap-out unsupported on this target")
+    }
+
+    /// Returns swap-in and swap-out page fault telemetry counters.
+    pub fn vmm_get_swap_stats() -> (u64, u64) {
+        (
+            SWAP_IN_FAULTS.load(Ordering::Relaxed) as u64,
+            SWAP_OUT_PAGES.load(Ordering::Relaxed) as u64,
+        )
     }
 }
 

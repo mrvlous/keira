@@ -425,6 +425,8 @@ pub mod unmap {
         active_pml4, get_pte_with_level_in_pml4, PAGE_HUGE, PAGE_PRESENT, PAGE_USER, PTE_ADDR_MASK,
         PTE_ADDR_MASK_1G, PTE_ADDR_MASK_2M,
     };
+    #[cfg(not(test))]
+    use super::super::table::{get_pte_entry_mut_in_pml4, is_swap_pte, swap_pte_slot};
     use crate::pmm;
     use keira_arch::interrupts::smp::tlb_shootdown;
 
@@ -545,6 +547,20 @@ pub mod unmap {
     /// Callers must ensure the unmapped virtual range and freed backing frames are no longer
     /// referenced and synchronize concurrent page-table and PMM operations.
     pub unsafe fn free_and_unmap_page(virtual_addr: u64) -> Result<(), &'static str> {
+        #[cfg(not(test))]
+        {
+            let pml4 = active_pml4();
+            if let Some(pte_ptr) = get_pte_entry_mut_in_pml4(pml4, virtual_addr) {
+                let pte = *pte_ptr;
+                if is_swap_pte(pte) {
+                    let slot = swap_pte_slot(pte);
+                    *pte_ptr = 0;
+                    tlb_shootdown(virtual_addr);
+                    let _ = crate::swap::free_swap_slot(slot);
+                    return Ok(());
+                }
+            }
+        }
         if let Some((entry, level)) = get_pte_with_level_in_pml4(active_pml4(), virtual_addr) {
             if (entry & PAGE_HUGE) != 0 {
                 let is_1gb = level == 3;

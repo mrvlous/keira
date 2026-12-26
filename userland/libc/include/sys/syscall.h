@@ -180,6 +180,7 @@ int sys_sigpending(void *set);
 int sys_ioctl(int fd, unsigned long request, void *argp);
 int sys_mprotect(void *addr, size_t len, int prot);
 int sys_msync(void *addr, size_t length, int flags);
+int sys_madvise(void *addr, size_t length, int advice);
 int sys_sync(void);
 int sys_fsync(int fd);
 int sys_dup(int oldfd);
