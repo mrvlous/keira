@@ -154,3 +154,17 @@ pub fn register_workqueues_hook(hook: WorkQueueTelemetryProvider) {
         WORKQUEUES_HOOK = Some(hook);
     }
 }
+
+/// Callback provider function type for synthesizing cgroup telemetry into a buffer.
+pub type CgroupTelemetryProvider = fn(buf: &mut [u8]) -> usize;
+
+/// Registered hook for live cgroup hierarchy and quota reflection (/proc/cgroups).
+pub static mut CGROUP_HOOK: Option<CgroupTelemetryProvider> = None;
+
+/// Registers live cgroup telemetry hook.
+pub fn register_cgroup_hook(hook: CgroupTelemetryProvider) {
+    // SAFETY: Registered during single-threaded scheduler init before ProcFS reads.
+    unsafe {
+        CGROUP_HOOK = Some(hook);
+    }
+}

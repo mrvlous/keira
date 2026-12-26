@@ -32,9 +32,10 @@ pub use self::dispatcher::{
     PROC_ENTRIES,
 };
 pub use self::system::{
-    register_aslr_hook, register_net_hooks, register_unix_net_hook, register_waitqueue_hook,
-    register_wireless_net_hook, register_workqueues_hook, AslrPolicyProvider, NetProcHooks,
-    NetTelemetryProvider, WaitQueueTelemetryProvider, WorkQueueTelemetryProvider, NET_ARP_HOOK,
+    register_aslr_hook, register_cgroup_hook, register_net_hooks, register_unix_net_hook,
+    register_waitqueue_hook, register_wireless_net_hook, register_workqueues_hook,
+    AslrPolicyProvider, CgroupTelemetryProvider, NetProcHooks, NetTelemetryProvider,
+    WaitQueueTelemetryProvider, WorkQueueTelemetryProvider, CGROUP_HOOK, NET_ARP_HOOK,
     NET_CONNTRACK_HOOK, NET_DEV_HOOK, NET_IPTABLES_HOOK, NET_RAW_HOOK, NET_ROUTE_HOOK,
     NET_SOCKSTAT_HOOK, NET_TCP_HOOK, NET_UDP_HOOK, NET_UNIX_HOOK, NET_WIRELESS_HOOK,
     WAITQUEUE_HOOK, WORKQUEUES_HOOK,

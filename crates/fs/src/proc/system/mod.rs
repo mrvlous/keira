@@ -15,6 +15,7 @@
 
 pub mod aslr;
 pub mod buddyinfo;
+pub mod cgroups;
 pub mod cpuinfo;
 pub mod daemons;
 pub mod hooks;
@@ -44,6 +45,7 @@ pub mod workqueues;
 
 pub use self::aslr::read_randomize_va_space;
 pub use self::buddyinfo::read_buddyinfo;
+pub use self::cgroups::read_cgroups;
 pub use self::cpuinfo::read_cpuinfo;
 pub use self::daemons::read_daemons;
 pub use self::hooks::*;
