@@ -222,10 +222,7 @@ int run_test_abi_ipc(void) {
 
     /* 41. Bare-Metal io_uring Asynchronous Engine & ABI Verification */
     puts("  [TEST] Bare-metal io_uring asynchronous engine & ABI lifecycle...");
-#if defined(__i386__) || defined(__i686__)
-    puts("  [INFO] Bare-metal io_uring skipped on i686 (non-paging target)");
-    puts("  [OK]   Bare-metal io_uring asynchronous engine skipped cleanly");
-#else
+#if defined(__x86_64__) || defined(__i386__)
     struct io_uring ring;
     int ring_res = io_uring_queue_init(16, &ring, 0);
     if (ring_res < 0) {
