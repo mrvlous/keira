@@ -37,6 +37,7 @@ pub mod table {
             max_cpu_shares: 1024,
             task_count: 0,
             cpu_ticks: 0,
+            cpu_credit: 1024,
             in_use: true,
         },
         // 1: system.slice
@@ -51,6 +52,7 @@ pub mod table {
             max_cpu_shares: 512,
             task_count: 0,
             cpu_ticks: 0,
+            cpu_credit: 512,
             in_use: true,
         },
         // 2: user.slice
@@ -65,6 +67,7 @@ pub mod table {
             max_cpu_shares: 512,
             task_count: 0,
             cpu_ticks: 0,
+            cpu_credit: 512,
             in_use: true,
         },
         Cgroup::empty(),
@@ -146,6 +149,7 @@ pub mod table {
                 slot.max_cpu_shares = cpu_shares;
                 slot.task_count = 0;
                 slot.cpu_ticks = 0;
+                slot.cpu_credit = cpu_shares as i64;
                 slot.in_use = true;
                 return Ok(id);
             }

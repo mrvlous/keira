@@ -16,6 +16,9 @@
 pub mod types {
     pub const MAX_CGROUPS: usize = 8;
 
+    /// Upper bound for accumulated per-cgroup CPU credit to avoid unbounded growth while idle.
+    pub const MAX_CPU_CREDIT: i64 = 1 << 20;
+
     #[derive(Copy, Clone, Debug, PartialEq, Eq)]
     pub struct Cgroup {
         pub id: u32,
@@ -26,6 +29,7 @@ pub mod types {
         pub max_cpu_shares: u32,
         pub task_count: u32,
         pub cpu_ticks: u64,
+        pub cpu_credit: i64,
         pub in_use: bool,
     }
 
@@ -41,6 +45,7 @@ pub mod types {
                 max_cpu_shares: 0,
                 task_count: 0,
                 cpu_ticks: 0,
+                cpu_credit: 0,
                 in_use: false,
             }
         }

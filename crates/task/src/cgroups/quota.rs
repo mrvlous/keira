@@ -37,6 +37,7 @@ pub mod limits {
                 }
                 if let Some(shares) = cpu_shares {
                     slot.max_cpu_shares = shares;
+                    slot.cpu_credit = shares as i64;
                 }
                 return Ok(());
             }
@@ -174,6 +175,95 @@ pub mod memory {
         }
     }
 
+    /// Refills per-cgroup CPU credit proportional to configured shares.
+    ///
+    /// Each active cgroup with positive `max_cpu_shares` gains `max_cpu_shares` credit per
+    /// scheduler tick, bounded by `MAX_CPU_CREDIT`. Cgroups with zero shares stay at zero credit.
+    ///
+    /// # Safety
+    ///
+    /// Callers must serialize access to `CGROUP_TABLE`.
+    pub unsafe fn refill_cgroup_credits() {
+        for slot in CGROUP_TABLE.iter_mut() {
+            if slot.in_use && slot.max_cpu_shares > 0 {
+                let next = slot
+                    .cpu_credit
+                    .saturating_add(slot.max_cpu_shares as i64)
+                    .min(crate::cgroups::model::MAX_CPU_CREDIT);
+                slot.cpu_credit = next;
+            }
+        }
+        // Preserve relative credit differences while guaranteeing at least one runnable
+        // cgroup crosses the positive-credit gate even under sustained overload.
+        let mut max_runnable_credit: Option<i64> = None;
+        let tasks = &*core::ptr::addr_of!(crate::scheduler::core::TASKS);
+        for slot in CGROUP_TABLE.iter() {
+            if !slot.in_use || slot.max_cpu_shares == 0 {
+                continue;
+            }
+            let runnable = tasks.iter().flatten().any(|t| {
+                t.cgroup_id == slot.id
+                    && matches!(
+                        t.state,
+                        crate::types::TaskState::Ready | crate::types::TaskState::Running
+                    )
+            });
+            if runnable {
+                max_runnable_credit = Some(match max_runnable_credit {
+                    Some(cur) if cur >= slot.cpu_credit => cur,
+                    _ => slot.cpu_credit,
+                });
+            }
+        }
+        if let Some(max_c) = max_runnable_credit {
+            if max_c <= 0 {
+                let shift = 1i64.saturating_sub(max_c);
+                for slot in CGROUP_TABLE.iter_mut() {
+                    if slot.in_use && slot.max_cpu_shares > 0 {
+                        slot.cpu_credit = slot.cpu_credit.saturating_add(shift);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Charges one scheduler tick to cgroup `cgroup_id` by subtracting the total active share
+    /// weight from its credit and incrementing its cumulative tick counter.
+    ///
+    /// # Safety
+    ///
+    /// Callers must serialize access to `CGROUP_TABLE`.
+    pub unsafe fn charge_cgroup_cpu_tick(cgroup_id: u32) {
+        // Charge the total share weight of cgroups that currently have runnable tasks so an
+        // idle cgroup never drains a busy one and a lone busy group keeps zero net drift.
+        let tasks = &*core::ptr::addr_of!(crate::scheduler::core::TASKS);
+        let mut total_shares = 0i64;
+        for slot in CGROUP_TABLE.iter() {
+            if !slot.in_use || slot.max_cpu_shares == 0 {
+                continue;
+            }
+            let runnable = tasks.iter().flatten().any(|t| {
+                t.cgroup_id == slot.id
+                    && matches!(
+                        t.state,
+                        crate::types::TaskState::Ready | crate::types::TaskState::Running
+                    )
+            });
+            if runnable {
+                total_shares = total_shares.saturating_add(slot.max_cpu_shares as i64);
+            }
+        }
+        if total_shares <= 0 {
+            total_shares = 1;
+        }
+        if let Some(idx) = find_cgroup_index(cgroup_id) {
+            let floor = -crate::cgroups::model::MAX_CPU_CREDIT;
+            let slot = &mut CGROUP_TABLE[idx];
+            slot.cpu_ticks = slot.cpu_ticks.saturating_add(1);
+            slot.cpu_credit = slot.cpu_credit.saturating_sub(total_shares).max(floor);
+        }
+    }
+
     /// Accounts one scheduler tick to the cgroup owning task `task_idx`.
     ///
     /// # Safety
@@ -186,18 +276,18 @@ pub mod memory {
             None => return,
         };
         // SAFETY: Caller serializes `CGROUP_TABLE` access.
-        if let Some(idx) = find_cgroup_index(cgroup_id) {
-            let slot = &mut CGROUP_TABLE[idx];
-            slot.cpu_ticks = slot.cpu_ticks.saturating_add(1);
-        }
+        charge_cgroup_cpu_tick(cgroup_id);
     }
 
-    /// Returns true when cgroup `cgroup_id` is allowed to receive CPU time.
+    /// Returns true when cgroup `cgroup_id` has positive shares and remaining CPU credit.
     pub fn cgroup_cpu_allowed(cgroup_id: u32) -> bool {
         // SAFETY: Table reads are bounded and slots are checked for active state.
         unsafe {
             match find_cgroup_index(cgroup_id) {
-                Some(idx) => CGROUP_TABLE[idx].max_cpu_shares > 0,
+                Some(idx) => {
+                    let slot = &CGROUP_TABLE[idx];
+                    slot.max_cpu_shares > 0 && slot.cpu_credit > 0
+                }
                 None => false,
             }
         }
@@ -236,6 +326,7 @@ pub mod memory {
                 slot.used_memory_bytes = 0;
                 slot.task_count = 0;
                 slot.cpu_ticks = 0;
+                slot.cpu_credit = slot.max_cpu_shares as i64;
             }
         }
     }
@@ -266,7 +357,7 @@ pub fn format_proc_cgroups(buf: &mut [u8]) -> usize {
         let mut writer = keira_fs::proc::BufWriter::new(buf);
         let _ = writeln!(
             writer,
-            "# cgroup id name tasks mem_used_kb mem_max_kb cpu_shares cpu_ticks"
+            "# cgroup id name tasks mem_used_kb mem_max_kb cpu_shares cpu_ticks cpu_credit"
         );
         for slot in CGROUP_TABLE.iter() {
             if slot.in_use {
@@ -274,14 +365,15 @@ pub fn format_proc_cgroups(buf: &mut [u8]) -> usize {
                 let max_kb = slot.max_memory_bytes / 1024;
                 let _ = writeln!(
                     writer,
-                    "{} {} {} {} {} {} {}",
+                    "{} {} {} {} {} {} {} {}",
                     slot.id,
                     slot.name_str(),
                     slot.task_count,
                     used_kb,
                     max_kb,
                     slot.max_cpu_shares,
-                    slot.cpu_ticks
+                    slot.cpu_ticks,
+                    slot.cpu_credit
                 );
             }
         }
