@@ -27,7 +27,7 @@ int run_test_abi_proc(void) {
 
     /* 14. Ring 3 Multiprocess Orchestration (fork + waitpid + exit) */
     puts("  [TEST] Multiprocess execution (fork + waitpid)...");
-#if defined(__x86_64__)
+#if defined(__x86_64__) || defined(__i386__)
     pid_t child_pid = fork();
     if (child_pid < 0) {
         puts("  [FAIL] fork() failed to spawn child process");
@@ -55,7 +55,7 @@ int run_test_abi_proc(void) {
     /* 17. Process Tree Reaping & Multi-Process Zombie Status Propagation */
     puts("  [TEST] Process tree reaping & multi-process zombie status "
          "propagation...");
-#if defined(__x86_64__)
+#if defined(__x86_64__) || defined(__i386__)
     int pids[3];
     for (int i = 0; i < 3; i++) {
         pids[i] = fork();
@@ -86,7 +86,7 @@ int run_test_abi_proc(void) {
         printf("  [FAIL] Initial process is not root (UID=%d)\n", initial_uid);
         return 1;
     }
-#if defined(__x86_64__)
+#if defined(__x86_64__) || defined(__i386__)
     pid_t cred_child = fork();
     if (cred_child == 0) {
         if (setuid(1000) != 0) {
@@ -116,7 +116,7 @@ int run_test_abi_proc(void) {
 
     /* 32. Rapid Process Fork & Reap Churn (20 iterations) */
     puts("  [TEST] Rapid process fork & reap churn...");
-#if defined(__x86_64__)
+#if defined(__x86_64__) || defined(__i386__)
     for (int iter = 0; iter < 20; iter++) {
         pid_t c = fork();
         if (c < 0) {
@@ -141,7 +141,7 @@ int run_test_abi_proc(void) {
 
     /* 33. Orphan Process Reparenting & PID 0 Adoption */
     puts("  [TEST] Orphan process reparenting & PID 0 adoption...");
-#if defined(__x86_64__)
+#if defined(__x86_64__) || defined(__i386__)
     pid_t parent = fork();
     if (parent == 0) {
         pid_t grand = fork();
@@ -189,7 +189,7 @@ int run_test_abi_proc(void) {
         return 1;
     }
 
-#if defined(__x86_64__)
+#if defined(__x86_64__) || defined(__i386__)
     pid_t rlim_child = fork();
     if (rlim_child == 0) {
         struct rlimit low_nofile;

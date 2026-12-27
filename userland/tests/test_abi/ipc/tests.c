@@ -48,7 +48,7 @@ int run_test_abi_ipc(void) {
 
     /* 15. Anonymous Inter-Process Pipe Streaming */
     puts("  [TEST] Anonymous inter-process pipe streaming (pipe + fork + IPC)...");
-#if defined(__x86_64__)
+#if defined(__x86_64__) || defined(__i386__)
     int pipefds[2] = {-1, -1};
     if (pipe(pipefds) < 0) {
         puts("  [FAIL] pipe() allocation failed");

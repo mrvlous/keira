@@ -109,7 +109,7 @@ int run_test_abi_mem(void) {
 
     /* 16. Copy-on-Write (COW) Memory Mutation Integrity */
     puts("  [TEST] Copy-on-Write (COW) memory mutation isolation...");
-#if defined(__x86_64__)
+#if defined(__x86_64__) || defined(__i386__)
     volatile int *cow_canary = (volatile int *)malloc(sizeof(int));
     if (!cow_canary) {
         puts("  [FAIL] malloc failed for COW canary");
