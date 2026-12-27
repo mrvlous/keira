@@ -45,6 +45,18 @@ When file write operations expand beyond existing extents (e.g., via ``ext4_writ
 1. **Leaf Insertion**: Inodes initially accommodate up to 4 leaf extents in ``i_block``. If contiguous with an existing extent, length is coalesced without allocating extra nodes.
 2. **Multi-Level Tree Growth**: When a leaf or index node reaches capacity, the engine splits it and promotes the root as needed, supporting multi-level extent trees (depth up to 5) with leaf and index nodes holding up to 340 entries each.
 
+Ordered Writeback & Durability
+------------------------------
+
+Page writeback follows ordered data-before-metadata publication (`writeback_page_locked` in `crates/fs/src/ext4/ops.rs`):
+
+1. Allocate the target physical block if absent and write the full 4 KiB data block.
+2. Issue a device cache flush barrier (`ordered_data_barrier()`) so data reaches stable storage before any metadata references it; failures roll back newly allocated blocks.
+3. Publish the extent mapping and inode size through `map_existing_block_disk()` and `write_inode_disk()`.
+4. On `sync_filesystem()`/`fsync()`, flush dirty superblock counters and the block device cache so `e2fsck -fn` observes consistent allocation bitmaps, extents and directory entries.
+
+`get_ext4_barrier_flushes()` counts completed barrier flushes for diagnostics and unit tests.
+
 Hard Link Accounting
 --------------------
 
