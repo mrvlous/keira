@@ -248,10 +248,15 @@ fn test_ext4_rw_kflushd_extents_and_unlink() {
     let n = ext4_read_file("/work/hello.txt", &mut read_back).expect("read cached file");
     assert_eq!(&read_back[..n], payload);
 
+    let barriers_before = get_ext4_barrier_flushes();
     // SAFETY: `MOCK_EXT4_DISK` is mounted and `kflushd_step` runs exclusively in this single-threaded test.
     let flushed = unsafe { crate::cache::kflushd_step() };
     assert!(flushed >= 1);
     assert_eq!(crate::cache::count_dirty_pages(), 0);
+    assert!(
+        get_ext4_barrier_flushes() > barriers_before,
+        "ordered writeback must barrier-flush data before publishing metadata"
+    );
 
     // Remount to confirm bytes persisted onto physical block array rather than remaining in RAM.
     init_with_device("ext4").expect("remount mock ext4");
