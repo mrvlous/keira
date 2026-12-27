@@ -16,6 +16,8 @@
 pub mod buffer {
     pub static mut ELF_FILE_BUF: [u8; 524288] = [0u8; 524288];
     pub static mut LAST_LOADED_LEN: usize = 0;
+    /// Highest page-aligned virtual end address of the most recently loaded ELF image.
+    pub static mut LAST_LOADED_END: u64 = 0;
 
     /// Returns a slice over the bytes of the most recently loaded ELF image.
     ///
@@ -49,6 +51,8 @@ pub mod exec {
 }
 
 pub mod load {
+    #[cfg(target_arch = "x86")]
+    use super::buffer::LAST_LOADED_END;
     use super::buffer::{ELF_FILE_BUF, LAST_LOADED_LEN};
     #[cfg(target_arch = "x86_64")]
     use super::mapping::handle_load_failure;
@@ -327,6 +331,13 @@ pub mod load {
 
         #[cfg(target_arch = "x86")]
         {
+            let mut max_end = 0u64;
+            for seg in &segments[..segment_count] {
+                if seg.aligned_end > max_end {
+                    max_end = seg.aligned_end;
+                }
+            }
+            LAST_LOADED_END = max_end;
             for seg in &segments[..segment_count] {
                 let dst_ptr = seg.p_vaddr_start as usize as *mut u8;
                 let src_ptr = file_buf.as_ptr().add(seg.p_offset as usize);
@@ -442,6 +453,12 @@ pub mod load {
         {
             Ok(entry)
         }
+    }
+
+    /// Returns the highest page-aligned virtual end address of the last loaded 32-bit ELF.
+    pub fn last_loaded_elf_end() -> u64 {
+        // SAFETY: Supervisor reads this scalar after `load_elf` returns on a single core.
+        unsafe { super::buffer::LAST_LOADED_END }
     }
 }
 

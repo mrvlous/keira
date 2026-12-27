@@ -178,6 +178,8 @@ fn test_task_process_groups_and_sessions() {
             on_cpu: false,
             cgroup_id: 0,
             cgroup_charged_bytes: 0,
+            mem_slot: 0,
+            mem_owner: false,
         };
         TASKS[1] = Some(child_task);
 
@@ -296,6 +298,8 @@ fn test_orphan_reparenting_and_reap() {
             on_cpu: false,
             cgroup_id: 0,
             cgroup_charged_bytes: 0,
+            mem_slot: 0,
+            mem_owner: false,
         };
         TASKS[1] = Some(dummy_task);
         assert!(TASKS[1].is_some());
@@ -356,6 +360,8 @@ fn test_rlimit_nproc_blocks_process_creation() {
             on_cpu: false,
             cgroup_id: 0,
             cgroup_charged_bytes: 0,
+            mem_slot: 0,
+            mem_owner: false,
         };
         user_task.rlimits[crate::rlimit::RLIMIT_NPROC] = crate::rlimit::RLimit::new(1, 1);
         TASKS[1] = Some(user_task);

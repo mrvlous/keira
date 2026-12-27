@@ -16,6 +16,7 @@
 pub mod core;
 pub mod diag;
 pub mod dispatch;
+pub mod i686_mem;
 pub mod identity;
 pub mod kthread;
 pub mod lifecycle;
@@ -35,6 +36,7 @@ pub use core::{
 };
 pub use diag::list_tasks;
 pub use dispatch::schedule_tick;
+pub use i686_mem::{cleanup_user_tasks_except0, image_end_for_slot};
 pub use identity::{
     get_current_egid, get_current_euid, get_current_gid, get_current_pgid, get_current_sid,
     get_current_uid, get_task_pgid, get_task_sid, set_current_gid, set_current_uid, set_task_pgid,

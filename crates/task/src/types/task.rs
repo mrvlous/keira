@@ -63,6 +63,8 @@ pub mod descriptor {
         pub on_cpu: bool,
         pub cgroup_id: u32,
         pub cgroup_charged_bytes: u64,
+        pub mem_slot: u8,
+        pub mem_owner: bool,
     }
 
     impl Task {
@@ -164,6 +166,8 @@ pub mod descriptor {
                 on_cpu: false,
                 cgroup_id: 0,
                 cgroup_charged_bytes: 0,
+                mem_slot: 0,
+                mem_owner: false,
             };
             assert_eq!(task.comm_str(), "user_app");
             task.set_comm("/bin/curl");

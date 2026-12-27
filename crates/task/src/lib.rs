@@ -46,11 +46,11 @@ pub use rlimit::{
     RLIMIT_RTTIME, RLIMIT_SIGPENDING, RLIMIT_STACK, RLIM_INFINITY, RLIM_NLIMITS,
 };
 pub use scheduler::{
-    clone_current_task, enqueue_task, exit_current, fork_current_task, get_current_egid,
-    get_current_euid, get_current_gid, get_current_pending_signals, get_current_pgid,
-    get_current_sid, get_current_signal_mask, get_current_uid, get_task_pgid, get_task_sid,
-    init as scheduler_init, is_task_queued, is_task_ready, kworker_daemon, list_tasks,
-    mark_task_dequeued, pick_next_task, pop_local, push_local, reap_orphaned_zombies,
+    cleanup_user_tasks_except0, clone_current_task, enqueue_task, exit_current, fork_current_task,
+    get_current_egid, get_current_euid, get_current_gid, get_current_pending_signals,
+    get_current_pgid, get_current_sid, get_current_signal_mask, get_current_uid, get_task_pgid,
+    get_task_sid, init as scheduler_init, is_task_queued, is_task_ready, kworker_daemon,
+    list_tasks, mark_task_dequeued, pick_next_task, pop_local, push_local, reap_orphaned_zombies,
     register_task_cleanup_hook, runqueue_len, schedule_tick, scheduler_get_stats, send_signal,
     set_current_gid, set_current_uid, set_saved_sigcontext, set_task_pgid, setsid_current, spawn,
     spawn_user, steal_from, stop_task, sys_sigprocmask, sys_waitpid, take_saved_sigcontext,

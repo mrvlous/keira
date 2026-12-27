@@ -466,14 +466,16 @@ pub mod task {
 
             #[cfg(target_arch = "x86")]
             {
-                let prev_sched = keira_task::scheduler::SCHEDULER_INITIALIZED;
                 let snap = capture_task_snapshot();
-                keira_task::scheduler::SCHEDULER_INITIALIZED = false;
+                keira_task::scheduler::reap_orphaned_zombies();
+                keira_task::scheduler::cleanup_user_tasks_except0();
 
                 if let Some(ref mut task) = keira_task::scheduler::TASKS[0] {
                     task.program_break = USER_DEFAULT_BRK;
                     task.program_break_start = USER_DEFAULT_BRK;
                     task.is_user = true;
+                    task.state = keira_task::TaskState::Running;
+                    task.on_cpu = true;
                     for (fd, item) in task.fds.iter_mut().enumerate().take(3) {
                         if !item.is_open {
                             item.is_open = true;
@@ -492,13 +494,29 @@ pub mod task {
                     }
                     Err(e) => {
                         restore_supervisor_task(&snap);
-                        keira_task::scheduler::SCHEDULER_INITIALIZED = prev_sched;
                         return Err(e);
                     }
                 };
                 let top_stack_page = USER_STACK_TOP & !(pmm::PAGE_SIZE - 1);
                 let ptr = top_stack_page as *mut u8;
                 let initial_user_rsp = setup_user_stack_32(ptr, top_stack_page, args, entry_point);
+                // The i686 snapshot starts at code base; derive the image end from the
+                // highest loaded ELF segment rounded to a page.
+                let elf_end = keira_fs::elf::loader::last_loaded_elf_end();
+                let image_end = if elf_end >= 0x0100_0000 {
+                    elf_end
+                } else {
+                    USER_DEFAULT_BRK
+                };
+                if let Err(e) = keira_task::scheduler::i686_mem::begin_user_process(
+                    0,
+                    image_end,
+                    USER_DEFAULT_BRK,
+                    USER_DEFAULT_BRK,
+                ) {
+                    restore_supervisor_task(&snap);
+                    return Err(e);
+                }
 
                 keira_io::tty::flush_tty();
                 keira_io::ps2::flush_input_queue();
@@ -508,8 +526,8 @@ pub mod task {
                 jump_to_user(entry_point, initial_user_rsp);
                 keira_task::signal::remove_job_by_pid(1);
 
+                keira_task::scheduler::cleanup_user_tasks_except0();
                 restore_supervisor_task(&snap);
-                keira_task::scheduler::SCHEDULER_INITIALIZED = prev_sched;
                 core::arch::asm!("sti");
 
                 Ok(())

@@ -45,6 +45,7 @@ pub mod exit {
                 if let Some(hook) = TASK_CLEANUP_HOOK {
                     hook(idx);
                 }
+                crate::scheduler::i686_mem::release_task_slot(idx);
 
                 // Auto-reclaim open file descriptors and flock write locks after hook inspection
                 if let Some(ref mut task) = TASKS[idx] {

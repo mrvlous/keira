@@ -77,8 +77,7 @@ pub mod clone {
     ) -> Result<usize, &'static str> {
         #[cfg(target_arch = "x86")]
         {
-            let _ = (flags, child_stack, ptid, ctid, newtls);
-            Err("Scheduler: Fork/Clone is unsupported on 32-bit architecture without MMU paging")
+            crate::scheduler::i686_mem::clone_current_task(flags, child_stack, ptid, ctid, newtls)
         }
 
         #[cfg(not(target_arch = "x86"))]
@@ -254,6 +253,8 @@ pub mod clone {
                         on_cpu: false,
                         cgroup_id: parent.cgroup_id,
                         cgroup_charged_bytes: 0,
+                        mem_slot: 0,
+                        mem_owner: false,
                     };
 
                     crate::cgroups::attach_task_to_cgroup(parent.cgroup_id);
@@ -472,6 +473,8 @@ pub mod spawn {
             on_cpu: false,
             cgroup_id: parent_cgid,
             cgroup_charged_bytes: 0,
+            mem_slot: 0,
+            mem_owner: false,
         };
 
         crate::cgroups::attach_task_to_cgroup(parent_cgid);
@@ -674,6 +677,8 @@ pub mod spawn {
             on_cpu: false,
             cgroup_id: parent_cgid,
             cgroup_charged_bytes: 0,
+            mem_slot: 0,
+            mem_owner: false,
         };
 
         crate::cgroups::attach_task_to_cgroup(parent_cgid);

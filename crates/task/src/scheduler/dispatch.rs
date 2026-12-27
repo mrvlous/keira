@@ -119,6 +119,7 @@ pub mod tick {
                     }
 
                     vmm::switch_address_space(next_pml4);
+                    crate::scheduler::i686_mem::switch_user_memory(current_idx, next_idx);
                     if next_stack_addr != 0 {
                         let kstack = (next_stack_addr + TASK_STACK_SIZE) as usize;
                         set_kernel_stack(kstack);
@@ -173,6 +174,7 @@ pub mod tick {
                         );
                     }
                     vmm::switch_address_space(main_pml4);
+                    crate::scheduler::i686_mem::switch_user_memory(current_idx, 0);
                     let boot_stack = get_boot_kernel_stack();
                     let kstack = if boot_stack != 0 {
                         boot_stack

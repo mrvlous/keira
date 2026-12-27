@@ -134,6 +134,8 @@ fn test_cgroup_weighted_cpu_credit_scheduling() {
             on_cpu: false,
             cgroup_id: cgid,
             cgroup_charged_bytes: 0,
+            mem_slot: 0,
+            mem_owner: false,
         };
         crate::scheduler::TASKS[60] = Some(make_task(hi));
         crate::scheduler::TASKS[61] = Some(make_task(lo));

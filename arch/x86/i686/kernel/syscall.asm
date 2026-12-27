@@ -44,6 +44,7 @@ global main_kernel_stack
 
 extern syscall_dispatcher
 extern check_and_clear_user_exit
+extern i686_user_ctx
 
 section .data
 align 4
@@ -124,6 +125,30 @@ isr128:
     mov gs, ax
 
     pop eax                     ; Restore syscall number
+
+    ; Snapshot user registers for clone() context creation. After `push ecx` the stack
+    ; holds: [esp]=saved ECX, +4=EBX, +8=orig ECX, +12=EDX, +16=ESI, +24=EBP, +28=EIP,
+    ; +32=CS, +36=EFLAGS, +40=ESP, +44=SS. Read offsets without clobbering live args.
+    push ecx
+    mov ecx, [esp + 0]
+    mov [i686_user_ctx + 16], ecx   ; saved ECX (argument 2)
+    mov ecx, [esp + 16]
+    mov [i686_user_ctx + 32], ecx   ; saved ESI (argument 4)
+    mov ecx, [esp + 20]
+    mov [i686_user_ctx + 40], ecx   ; saved EDI (argument 5)
+    mov ecx, [esp + 24]
+    mov [i686_user_ctx + 0], ecx    ; saved EBP (argument 6)
+    mov ecx, [esp + 4]
+    mov [i686_user_ctx + 8], ecx    ; saved EBX (argument 1)
+    mov ecx, [esp + 12]
+    mov [i686_user_ctx + 24], ecx   ; saved EDX (argument 3)
+    mov ecx, [esp + 28]             ; user EIP
+    mov [i686_user_ctx + 48], ecx
+    mov ecx, [esp + 36]             ; user EFLAGS
+    mov [i686_user_ctx + 64], ecx
+    mov ecx, [esp + 40]             ; user ESP
+    mov [i686_user_ctx + 56], ecx
+    pop ecx
 
     ; Marshal Arguments for Rust syscall_dispatcher
     ; Rust signature:

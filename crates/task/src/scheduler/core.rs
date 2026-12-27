@@ -479,6 +479,8 @@ pub mod state {
             on_cpu: true,
             cgroup_id: 0,
             cgroup_charged_bytes: 0,
+            mem_slot: 0,
+            mem_owner: false,
         };
         for slot in TASKS[1..].iter_mut() {
             *slot = None;

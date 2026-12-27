@@ -74,6 +74,28 @@ pub static mut PER_CPU_STACKS: [KernelStack; MAX_CORES] = [const {
     }
 }; MAX_CORES];
 
+/// Snapshot of the latest i686 Ring 3 syscall frame used to build `clone()` contexts.
+///
+/// Layout: `[ebp, ebx, ecx, edx, esi, edi, eip, esp, eflags]`. The `isr128` trampoline
+/// writes this block before entering Rust dispatch on every `int 0x80`.
+#[cfg(target_arch = "x86")]
+#[no_mangle]
+pub static mut i686_user_ctx: [u64; 9] = [0; 9];
+
+/// Returns the saved i686 Ring 3 register snapshot captured by the `int 0x80` trampoline.
+#[cfg(target_arch = "x86")]
+pub fn get_i686_user_ctx() -> [u64; 9] {
+    // SAFETY: Reads the scalar snapshot written by `isr128` on the active CPU while interrupts
+    // are masked during system call dispatch.
+    unsafe { i686_user_ctx }
+}
+
+/// Returns a zeroed placeholder register snapshot on targets other than i686.
+#[cfg(not(target_arch = "x86"))]
+pub fn get_i686_user_ctx() -> [u64; 9] {
+    [0; 9]
+}
+
 /// Global array of per-CPU control blocks.
 pub static mut PER_CPU_DATA: [PerCpu; MAX_CORES] = [const {
     PerCpu {
