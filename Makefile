@@ -207,7 +207,7 @@ preflight: ## Validate presence of all essential build, packaging and filesystem
 	@MISSING=""; \
 	TOOLS="$(ASM) $(LD) $(CARGO) rustc $(GRUB_MKRESCUE) xorriso tar dd python3"; \
 	if [ "$(USERLAND)" != "0" ]; then \
-	    TOOLS="$$TOOLS $(CC) mkfs.fat mkfs.ext4 mmd mcopy"; \
+	    TOOLS="$$TOOLS $(CC) mkfs.fat mkfs.ext4 mkswap mmd mcopy"; \
 	fi; \
 	for tool in $$TOOLS; do \
 	    if ! command -v $$tool >/dev/null 2>&1; then \
@@ -545,6 +545,7 @@ $(SWAP_IMG): | dirs
 	@rm -f $(SWAP_IMG)
 	@$(LOG_DISK) "Creating 16MB swap disk image ($(ARCH))..."
 	$(Q)dd if=/dev/zero of=$(SWAP_IMG) bs=1M count=16 2>/dev/null
+	$(Q)mkswap -q $(SWAP_IMG)
 	@$(LOG_DONE) "$(SWAP_IMG) ready"
 
 $(INITRD_IMG): $(FS_ROOT_STAMP) | dirs
@@ -665,7 +666,7 @@ faddr2line: $(KERNEL_BIN) ## Translate fault address to source location (ADDR=<a
 check: ## Verify all required build dependencies are installed
 	@MISSING=0; \
 	for tool in $(ASM) $(CC) $(LD) $(CARGO) rustc $(GRUB_MKRESCUE) xorriso $(QEMU) \
-	            clang-format clang-tidy mkfs.fat mkfs.ext4 e2fsck mmd mcopy tar dd python3; do \
+	            clang-format clang-tidy mkfs.fat mkfs.ext4 mkswap e2fsck mmd mcopy tar dd python3; do \
 	    display_name=$$(basename "$$tool"); \
 	    if command -v $$tool >/dev/null 2>&1; then \
 	        $(LOG_CHECK) "$$display_name"; \

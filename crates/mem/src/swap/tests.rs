@@ -51,16 +51,31 @@ fn test_swap_backend_page_roundtrip() {
         register_swap_backend(test_swap_read, test_swap_write, 2);
     }
     assert!(has_backend());
+
+    // Install a v1 swap header in backend page 0 declaring one usable swap page.
+    // SAFETY: Single-threaded unit test holds `SWAP_TEST_MUTEX`.
+    unsafe {
+        TEST_SWAP_STORE[0] = [0u8; 4096];
+        TEST_SWAP_STORE[0][1028..1032].copy_from_slice(&1u32.to_le_bytes());
+        TEST_SWAP_STORE[0][4086..4096].copy_from_slice(super::SWAP_MAGIC_V1);
+    }
     assert!(swapon("/dev/swap", 0).is_ok());
     let stats = swap_stats();
-    assert_eq!(stats.total_pages, 2);
+    assert_eq!(stats.total_pages, 1);
 
     let mut page = [0u8; 4096];
     for (i, b) in page.iter_mut().enumerate() {
         *b = (i % 251) as u8;
     }
     let slot = alloc_swap_slot().expect("slot allocated");
+    assert_eq!(slot, 0);
     assert!(write_swap_page(slot, &page).is_ok());
+    // Slot 0 must be stored in backend page 1, leaving the header page untouched.
+    // SAFETY: Single-threaded unit test holds `SWAP_TEST_MUTEX`.
+    unsafe {
+        assert_eq!(&TEST_SWAP_STORE[1][..], &page[..]);
+        assert_eq!(&TEST_SWAP_STORE[0][4086..4096], super::SWAP_MAGIC_V1);
+    }
     let mut read_back = [0u8; 4096];
     assert!(read_swap_page(slot, &mut read_back).is_ok());
     assert_eq!(page, read_back);
@@ -111,4 +126,55 @@ fn test_swap_lifecycle_and_allocation() {
     assert!(swapoff(None).is_ok());
     assert!(!is_active());
     assert!(free_swap_slot(0).is_err());
+}
+
+#[test]
+fn test_swapon_rejects_missing_or_invalid_header() {
+    let _lock = SWAP_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+    clear_swap_backend();
+    let _ = swapoff(None);
+    // SAFETY: Single-threaded unit test holds `SWAP_TEST_MUTEX`.
+    unsafe {
+        TEST_SWAP_STORE = [[0u8; 4096]; 2];
+        register_swap_backend(test_swap_read, test_swap_write, 2);
+    }
+    assert_eq!(
+        swapon("/dev/swap", 0),
+        Err("Swap: missing SWAPSPACE2 signature header")
+    );
+    assert!(!is_active());
+
+    // Bad signature with a valid-looking last_page still fails validation.
+    // SAFETY: Single-threaded unit test holds `SWAP_TEST_MUTEX`.
+    unsafe {
+        TEST_SWAP_STORE[0][1028..1032].copy_from_slice(&1u32.to_le_bytes());
+        TEST_SWAP_STORE[0][4086..4096].copy_from_slice(b"SWAPSPACE1");
+    }
+    assert_eq!(
+        swapon("/dev/swap", 0),
+        Err("Swap: missing SWAPSPACE2 signature header")
+    );
+    assert!(!is_active());
+
+    // Signature present but zero declared pages is rejected.
+    // SAFETY: Single-threaded unit test holds `SWAP_TEST_MUTEX`.
+    unsafe {
+        TEST_SWAP_STORE[0][1028..1032].copy_from_slice(&0u32.to_le_bytes());
+        TEST_SWAP_STORE[0][4086..4096].copy_from_slice(super::SWAP_MAGIC_V1);
+    }
+    assert_eq!(
+        swapon("/dev/swap", 0),
+        Err("Swap: header declares zero usable pages")
+    );
+    assert!(!is_active());
+
+    // A valid header finally enables swap with one usable slot.
+    // SAFETY: Single-threaded unit test holds `SWAP_TEST_MUTEX`.
+    unsafe {
+        TEST_SWAP_STORE[0][1028..1032].copy_from_slice(&1u32.to_le_bytes());
+    }
+    assert!(swapon("/dev/swap", 0).is_ok());
+    assert_eq!(swap_stats().total_pages, 1);
+    assert!(swapoff(None).is_ok());
+    clear_swap_backend();
 }

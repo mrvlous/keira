@@ -21,6 +21,10 @@ pub mod address_space {
         active_pml4, boot_pml4, switch_address_space, PAGE_COW, PAGE_HUGE, PAGE_NO_EXECUTE,
         PAGE_PRESENT, PAGE_USER, PAGE_WRITABLE, PTE_ADDR_MASK,
     };
+    #[cfg(all(not(test), target_arch = "x86_64"))]
+    use super::super::table::{
+        get_pte_entry_mut_in_pml4, is_swap_pte, make_swap_pte, swap_pte_slot,
+    };
     use crate::pmm;
     use keira_arch::cpu::invlpg;
     use keira_arch::interrupts::smp::tlb_shootdown;
@@ -72,6 +76,62 @@ pub mod address_space {
         }
 
         Ok(new_pml4_phys)
+    }
+
+    /// Duplicates a parent software swap PTE into a new slot for the child address space.
+    ///
+    /// The child receives its own copy of the swapped page rather than sharing the slot with
+    /// the parent so tearing down either address space releases only its own swap slot.
+    ///
+    /// # Safety
+    ///
+    /// `parent_pte` must be a software swap marker for a readable parent slot, the swap backend
+    /// must be active and `child_pml4_phys` must be a valid page-table root.
+    #[cfg(all(not(test), target_arch = "x86_64"))]
+    unsafe fn duplicate_swap_pte_for_child(
+        parent_pte: u64,
+        child_pml4_phys: u64,
+        vaddr: u64,
+    ) -> Result<(), &'static str> {
+        let old_slot = swap_pte_slot(parent_pte);
+        let new_slot = crate::swap::alloc_swap_slot()
+            .ok_or("Swap slots exhausted while cloning a swapped page")?;
+
+        let mut page = [0u8; 4096];
+        if crate::swap::read_swap_page(old_slot, &mut page).is_err() {
+            let _ = crate::swap::free_swap_slot(new_slot);
+            return Err("Failed to read parent swap page during clone");
+        }
+        if crate::swap::write_swap_page(new_slot, &page).is_err() {
+            let _ = crate::swap::free_swap_slot(new_slot);
+            return Err("Failed to write child swap page during clone");
+        }
+
+        let placeholder = match pmm::alloc_frame() {
+            Some(f) => f,
+            None => {
+                let _ = crate::swap::free_swap_slot(new_slot);
+                return Err("Out of memory while cloning a swapped page");
+            }
+        };
+        if let Err(e) = map_page_in_pml4(
+            child_pml4_phys,
+            vaddr,
+            placeholder,
+            PAGE_PRESENT | PAGE_USER | PAGE_WRITABLE,
+        ) {
+            pmm::free_frame(placeholder);
+            let _ = crate::swap::free_swap_slot(new_slot);
+            return Err(e);
+        }
+        if let Some(pte_ptr) = get_pte_entry_mut_in_pml4(child_pml4_phys, vaddr) {
+            *pte_ptr = make_swap_pte(new_slot as u64, parent_pte);
+            pmm::free_frame(placeholder);
+            Ok(())
+        } else {
+            let _ = crate::swap::free_swap_slot(new_slot);
+            Err("Failed to locate child PTE for swap marker")
+        }
     }
 
     /// Deep-copies all user-space 4 KiB pages and VMA descriptors from a parent PML4.
@@ -144,15 +204,28 @@ pub mod address_space {
 
                     for pt_idx in 0..512 {
                         let pt_entry = *pt.add(pt_idx);
-                        if (pt_entry & PAGE_PRESENT) == 0 || (pt_entry & PAGE_USER) == 0 {
-                            continue;
-                        }
 
                         let mut vaddr = 0u64;
                         vaddr |= (pml4_idx as u64) << 39;
                         vaddr |= (pdpt_idx as u64) << 30;
                         vaddr |= (pd_idx as u64) << 21;
                         vaddr |= (pt_idx as u64) << 12;
+
+                        #[cfg(all(not(test), target_arch = "x86_64"))]
+                        if is_swap_pte(pt_entry) {
+                            if let Err(e) =
+                                duplicate_swap_pte_for_child(pt_entry, child_pml4_phys, vaddr)
+                            {
+                                switch_address_space(current_pml4);
+                                free_user_pages(child_pml4_phys, 0x0000_7FFF_FFFF_FFFF);
+                                return Err(e);
+                            }
+                            continue;
+                        }
+
+                        if (pt_entry & PAGE_PRESENT) == 0 || (pt_entry & PAGE_USER) == 0 {
+                            continue;
+                        }
 
                         let phys_frame = pt_entry & PTE_ADDR_MASK;
                         if !pmm::is_valid_ram_range(phys_frame, pmm::PAGE_SIZE) {
@@ -268,15 +341,28 @@ pub mod address_space {
 
                     for pt_idx in 0..512 {
                         let pt_entry = *pt.add(pt_idx);
-                        if (pt_entry & PAGE_PRESENT) == 0 || (pt_entry & PAGE_USER) == 0 {
-                            continue;
-                        }
 
                         let mut vaddr = 0u64;
                         vaddr |= (pml4_idx as u64) << 39;
                         vaddr |= (pdpt_idx as u64) << 30;
                         vaddr |= (pd_idx as u64) << 21;
                         vaddr |= (pt_idx as u64) << 12;
+
+                        #[cfg(all(not(test), target_arch = "x86_64"))]
+                        if is_swap_pte(pt_entry) {
+                            if let Err(e) =
+                                duplicate_swap_pte_for_child(pt_entry, child_pml4_phys, vaddr)
+                            {
+                                switch_address_space(current_pml4);
+                                free_user_pages(child_pml4_phys, 0x0000_7FFF_FFFF_FFFF);
+                                return Err(e);
+                            }
+                            continue;
+                        }
+
+                        if (pt_entry & PAGE_PRESENT) == 0 || (pt_entry & PAGE_USER) == 0 {
+                            continue;
+                        }
 
                         let phys_frame = pt_entry & PTE_ADDR_MASK;
                         if !pmm::is_valid_ram_range(phys_frame, pmm::PAGE_SIZE) {

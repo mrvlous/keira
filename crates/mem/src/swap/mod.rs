@@ -20,7 +20,7 @@ pub mod pager;
 pub use pager::{
     alloc_swap_slot, clear_swap_backend, free_swap_slot, has_backend, is_active, read_swap_page,
     register_swap_backend, swap_stats, swapoff, swapon, sys_swapoff, sys_swapon, write_swap_page,
-    SwapReadHook, SwapStats, SwapWriteHook, MAX_SWAP_SLOTS, SWAP_BITMAP_WORDS,
+    SwapReadHook, SwapStats, SwapWriteHook, MAX_SWAP_SLOTS, SWAP_BITMAP_WORDS, SWAP_MAGIC_V1,
 };
 
 #[cfg(test)]

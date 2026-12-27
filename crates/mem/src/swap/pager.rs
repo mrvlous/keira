@@ -18,6 +18,9 @@ pub mod manager {
 
     pub const SWAP_BITMAP_WORDS: usize = MAX_SWAP_SLOTS / 64;
 
+    /// `SWAPSPACE2` v1 signature located in the last 10 bytes of backend page `0`.
+    pub const SWAP_MAGIC_V1: &[u8; 10] = b"SWAPSPACE2";
+
     static mut SWAP_ACTIVE: bool = false;
     static mut SWAP_DEVICE: [u8; 64] = [0u8; 64];
     static mut SWAP_DEVICE_LEN: usize = 0;
@@ -54,18 +57,44 @@ pub mod manager {
         unsafe { SWAP_BACKEND_READ.is_some() && SWAP_BACKEND_WRITE.is_some() }
     }
 
+    /// Reads raw backend device page `page` (page 0 holds the swap signature header).
+    fn read_raw_page(page: usize, buf: &mut [u8; 4096]) -> Result<(), &'static str> {
+        // SAFETY: Swap backend hooks are registered once during kernel initialization.
+        let hook = unsafe { SWAP_BACKEND_READ }.ok_or("Swap backend unavailable")?;
+        hook(page, buf)
+    }
+
     /// Writes one 4 KiB page to the backend storage for `slot`.
+    ///
+    /// Slot `0` maps to backend page `1` because page `0` carries the swap header.
     pub fn write_swap_page(slot: usize, data: &[u8; 4096]) -> Result<(), &'static str> {
         // SAFETY: Swap backend hooks are registered once during kernel initialization.
         let hook = unsafe { SWAP_BACKEND_WRITE }.ok_or("Swap backend unavailable")?;
-        hook(slot, data)
+        hook(slot + 1, data)
     }
 
     /// Reads one 4 KiB page from the backend storage for `slot`.
+    ///
+    /// Slot `0` maps to backend page `1` because page `0` carries the swap header.
     pub fn read_swap_page(slot: usize, buf: &mut [u8; 4096]) -> Result<(), &'static str> {
-        // SAFETY: Swap backend hooks are registered once during kernel initialization.
-        let hook = unsafe { SWAP_BACKEND_READ }.ok_or("Swap backend unavailable")?;
-        hook(slot, buf)
+        read_raw_page(slot + 1, buf)
+    }
+
+    /// Parses the `SWAPSPACE2` v1 signature header stored in backend page `0`.
+    ///
+    /// Returns the header-declared last usable swap page index.
+    fn validate_swap_header() -> Result<u64, &'static str> {
+        let mut header = [0u8; 4096];
+        read_raw_page(0, &mut header)?;
+        if &header[4086..4096] != SWAP_MAGIC_V1 {
+            return Err("Swap: missing SWAPSPACE2 signature header");
+        }
+        let last_page =
+            u32::from_le_bytes([header[1028], header[1029], header[1030], header[1031]]) as u64;
+        if last_page == 0 {
+            return Err("Swap: header declares zero usable pages");
+        }
+        Ok(last_page)
     }
 
     /// Resets swap backend hooks to the default in-memory slot-only mode.
@@ -91,6 +120,13 @@ pub mod manager {
     }
 
     pub fn swapon(path: &str, _swapflags: i32) -> Result<(), &'static str> {
+        // Validate the on-disk signature before publishing any swap slot capacity.
+        let declared_pages = if has_backend() {
+            Some(validate_swap_header()?)
+        } else {
+            None
+        };
+
         // SAFETY: `copy_len <= 63` bounds `SWAP_DEVICE` and callers serialize swap state access.
         unsafe {
             if SWAP_ACTIVE {
@@ -103,8 +139,20 @@ pub mod manager {
             SWAP_DEVICE[..copy_len].copy_from_slice(&bytes[..copy_len]);
             SWAP_DEVICE_LEN = copy_len;
 
+            // Backend page 0 holds the signature, so usable slots are bounded by both the
+            // header-declared page count and the remaining device capacity.
+            let capacity_slots = SWAP_BACKEND_CAPACITY.saturating_sub(1);
+            let usable = match declared_pages {
+                Some(pages) => pages.min(capacity_slots),
+                None => SWAP_BACKEND_CAPACITY,
+            }
+            .min(MAX_SWAP_SLOTS as u64);
+            if usable == 0 {
+                return Err("Swap: no usable swap slots on backend");
+            }
+
             SWAP_BITMAP = [0u64; SWAP_BITMAP_WORDS];
-            SWAP_TOTAL_PAGES = SWAP_BACKEND_CAPACITY.min(MAX_SWAP_SLOTS as u64);
+            SWAP_TOTAL_PAGES = usable;
             SWAP_USED_PAGES = 0;
             SWAP_IN_COUNT = 0;
             SWAP_OUT_COUNT = 0;
