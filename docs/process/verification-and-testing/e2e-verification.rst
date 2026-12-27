@@ -30,9 +30,10 @@ emulates an e1000 network device, so the suite does not validate wireless
 drivers or other physical hardware. Public network checks also depend on
 external services and internet access.
 
-On i686, ``test_threads`` checks that unsupported thread creation returns
-``ENOMEM`` and exercises a mutex without concurrent threads. A passing i686
-suite does not establish support for ``clone`` or concurrent pthreads; see
+On i686, ``fork`` and ``clone`` are backed by flat-memory process image
+snapshots in kernel BSS (``crates/task/src/scheduler/i686_mem.rs``). Userland
+tests such as ``test_threads``, ``test_job_control`` and the ``fork`` cases in
+``test_abi`` therefore execute on both architectures; see
 :doc:`../../userland/binaries/diagnostics-and-testing/test-threads`.
 
 Usage

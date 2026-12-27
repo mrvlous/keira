@@ -5,13 +5,13 @@ test_threads Freestanding Multithreading Test Suite
 
 The ``/bin/test_threads`` executable is a freestanding Ring 3 test suite validating multithreading and thread synchronization primitives.
 
-On ``x86_64``, the suite spawns 4 concurrent POSIX threads, joins them via futex wait, validates shared address space mutations and mutex contention (250 iterations per worker) and runs 50 repeated thread create/join cycles. On ``i686`` (single-task target), the suite explicitly asserts that ``pthread_create()`` returns ``ENOMEM``, exercises the local mutex critical section and shared state check across 250 iterations and completes with ``[DONE] Multi-Threading Test Battery Passed.`` and exit status 0.
+On both ``x86_64`` and ``i686``, the suite spawns 4 concurrent POSIX threads, joins them via futex wait, validates shared address space mutations and mutex contention (250 iterations per worker) and runs 50 repeated thread create/join cycles. On ``i686`` each thread shares the owning process's flat-memory snapshot slot while the scheduler switches process images, providing the same ``CLONE_VM`` / ``CLONE_THREAD`` semantics as the paging ``x86_64`` target.
 
 1. Architectural Purpose
 ========================
 
-On x86_64, thread verification is exercised in Ring 3 against the
-work-stealing APIC kernel scheduler:
+Thread verification is exercised in Ring 3 against the kernel scheduler on both
+supported architectures:
 
 1. **Thread Spawning**: Tests ``clone`` syscall with ``CLONE_VM`` and ``CLONE_THREAD`` flags.
 2. **Mutex Synchronization**: Verifies userland mutex locking, atomic fast paths and futex sleep contention.

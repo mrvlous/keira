@@ -39,6 +39,9 @@ Core PCB Fields
    * - ``tls``
      - ``u64``
      - Thread Local Storage base address restored to ``IA32_FS_BASE`` MSR (``0xC000_0100``).
+   * - ``mem_slot`` / ``mem_owner``
+     - ``u8`` / ``bool``
+     - Flat-memory process image snapshot slot on ``i686`` and whether this task owns (releases) the slot.
    * - ``fds``
      - ``[FileDescriptor; MAX_FDS]``
      - Per-process file descriptor table (``MAX_FDS = 32``; sockets, pipes, files and devices).

@@ -6,12 +6,9 @@ POSIX Threads & Synchronization Interface (pthread)
 Threading Subsystem Overview
 ----------------------------
 
-The POSIX threads implementation in ``userland/libc/src/pthread/`` provides lightweight multi-threading for Ring 3 applications on x86_64, backed by kernel system calls.
+The POSIX threads implementation in ``userland/libc/src/pthread/`` provides lightweight multi-threading for Ring 3 applications on both ``x86_64`` and ``i686``, backed by kernel system calls.
 
-On i686, the scheduler does not support ``clone``. ``pthread_create()``
-therefore returns ``ENOMEM`` and concurrent pthreads are unavailable. The
-:doc:`../binaries/diagnostics-and-testing/test-threads` test checks this
-rejection rather than creating concurrent threads.
+On ``x86_64``, each thread runs on its own kernel stack with a shared page-table address space (``CLONE_VM``). On ``i686``, where hardware paging is disabled, threads share the owning process's flat-memory snapshot slot (``Task.mem_slot``) while the scheduler swaps process images on context switch. Both architectures execute the full :doc:`../binaries/diagnostics-and-testing/test-threads` concurrent test battery.
 
 Core Threading Functions
 ------------------------
