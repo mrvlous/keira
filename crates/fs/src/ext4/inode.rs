@@ -953,7 +953,12 @@ pub mod lookup {
         }
     }
 
-    fn alloc_and_map_block_disk_with_phys(
+    /// Publishes an already-written physical block into `inode`'s extent tree and on-disk inode.
+    ///
+    /// Callers implementing ordered writeback must write (and barrier-flush) the data block
+    /// before invoking this function so metadata never references uninitialized block content.
+    #[allow(clippy::too_many_arguments)]
+    pub fn map_existing_block_disk(
         inode_num: u32,
         inode: &mut Ext4Inode,
         logical_block: u32,
@@ -975,6 +980,15 @@ pub mod lookup {
             .saturating_add(8u32.saturating_mul(1u32.saturating_add(tree_blocks)));
         write_inode_disk(inode_num, inode)?;
         Ok(new_phys)
+    }
+
+    fn alloc_and_map_block_disk_with_phys(
+        inode_num: u32,
+        inode: &mut Ext4Inode,
+        logical_block: u32,
+        new_phys: u64,
+    ) -> Result<u64, &'static str> {
+        map_existing_block_disk(inode_num, inode, logical_block, new_phys)
     }
 
     fn free_extent_tree_node(phys: u64, expected_depth: u16) -> Result<(), &'static str> {

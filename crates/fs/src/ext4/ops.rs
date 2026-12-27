@@ -24,18 +24,36 @@ use crate::ext4::dir::{
     EXT4_FT_SYMLINK,
 };
 use crate::ext4::inode::{
-    alloc_and_map_block_disk, free_all_extents_disk, init_inode_extent_header, read_inode_disk,
-    resolve_logical_block_disk, write_inode_disk, Ext4Inode, EXT4_EXTENTS_FL, EXT4_S_IFDIR,
-    EXT4_S_IFREG,
+    alloc_and_map_block_disk, free_all_extents_disk, init_inode_extent_header,
+    map_existing_block_disk, read_inode_disk, resolve_logical_block_disk, write_inode_disk,
+    Ext4Inode, EXT4_EXTENTS_FL, EXT4_S_IFDIR, EXT4_S_IFREG,
 };
 use crate::ext4::superblock::{
-    acquire_scratch_block, get_ext4_superblock, is_disk_mounted, read_block_4k, sync_superblock,
-    write_block_4k,
+    acquire_scratch_block, active_ext4_device, get_ext4_superblock, is_disk_mounted, read_block_4k,
+    sync_superblock, write_block_4k,
 };
 use keira_core::sync::{IrqSpinLock, LockRank};
 
 /// Lock serializing EXT4 metadata, extent and [kflushd] writeback operations.
 pub static EXT4_LOCK: IrqSpinLock = IrqSpinLock::with_rank(LockRank::Vfs);
+
+/// Number of ordered data-before-metadata barrier flushes executed by EXT4 writeback.
+static EXT4_BARRIER_FLUSHES: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+
+/// Returns the count of ordered data-before-metadata barrier flushes performed by EXT4.
+pub fn get_ext4_barrier_flushes() -> u64 {
+    EXT4_BARRIER_FLUSHES.load(core::sync::atomic::Ordering::Relaxed) as u64
+}
+
+/// Issues a device cache flush after data blocks have been written and before metadata that
+/// references those blocks is published.
+fn ordered_data_barrier() -> Result<(), &'static str> {
+    if let Some(dev) = active_ext4_device() {
+        dev.flush()?;
+    }
+    EXT4_BARRIER_FLUSHES.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+    Ok(())
+}
 
 fn ensure_ready() -> Result<(), &'static str> {
     if !is_disk_mounted() {
@@ -455,17 +473,43 @@ fn writeback_page_locked(inode_num: u32, page_index: u32, data: &[u8]) -> Result
     if inode.i_links_count == 0 || !inode.is_regular_file() {
         return Err("EXT4: Inode unlinked or not regular file");
     }
-    let phys_block = alloc_and_map_block_disk(inode_num, &mut inode, page_index)?;
 
     let copy_len = data.len().min(4096);
-    if copy_len == 4096 {
-        if let Ok(exact_blk) = <&[u8; 4096]>::try_from(&data[..4096]) {
-            write_block_4k(phys_block, exact_blk)?;
-        }
+    let existing_phys = resolve_logical_block_disk(&inode, page_index)?;
+    let (phys_block, newly_allocated) = match existing_phys {
+        Some(p) => (p, false),
+        None => (crate::ext4::bitmap::alloc_data_block()?, true),
+    };
+
+    let write_result = if copy_len == 4096 {
+        <&[u8; 4096]>::try_from(&data[..4096])
+            .map_err(|_| "EXT4: Page buffer size mismatch")
+            .and_then(|exact_blk| write_block_4k(phys_block, exact_blk))
     } else {
         let mut blk_buf = acquire_scratch_block()?;
         blk_buf[..copy_len].copy_from_slice(&data[..copy_len]);
-        write_block_4k(phys_block, &blk_buf)?;
+        write_block_4k(phys_block, &blk_buf)
+    };
+    if let Err(e) = write_result {
+        if newly_allocated {
+            let _ = crate::ext4::bitmap::free_data_block(phys_block);
+        }
+        return Err(e);
+    }
+
+    // Ordered writeback: data block must reach stable storage before any metadata references it.
+    if let Err(e) = ordered_data_barrier() {
+        if newly_allocated {
+            let _ = crate::ext4::bitmap::free_data_block(phys_block);
+        }
+        return Err(e);
+    }
+
+    if newly_allocated {
+        if let Err(e) = map_existing_block_disk(inode_num, &mut inode, page_index, phys_block) {
+            let _ = crate::ext4::bitmap::free_data_block(phys_block);
+            return Err(e);
+        }
     }
 
     let end_byte = ((page_index as u64) * 4096).saturating_add(copy_len as u64);
