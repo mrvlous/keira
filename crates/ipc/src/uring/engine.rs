@@ -300,13 +300,32 @@ pub mod runtime {
                 (*params).cq_off.user_addr = core::ptr::addr_of!(ring.cqes) as u64;
                 (*params).cq_off.pad = [0; 2];
 
-                #[cfg(not(all(target_os = "none", target_arch = "x86_64")))]
+                #[cfg(all(target_os = "none", target_arch = "x86"))]
+                {
+                    // i686 runs in flat Protected Mode (CR0.PG = 0), so Ring 3 addresses are
+                    // physical addresses. Expose the per-ring kernel BSS SQE/CQE backing arrays
+                    // directly as the user ring pages without allocating page-table mappings.
+                    let sq_va = core::ptr::addr_of_mut!(ring.sqes) as u64;
+                    let cq_va = core::ptr::addr_of_mut!(ring.cqes) as u64;
+                    ring.pml4_phys = 0;
+                    ring.sq_frame = 0;
+                    ring.cq_frame = 0;
+                    ring.user_sq_va = sq_va;
+                    ring.user_cq_va = cq_va;
+                    (*params).sq_off.user_addr = sq_va;
+                    (*params).cq_off.user_addr = cq_va;
+                }
+
+                #[cfg(all(
+                    target_os = "none",
+                    not(any(target_arch = "x86_64", target_arch = "x86"))
+                ))]
                 {
                     let _ = params;
                     lock_alloc();
                     ring.in_use = false;
                     unlock_alloc();
-                    return Err("io_uring user ring mapping unsupported on 32-bit");
+                    return Err("io_uring user ring mapping unsupported on this architecture");
                 }
 
                 #[cfg(all(target_os = "none", target_arch = "x86_64"))]
