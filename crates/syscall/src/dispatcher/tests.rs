@@ -34,7 +34,7 @@ pub mod test {
         mark_user_exit_pending();
         assert_eq!(check_and_clear_user_exit(), 1);
         assert_eq!(check_and_clear_user_exit(), 0);
-        // Deprecated vector 17 returns clean ENOSYS; valid values ending in 0xDEADBEEF are preserved.
+        // Unassigned vector 17 falls through to ENOSYS; valid values ending in 0xDEADBEEF are preserved.
         assert_eq!(
             syscall_dispatcher(17, 0, 0, 0, 0, 0, 0),
             errno_to_ret(ENOSYS)
