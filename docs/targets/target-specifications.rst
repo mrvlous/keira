@@ -143,7 +143,7 @@ The ``Makefile`` defines a complete developer interface for compilation, emulati
      - Validates static analysis tools (``clang-tidy``).
      - None
    * - ``make check``
-     - Diagnostic checklist of all 18 build, emulation, formatting and linting tools with copy-paste installation commands on missing items.
+     - Diagnostic checklist of all 19 build, emulation, formatting and linting tools with copy-paste installation commands on missing items.
      - None
    * - ``make run``
      - Boots active architecture in QEMU with AHCI SATA, Intel e1000 networking, multi-core SMP (``-smp 2``) and serial redirection.
@@ -184,14 +184,14 @@ Compilation artifacts are strictly isolated in ``build/`` by architecture:
    └── x86/
        ├── i686/
        │   ├── bin/               # vmkeira kernel ELF binary
-       │   ├── disk/              # initramfs.img, ext4.img and disk.img
+       │   ├── disk/              # initramfs.img, ext4.img, swap.img and disk.img
        │   ├── iso/               # keira-<version>-i686.iso and keira-<version>-bare-i686.iso
        │   ├── obj/               # compiled *.asm.o object files
        │   ├── System.map         # kernel symbol address map
        │   └── userland/          # libc.a, crt0.o and 58 userland ELF binaries
        └── x86_64/
            ├── bin/               # vmkeira kernel ELF binary
-           ├── disk/              # initramfs.img, ext4.img and disk.img
+           ├── disk/              # initramfs.img, ext4.img, swap.img and disk.img
            ├── iso/               # keira-<version>-x86_64.iso and keira-<version>-bare-x86_64.iso
            ├── obj/               # compiled *.asm.o object files
            ├── System.map         # kernel symbol address map

@@ -41,6 +41,7 @@ Complete Compilation Pipeline
        KERNEL_ELF --> GRUB["grub-mkrescue / xorriso"]
        INITRD --> GRUB
        GRUB --> ISO["build/x86/<arch>/iso/keira-<version>-<arch>.iso"]
+       SWAP_IMG["swap.img (mkswap -q)"] --> DISK_IMGS["build/x86/<arch>/disk/*.img"]
 
 Multi-Architecture Compilation Matrix
 =====================================
@@ -155,7 +156,7 @@ The ``Makefile`` defines a complete developer interface for compilation, emulati
      - Symmetrically builds complete kernel releases, disk images and ISOs for both ``x86_64`` and ``i686``.
      - ``preflight``
    * - ``make preflight``
-     - Validates presence of core build utilities (``nasm``, ``gcc``, ``ld``, ``cargo``, ``rustc``, ``grub-mkrescue``, ``xorriso``, ``mkfs.fat``, ``mmd``, ``mcopy``, ``tar``, ``dd``). Halts with copy-paste host commands on failure.
+     - Validates presence of core build utilities (``nasm``, ``gcc``, ``ld``, ``cargo``, ``rustc``, ``grub-mkrescue``, ``xorriso``, ``mkfs.fat``, ``mkfs.ext4``, ``mkswap``, ``mmd``, ``mcopy``, ``tar``, ``dd``). Halts with copy-paste host commands on failure.
      - None
    * - ``make preflight-qemu``
      - Validates presence of QEMU hypervisor binaries for current target architecture.
@@ -167,7 +168,7 @@ The ``Makefile`` defines a complete developer interface for compilation, emulati
      - Validates static analysis tools (``clang-tidy``).
      - None
    * - ``make check``
-     - Diagnostic checklist of all 18 build, emulation, formatting and linting tools with copy-paste installation commands on missing items.
+     - Diagnostic checklist of all 19 build, emulation, formatting and linting tools with copy-paste installation commands on missing items.
      - None
    * - ``make run``
      - Boots active architecture in QEMU with AHCI SATA, Intel e1000 networking, multi-core SMP (``-smp 2``) and serial redirection.
@@ -229,7 +230,7 @@ Compilation artifacts are strictly isolated in ``build/`` by architecture:
    └── x86/
        ├── i686/
        │   ├── bin/               # vmkeira kernel ELF binary
-       │   ├── disk/              # initramfs.img, ext4.img and disk.img
+       │   ├── disk/              # initramfs.img, ext4.img, swap.img and disk.img
        │   ├── iso/               # keira-<version>-i686.iso and keira-<version>-bare-i686.iso
        │   ├── obj/               # compiled *.asm.o object files
        │   ├── System.map         # kernel symbol address map
@@ -250,7 +251,7 @@ Hybrid BIOS/UEFI ISO images generated via ``grub-mkrescue`` use strict ECMA-119 
 * **Standard ISO Volume ID**: ``KEIRA_<VER>_<ARCH>`` (e.g. ``KEIRA_0_11_0_X86_64``, ``KEIRA_0_11_0_I686``).
 * **Bare Ring 0 ISO Volume ID**: ``KEIRA_<VER>_BARE_<ARCH>`` (e.g. ``KEIRA_0_11_0_BARE_X86_64``, ``KEIRA_0_11_0_BARE_I686``).
 * **GRUB & PVD Metadata**: ``--product-name="Keira"``, ``--product-version="$(VERSION)"`` and ``-appid "Keira $(VERSION) ($(ARCH))"``.
-* **Disk Image Labels**: FAT16 root image uses ``KEIRA_FAT16`` (11-byte FAT BPB label) and EXT4 image uses ``KEIRA_EXT4_ROOT``.
+* **Disk Image Labels**: FAT16 root image uses ``KEIRA_FAT16`` (11-byte FAT BPB label), EXT4 image uses ``KEIRA_EXT4_ROOT`` and swap image is formatted with ``mkswap -q`` (``SWAPSPACE2`` v1 header).
 * **USB Boot Media**: Hybrid ISOs can be written directly to a removable block device on Linux:
 
   .. code-block:: bash

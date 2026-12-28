@@ -17,7 +17,7 @@ Verify that all required toolchain dependencies and linters are installed:
 
 .. code-block:: bash
 
-   # Audits 16 system toolchain dependencies with installation commands on missing tools
+   # Audits 19 system toolchain dependencies with installation commands on missing tools
    make check
 
 2. Code Formatting & EditorConfig Compliance
