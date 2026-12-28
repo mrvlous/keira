@@ -48,11 +48,39 @@ pub mod driver {
     }
 
     #[inline]
+    pub fn cmos_write(reg: u8, value: u8) {
+        // SAFETY: Ring 0 port I/O to CMOS index/data ports 0x70/0x71 and port 0x80 bus delay.
+        unsafe {
+            outb(CMOS_ADDRESS_PORT, reg);
+            io_wait();
+            outb(CMOS_DATA_PORT, value);
+        }
+    }
+
+    #[inline]
     pub fn rtc_update_in_progress() -> bool {
         (cmos_read(RTC_REG_STATUS_A) & 0x80) != 0
     }
 
-    pub fn init() {}
+    /// Programs the CMOS RTC into 24-hour mode with daylight saving disabled.
+    ///
+    /// The data mode (BCD or binary) selected by the firmware is preserved so
+    /// [`get_time`] keeps decoding whichever format the RTC reports.
+    pub fn init() {
+        // Let any in-flight update complete before rewriting the control register.
+        for _ in 0..100_000 {
+            if !rtc_update_in_progress() {
+                break;
+            }
+        }
+
+        let status_b = cmos_read(RTC_REG_STATUS_B);
+        // Bit 1 selects 24-hour mode, bit 0 enables daylight saving adjustment.
+        let updated = (status_b | 0x02) & !0x01;
+        if updated != status_b {
+            cmos_write(RTC_REG_STATUS_B, updated);
+        }
+    }
 
     pub fn get_time() -> RtcTime {
         while rtc_update_in_progress() {}
