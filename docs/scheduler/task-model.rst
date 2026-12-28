@@ -35,7 +35,7 @@ Core PCB Fields
      - Saved kernel stack pointer during context switches.
    * - ``pml4_phys``
      - ``u64``
-     - Physical address of root page table (PML4 on ``x86_64``; CR3 page directory on ``i686``).
+     - Physical address of the root page table (PML4 on ``x86_64``; unused flat-mode placeholder on ``i686``).
    * - ``tls``
      - ``u64``
      - Thread Local Storage base address restored to ``IA32_FS_BASE`` MSR (``0xC000_0100``).
@@ -54,6 +54,12 @@ Core PCB Fields
    * - ``pgid`` / ``sid``
      - ``usize``
      - Process group ID and session ID for POSIX job control.
+   * - ``seccomp``
+     - ``SeccompState``
+     - Per-task seccomp sandbox mode, mask and syscall telemetry copied across fork/clone.
+   * - ``cgroup_id`` / ``cgroup_charged_bytes``
+     - ``u32`` / ``u64``
+     - Owning control-group identifier and charged memory accounting for quota enforcement.
    * - ``cwd``
      - ``[u8; 128]``
      - Absolute canonical current working directory path.

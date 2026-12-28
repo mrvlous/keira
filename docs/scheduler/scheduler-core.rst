@@ -63,9 +63,14 @@ Every thread or process is tracked by ``Task`` in ``crates/task/src/types/task.r
        pub mmap_aslr_offset: u64,
        pub brk_aslr_offset: u64,
        pub rlimits: [crate::rlimit::RLimit; crate::rlimit::RLIM_NLIMITS],
+       pub seccomp: crate::security::seccomp::SeccompState,
        pub pgid: usize,
        pub sid: usize,
        pub on_cpu: bool,
+       pub cgroup_id: u32,
+       pub cgroup_charged_bytes: u64,
+       pub mem_slot: u8,
+       pub mem_owner: bool,
    }
 
 3. Preemption & Context Switch (schedule_tick)
@@ -76,6 +81,6 @@ When the Local APIC timer fires an interrupt:
 1. The CPU pushes ``%cs``, ``%rip``, ``%rflags``, ``%ss`` and ``%rsp`` onto the current task's kernel stack.
 2. The ISR saves general-purpose registers and invokes ``schedule_tick(current_rsp)`` in ``crates/task/src/scheduler/dispatch.rs``.
 3. ``pick_next_task()`` in ``crates/task/src/scheduler/work_stealing.rs`` selects the next ``Ready`` task from the local runqueue or steals from another core.
-4. If switching address spaces, ``CR3`` is reloaded with the target task's ``pml4_phys`` page table root.
+4. If switching address spaces, ``CR3`` is reloaded with the target task's ``pml4_phys`` page table root on ``x86_64``. On ``i686`` the scheduler calls ``switch_user_memory()`` to snapshot the outgoing flat-memory image and restore the incoming task's image slot.
 5. The TSS ``RSP0`` pointer is updated via ``set_kernel_stack()`` to the target task's kernel stack top (``TASK_STACK_PAGES = 8`` for 32 KiB on ``x86_64``, ``TASK_STACK_PAGES = 4`` for 16 KiB on ``i686``).
 6. The ISR restores registers from the returned stack pointer and executes ``iretq`` to resume the new task.
