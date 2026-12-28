@@ -643,8 +643,10 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         "run /bin/cat /mnt/ext4/e2e_rw32/hello_link.txt",
         "run /bin/ls -l /mnt/ext4/e2e_rw32",
     ):
+        # test_abi now exercises fork, clone and IPC cases on i686, so allow extra headroom.
+        timeout_u = 90.0 if "test_abi" in uc else 30.0
         ok_u, vga_u = mon.send_cmd_wait(
-            proc, uc, timeout=30.0, delay=0.75, prompt_prefix="ring0@keira:"
+            proc, uc, timeout=timeout_u, delay=0.75, prompt_prefix="ring0@keira:"
         )
         if not ok_u or _test_failed(vga_u) or ("uname" in uc and KERNEL_VERSION not in vga_u):
             print(f"  [FAIL] Command failed on i686: {uc}\n{vga_u}")
