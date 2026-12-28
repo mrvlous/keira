@@ -28,3 +28,12 @@ Shadow Scrolling & Batched Updates
 
 * Text-mode output shares the unified in-RAM shadow text-cell grid with dirty-row tracking so scrolling avoids reading ``0x000B8000`` MMIO memory.
 * Hardware CRTC cursor updates and modified cell writes flush once per ``print()`` or ``with_batch()`` region under ``CONSOLE_LOCK``.
+
+Text-Mode Mouse Pointer
+-----------------------
+
+When the linear framebuffer is unavailable, the pointing device is rendered as a single highlighted cell in the shadow text grid:
+
+* ``vga_draw_mouse_text(x, y)`` saves the underlying character and attribute cell, then overlays it with a foreground/background-swapped blank cell and flushes the affected row.
+* ``vga_clear_mouse_text(x, y)`` restores the saved cell only if the coordinates still match the active pointer overlay, so stale cleanup cannot overwrite newer console output.
+* Both helpers run under ``CONSOLE_LOCK`` through the ``vga_draw_mouse`` and ``vga_clear_mouse`` wrappers.

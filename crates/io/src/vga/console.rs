@@ -541,11 +541,77 @@ pub mod buffer {
         }
     }
 
-    #[no_mangle]
-    pub extern "C" fn vga_draw_mouse_text(_x: u16, _y: u16) {}
+    static mut TEXT_MOUSE_VISIBLE: bool = false;
+    static mut TEXT_MOUSE_X: u16 = 0;
+    static mut TEXT_MOUSE_Y: u16 = 0;
+    static mut TEXT_MOUSE_CH: u8 = b' ';
+    static mut TEXT_MOUSE_ATTR: u8 = 0x0F;
 
+    /// Overlays a highlight cell at the pointing device position in VGA text mode.
+    ///
+    /// The underlying character and attribute are saved so [`vga_clear_mouse_text`] can
+    /// restore the original console content. Callers must execute in Ring 0 and already
+    /// hold `CONSOLE_LOCK` (as `vga_draw_mouse` does).
     #[no_mangle]
-    pub extern "C" fn vga_clear_mouse_text(_x: u16, _y: u16) {}
+    pub extern "C" fn vga_draw_mouse_text(x: u16, y: u16) {
+        // SAFETY: Runs under `CONSOLE_LOCK` from `vga_draw_mouse` and only rewrites one
+        // bounds-checked shadow cell plus the matching dirty row flush.
+        unsafe {
+            if TEXT_MOUSE_VISIBLE {
+                vga_clear_mouse_text(TEXT_MOUSE_X, TEXT_MOUSE_Y);
+            }
+            let col = x.min(79) as usize;
+            let row = y.min(24) as usize;
+            ensure_shadow_ready();
+            if col >= SHADOW_COLS || row >= SHADOW_ROWS {
+                return;
+            }
+            let idx = row * SHADOW_COLS + col;
+            TEXT_MOUSE_CH = SHADOW_CH[idx];
+            TEXT_MOUSE_ATTR = SHADOW_ATTR[idx];
+            TEXT_MOUSE_X = col as u16;
+            TEXT_MOUSE_Y = row as u16;
+            TEXT_MOUSE_VISIBLE = true;
+            // Swap foreground and background so the pointer cell is visible on any text.
+            let highlight = ((TEXT_MOUSE_ATTR & 0x0F) << 4) | ((TEXT_MOUSE_ATTR >> 4) & 0x0F);
+            shadow_set_cell(col, row, b' ', highlight);
+            if BATCH_DEPTH == 0 {
+                flush_dirty_cells();
+            }
+        }
+    }
+
+    /// Restores the console cell previously overlapped by the VGA text-mode pointer.
+    ///
+    /// Only the recorded pointer cell is restored; a stale coordinate is ignored so erased
+    /// console content is never overwritten. Callers must execute in Ring 0 and already
+    /// hold `CONSOLE_LOCK`.
+    #[no_mangle]
+    pub extern "C" fn vga_clear_mouse_text(x: u16, y: u16) {
+        // SAFETY: Runs under `CONSOLE_LOCK` and restores one previously saved shadow cell.
+        unsafe {
+            if !TEXT_MOUSE_VISIBLE {
+                return;
+            }
+            let col = (x as usize).min(79);
+            let row = (y as usize).min(24);
+            if col != TEXT_MOUSE_X as usize || row != TEXT_MOUSE_Y as usize {
+                return;
+            }
+            ensure_shadow_ready();
+            let highlight = ((TEXT_MOUSE_ATTR & 0x0F) << 4) | ((TEXT_MOUSE_ATTR >> 4) & 0x0F);
+            let idx = row * SHADOW_COLS + col;
+            // If console output overwrote the overlay cell, drop the pointer state instead
+            // of restoring a stale character over newer text.
+            if SHADOW_CH[idx] == b' ' && SHADOW_ATTR[idx] == highlight {
+                shadow_set_cell(col, row, TEXT_MOUSE_CH, TEXT_MOUSE_ATTR);
+                if BATCH_DEPTH == 0 {
+                    flush_dirty_cells();
+                }
+            }
+            TEXT_MOUSE_VISIBLE = false;
+        }
+    }
 
     #[cfg(not(test))]
     extern "C" {
