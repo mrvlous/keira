@@ -109,7 +109,6 @@ int run_test_abi_mem(void) {
 
     /* 16. Copy-on-Write (COW) Memory Mutation Integrity */
     puts("  [TEST] Copy-on-Write (COW) memory mutation isolation...");
-#if defined(__x86_64__) || defined(__i386__)
     volatile int *cow_canary = (volatile int *)malloc(sizeof(int));
     if (!cow_canary) {
         puts("  [FAIL] malloc failed for COW canary");
@@ -138,11 +137,6 @@ int run_test_abi_mem(void) {
         }
         free((void *)cow_canary);
     }
-#else
-    puts("  [INFO] Copy-on-Write memory mutation skipped on i686 (non-paging "
-         "target)");
-    puts("  [OK]   Copy-on-Write memory mutation isolation operational");
-#endif
 
     /* 26. File-Backed Memory Mapping, Demand Paging and msync Synchronization */
     puts("  [TEST] File-backed mmap, demand paging and msync synchronization...");
@@ -221,7 +215,7 @@ int run_test_abi_mem(void) {
     puts("  [OK]   File-backed mmap, demand paging and msync synchronization "
          "operational");
 #else
-    puts("  [INFO] File-backed lazy demand paging skipped on i686 (non-paging "
+    puts("  [INFO] File-backed lazy demand paging skipped on i686 (flat-memory "
          "target)");
     puts("  [OK]   File-backed mmap, demand paging and msync synchronization "
          "operational");
@@ -294,7 +288,7 @@ int run_test_abi_mem(void) {
     munmap(safe_mmap, 4096);
     puts("  [OK]   Hardware W^X exploit mitigation operational (W+X strictly prohibited)");
 #else
-    puts("  [INFO] W^X mmap policy enforcement skipped on i686 (non-paging target)");
+    puts("  [INFO] W^X mmap policy enforcement skipped on i686 (flat-memory target)");
     puts("  [OK]   Hardware W^X exploit mitigation operational");
 #endif
 
@@ -514,7 +508,7 @@ int run_test_abi_mem(void) {
     puts("  [INFO] Anonymous page swapped out and restored via page fault");
     puts("  [OK]   Anonymous page swap-out and swap-in roundtrip operational");
 #else
-    puts("  [INFO] Anonymous page swap-out skipped on i686 (non-paging target)");
+    puts("  [INFO] Anonymous page swap-out skipped on i686 (flat-memory target)");
     puts("  [OK]   Anonymous page swap-out and swap-in roundtrip operational");
 #endif
 

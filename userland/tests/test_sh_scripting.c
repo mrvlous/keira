@@ -34,7 +34,7 @@ static int run_sh_command(const char *cmd) {
     return -1;
 #else
     (void)cmd;
-    puts("  [INFO] Subprocess shell invocation skipped on i686 (single-task target)");
+    puts("  [INFO] Subprocess shell invocation skipped on i686 (flat-memory target)");
     return 0;
 #endif
 }
@@ -102,7 +102,8 @@ static int test_script_file(void) {
     printf("  [FAIL] Script file execution failed, status=%d\n", WEXITSTATUS(status));
     return 1;
 #else
-    puts("  [INFO] Subprocess script test skipped on i686 (run /bin/sh /etc/test_scripting.sh "
+    puts("  [INFO] Subprocess script test skipped on i686 (flat-memory target; run /bin/sh "
+         "/etc/test_scripting.sh "
          "directly)");
     return 0;
 #endif

@@ -162,7 +162,7 @@ int run_test_abi_fs(void) {
         puts("  [OK]   File descriptor and write lock auto-reclaim operational");
     }
 #else
-    puts("  [INFO] Lock auto-reclaim skipped on i686 (non-paging target)");
+    puts("  [INFO] Lock auto-reclaim skipped on i686 (flat-memory target)");
     puts("  [OK]   File descriptor and write lock auto-reclaim operational");
 #endif
 
@@ -424,7 +424,7 @@ int run_test_abi_fs(void) {
              "verified");
     }
 #else
-    puts("  [INFO] Descriptor lock coherency skipped on i686 (non-paging target)");
+    puts("  [INFO] Descriptor lock coherency skipped on i686 (flat-memory target)");
     puts("  [OK]   Advisory write lock coherency across duplicated descriptors "
          "verified");
 #endif

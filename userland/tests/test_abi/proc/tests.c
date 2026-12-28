@@ -27,7 +27,6 @@ int run_test_abi_proc(void) {
 
     /* 14. Ring 3 Multiprocess Orchestration (fork + waitpid + exit) */
     puts("  [TEST] Multiprocess execution (fork + waitpid)...");
-#if defined(__x86_64__) || defined(__i386__)
     pid_t child_pid = fork();
     if (child_pid < 0) {
         puts("  [FAIL] fork() failed to spawn child process");
@@ -47,15 +46,10 @@ int run_test_abi_proc(void) {
         }
         puts("  [OK]   Multiprocess fork + waitpid verified");
     }
-#else
-    puts("  [INFO] Multiprocess execution skipped on i686 (non-paging target)");
-    puts("  [OK]   Multiprocess fork + waitpid verified");
-#endif
 
     /* 17. Process Tree Reaping & Multi-Process Zombie Status Propagation */
     puts("  [TEST] Process tree reaping & multi-process zombie status "
          "propagation...");
-#if defined(__x86_64__) || defined(__i386__)
     int pids[3];
     for (int i = 0; i < 3; i++) {
         pids[i] = fork();
@@ -73,11 +67,6 @@ int run_test_abi_proc(void) {
     }
     puts("  [OK]   Process tree reaping & multi-process zombie status "
          "propagation operational");
-#else
-    puts("  [INFO] Process tree reaping skipped on i686 (non-paging target)");
-    puts("  [OK]   Process tree reaping & multi-process zombie status "
-         "propagation operational");
-#endif
 
     /* 19. Process Credentials & Privilege Demotion (getuid/setuid) */
     puts("  [TEST] Process credentials (getuid/setuid)...");
@@ -86,7 +75,6 @@ int run_test_abi_proc(void) {
         printf("  [FAIL] Initial process is not root (UID=%d)\n", initial_uid);
         return 1;
     }
-#if defined(__x86_64__) || defined(__i386__)
     pid_t cred_child = fork();
     if (cred_child == 0) {
         if (setuid(1000) != 0) {
@@ -109,14 +97,10 @@ int run_test_abi_proc(void) {
             return 1;
         }
     }
-#else
-    puts("  [INFO] Credential privilege demotion fork test skipped on i686 (non-paging target)");
-#endif
     puts("  [OK]   Process credentials and privilege boundaries operational");
 
     /* 32. Rapid Process Fork & Reap Churn (20 iterations) */
     puts("  [TEST] Rapid process fork & reap churn...");
-#if defined(__x86_64__) || defined(__i386__)
     for (int iter = 0; iter < 20; iter++) {
         pid_t c = fork();
         if (c < 0) {
@@ -134,14 +118,9 @@ int run_test_abi_proc(void) {
         }
     }
     puts("  [OK]   Rapid process fork & reap churn verified (20 iterations)");
-#else
-    puts("  [INFO] Rapid fork churn skipped on i686 (non-paging target)");
-    puts("  [OK]   Rapid process fork & reap churn verified (20 iterations)");
-#endif
 
     /* 33. Orphan Process Reparenting & PID 0 Adoption */
     puts("  [TEST] Orphan process reparenting & PID 0 adoption...");
-#if defined(__x86_64__) || defined(__i386__)
     pid_t parent = fork();
     if (parent == 0) {
         pid_t grand = fork();
@@ -160,10 +139,6 @@ int run_test_abi_proc(void) {
         (void)w;
     }
     puts("  [OK]   Orphan process reparenting verified");
-#else
-    puts("  [INFO] Orphan reparenting skipped on i686 (non-paging target)");
-    puts("  [OK]   Orphan process reparenting verified");
-#endif
 
     /* 35. Process Resource Limits (RLIMIT), Memory/FD Quota Enforcement & ProcFS Telemetry */
     puts("  [TEST] Process resource limits (rlimit) and quota enforcement...");
@@ -189,7 +164,6 @@ int run_test_abi_proc(void) {
         return 1;
     }
 
-#if defined(__x86_64__) || defined(__i386__)
     pid_t rlim_child = fork();
     if (rlim_child == 0) {
         struct rlimit low_nofile;
@@ -254,13 +228,6 @@ int run_test_abi_proc(void) {
             return 1;
         }
     }
-#else
-    struct rlimit cur_nofile;
-    if (prlimit(0, RLIMIT_NOFILE, NULL, &cur_nofile) != 0) {
-        puts("  [FAIL] prlimit read failed");
-        return 1;
-    }
-#endif
 
     int limits_fd = open("/proc/self/limits", O_RDONLY, 0);
     if (limits_fd < 0) {

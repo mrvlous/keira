@@ -48,7 +48,6 @@ int run_test_abi_ipc(void) {
 
     /* 15. Anonymous Inter-Process Pipe Streaming */
     puts("  [TEST] Anonymous inter-process pipe streaming (pipe + fork + IPC)...");
-#if defined(__x86_64__) || defined(__i386__)
     int pipefds[2] = {-1, -1};
     if (pipe(pipefds) < 0) {
         puts("  [FAIL] pipe() allocation failed");
@@ -80,10 +79,6 @@ int run_test_abi_ipc(void) {
             return 1;
         }
     }
-#else
-    puts("  [INFO] Anonymous pipe streaming skipped on i686 (non-paging target)");
-    puts("  [OK]   Anonymous pipe inter-process streaming operational");
-#endif
 
     /* 22. TTY Line Discipline & Termios Mode Switching */
     puts("  [TEST] TTY line discipline and termios mode switching...");
@@ -222,7 +217,6 @@ int run_test_abi_ipc(void) {
 
     /* 41. Bare-Metal io_uring Asynchronous Engine & ABI Verification */
     puts("  [TEST] Bare-metal io_uring asynchronous engine & ABI lifecycle...");
-#if defined(__x86_64__) || defined(__i386__)
     struct io_uring ring;
     int ring_res = io_uring_queue_init(16, &ring, 0);
     if (ring_res < 0) {
@@ -290,7 +284,6 @@ int run_test_abi_ipc(void) {
 
     io_uring_queue_exit(&ring);
     puts("  [OK]   Bare-metal io_uring asynchronous engine verified");
-#endif
 
     /* 42. High-Precision Event Timer (HPET) & Monotonic Clock Verification */
     puts("  [TEST] High-precision monotonic clock & timer precision "

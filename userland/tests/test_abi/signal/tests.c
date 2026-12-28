@@ -126,7 +126,7 @@ int run_test_abi_signal(void) {
         }
     }
 #else
-    puts("  [INFO] Fault containment (#UD) skipped on i686 (non-paging target)");
+    puts("  [INFO] Fault containment (#UD) skipped on i686 (flat-memory target)");
     puts("  [OK]   Illegal instruction hardware exception safely trapped to "
          "SIGILL");
 #endif
@@ -164,7 +164,7 @@ int run_test_abi_signal(void) {
         }
     }
 #else
-    puts("  [INFO] Fault containment (#DE) skipped on i686 (non-paging target)");
+    puts("  [INFO] Fault containment (#DE) skipped on i686 (flat-memory target)");
     puts("  [OK]   Division by zero hardware exception safely trapped to SIGFPE");
 #endif
 
@@ -195,7 +195,7 @@ int run_test_abi_signal(void) {
         }
     }
 #else
-    puts("  [INFO] Fault containment (#PF) skipped on i686 (non-paging target)");
+    puts("  [INFO] Fault containment (#PF) skipped on i686 (flat-memory target)");
     puts("  [OK]   Memory dereference hardware exception safely trapped to "
          "SIGSEGV");
 #endif
@@ -223,7 +223,7 @@ int run_test_abi_signal(void) {
     }
     puts("  [OK]   Persistent core dump diagnostic generation operational");
 #else
-    puts("  [INFO] Core dump inspection skipped on i686 (non-paging target)");
+    puts("  [INFO] Core dump inspection skipped on i686 (flat-memory target)");
     puts("  [OK]   Persistent core dump diagnostic generation operational");
 #endif
 

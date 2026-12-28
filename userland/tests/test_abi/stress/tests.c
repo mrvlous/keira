@@ -177,7 +177,7 @@ int run_test_abi_stress(void) {
          "without corruption");
     puts("  [OK]   Multi-process concurrent syscall & memory stress verified");
 #else
-    puts("  [INFO] Multi-process concurrent stress skipped on i686 (non-paging "
+    puts("  [INFO] Multi-process concurrent stress skipped on i686 (flat-memory "
          "target)");
     puts("  [OK]   Multi-process concurrent syscall & memory stress verified");
 #endif
@@ -247,7 +247,7 @@ int run_test_abi_stress(void) {
          "scheduler deadlock");
     puts("  [OK]   Lock contention & non-blocking deadlock immunity verified");
 #else
-    puts("  [INFO] Lock contention under fork skipped on i686 (non-paging "
+    puts("  [INFO] Lock contention under fork skipped on i686 (flat-memory "
          "target)");
     puts("  [OK]   Lock contention & non-blocking deadlock immunity verified");
 #endif
