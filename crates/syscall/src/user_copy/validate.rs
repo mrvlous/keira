@@ -85,15 +85,6 @@ pub unsafe fn try_fault_user_page(vaddr: u64, require_writable: bool) -> bool {
     vmm::handle_page_fault(vaddr, error_code, vaddr)
 }
 
-/// Fallback dummy fault handler for 32-bit and test targets.
-///
-/// # Safety
-/// Always returns false without modifying memory.
-#[cfg(any(target_arch = "x86", test))]
-pub unsafe fn try_fault_user_page(_vaddr: u64, _require_writable: bool) -> bool {
-    false
-}
-
 /// Validates that a user memory buffer is completely contained within valid user virtual address space.
 ///
 /// # Safety

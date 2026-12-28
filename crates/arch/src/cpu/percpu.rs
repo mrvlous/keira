@@ -90,12 +90,6 @@ pub fn get_i686_user_ctx() -> [u64; 9] {
     unsafe { i686_user_ctx }
 }
 
-/// Returns a zeroed placeholder register snapshot on targets other than i686.
-#[cfg(not(target_arch = "x86"))]
-pub fn get_i686_user_ctx() -> [u64; 9] {
-    [0; 9]
-}
-
 /// Global array of per-CPU control blocks.
 pub static mut PER_CPU_DATA: [PerCpu; MAX_CORES] = [const {
     PerCpu {

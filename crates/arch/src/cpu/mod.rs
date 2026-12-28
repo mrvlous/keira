@@ -40,10 +40,12 @@ pub use control::{
     IA32_TEMPERATURE_TARGET_MSR, IA32_THERM_STATUS_MSR,
 };
 pub use instructions::{cli, hlt, invlpg, pause, rdtsc, sti};
+#[cfg(target_arch = "x86")]
+pub use percpu::get_i686_user_ctx;
 pub use percpu::{
-    get_current_core_id, get_current_kernel_stack, get_current_percpu, get_i686_user_ctx,
-    get_percpu, init_percpu, init_percpu_data, load_percpu_msrs, set_current_kernel_stack,
-    KernelStack, PerCpu, PER_CPU_DATA, PER_CPU_STACKS, PER_CPU_STACK_SIZE,
+    get_current_core_id, get_current_kernel_stack, get_current_percpu, get_percpu, init_percpu,
+    init_percpu_data, load_percpu_msrs, set_current_kernel_stack, KernelStack, PerCpu,
+    PER_CPU_DATA, PER_CPU_STACKS, PER_CPU_STACK_SIZE,
 };
 pub use port::{inb, inl, inw, io_wait, outb, outl, outw};
 

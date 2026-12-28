@@ -36,6 +36,7 @@ pub use core::{
 };
 pub use diag::list_tasks;
 pub use dispatch::schedule_tick;
+#[cfg(target_arch = "x86")]
 pub use i686_mem::{cleanup_user_tasks_except0, image_end_for_slot};
 pub use identity::{
     get_current_egid, get_current_euid, get_current_gid, get_current_pgid, get_current_sid,
