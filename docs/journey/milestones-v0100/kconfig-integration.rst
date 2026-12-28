@@ -71,7 +71,7 @@ Standard baseline defconfigs are established in ``arch/x86/configs/``:
 * ``arch/x86/configs/x86_64_defconfig``: Production 64-bit kernel with SMP,
   virtual memory mitigations and complete userland utility suite.
 * ``arch/x86/configs/i686_defconfig``: Pure 32-bit protected mode kernel with
-  PAE paging, dual-core SMP and full userland parity.
+  hardware paging disabled (``CR0.PG = 0``), dual-core SMP and full userland parity.
 * ``arch/x86/configs/pure_defconfig``: Freestanding Ring 0 supervisor console
   build with userland staging disabled.
 

@@ -103,4 +103,4 @@ The ``disk`` shell command displays live telemetry metrics for both the low-leve
 Milestone 17 is verified across both supported bare-metal targets:
 
 1. **x86_64 Long Mode**: 4 KiB page boundaries align with PML4/PDPT/PD/PT page table mappings, enabling zero-copy page frame sharing.
-2. **i686 Protected Mode**: Operates identically on 32-bit two-level paging without memory overhead or architecture-specific assumptions.
+2. **i686 Protected Mode**: Operates identically in 32-bit flat Protected Mode (``CR0.PG = 0``) without memory overhead or architecture-specific assumptions.
