@@ -20,8 +20,8 @@ config ARCH_X86_64
 config ARCH_I686
 	bool "32-bit x86 (i686)"
 	help
-	  Build kernel for legacy 32-bit i686 architecture with 32-bit
-	  protected mode and physical address extension.
+	  Build kernel for legacy 32-bit i686 architecture in flat protected
+	  mode with hardware paging disabled.
 
 endchoice
 
