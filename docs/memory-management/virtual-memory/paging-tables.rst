@@ -3,7 +3,7 @@
 Virtual Memory Manager (VMM) & 4-Level Paging
 =============================================
 
-Keira manages virtual memory translation through hardware page tables, supporting 4-level paging on ``x86_64`` and 2-level paging on ``i686``.
+Keira manages virtual memory translation through 4-level hardware page tables on ``x86_64``, while ``i686`` runs in flat 32-bit Protected Mode with hardware paging disabled (``CR0.PG = 0``) and software VMA tracking.
 
 1. x86_64 4-Level Paging Structure
 ==================================

@@ -6,7 +6,7 @@ Anonymous Swap Pager & Memory Reclamation
 Overview & Paging Policy
 ------------------------
 
-The swap subsystem in ``crates/mem/src/swap/`` and ``crates/mem/src/vmm/`` provides disk-backed anonymous page swapping coordinated with physical memory reclamation.
+The swap subsystem in ``crates/mem/src/swap/`` and ``crates/mem/src/vmm/`` provides disk-backed anonymous page swapping coordinated with physical memory reclamation. Anonymous swap-out and swap-in require the paging ``x86_64`` target; the flat-memory ``i686`` profile builds the slot manager and signature validation but has no page tables to swap.
 
 Swap Slot Manager & Persistent Backend
 --------------------------------------
