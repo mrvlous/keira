@@ -3,7 +3,7 @@
 The Keira Kernel Learning Journey
 =================================
 
-Educational systems programming chronicles across all 73 engineering milestones.
+Educational systems programming chronicles across all 76 engineering milestones.
 
 Architecture & Subsystems
 =========================
@@ -16,3 +16,4 @@ Architecture & Subsystems
    milestones-v080/index
    milestones-v0100/index
    milestones-v0110/index
+   milestones-v0120/index
