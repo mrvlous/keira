@@ -274,7 +274,7 @@ A. Release Commits:
 
    Keira <version>
 
-*Example: ``Keira 0.11.0``*
+*Example: ``Keira 0.12.0``*
 
 B. Standard Conventional Commits:
 ---------------------------------

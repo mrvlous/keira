@@ -3,7 +3,7 @@
 Journey Milestone 16: Canonical UNIX FHS & Root Control Plane
 =============================================================
 
-Milestone 16 establishes the architectural foundation for Keira's FHS Virtual Filesystem (VFS) layout, updated through the current ``v0.11.0`` release. It standardizes the runtime VFS hierarchy and configures userspace execution to start in the root directory (``/``) with the Ring 3 prompt ``keira:/#`` (and the Ring 0 supervisor prompt ``ring0@keira:/#``).
+Milestone 16 establishes the architectural foundation for Keira's FHS Virtual Filesystem (VFS) layout, updated through the current ``v0.12.0`` release. It standardizes the runtime VFS hierarchy and configures userspace execution to start in the root directory (``/``) with the Ring 3 prompt ``keira:/#`` (and the Ring 0 supervisor prompt ``ring0@keira:/#``).
 
 1. Architectural Motivation
 ===========================
@@ -75,10 +75,10 @@ Milestone 16 refactors the entire VFS router, pseudo-filesystems (ProcFS and Dev
 
 .. code-block:: text
 
-   Keira Kernel 0.11.0 (x86_64)
+   Keira Kernel 0.12.0 (x86_64)
 
    ring0@keira:/# system
-   Keira Monolithic Kernel v0.11.0
+   Keira Monolithic Kernel v0.12.0
    Target Architecture : x86_64-unknown-none (64-Bit Long Mode)
    SMP Cores Active    : 2 Cores Online (APIC Preemption @ 1000 Hz)
    Memory Total / Free : 256 MiB / 238 MiB
@@ -97,7 +97,7 @@ Milestone 16 refactors the entire VFS router, pseudo-filesystems (ProcFS and Dev
    keira
 
    ring0@keira:/# run /bin/sysinfo
-   Keira Kernel Version : 0.11.0 (x86_64)
+   Keira Kernel Version : 0.12.0 (x86_64)
    Online Processors    : 2 Cores Active
    Program exited normally.
 

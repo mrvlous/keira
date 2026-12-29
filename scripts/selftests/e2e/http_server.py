@@ -28,7 +28,7 @@ def _read_kernel_version():
             return m.group(1)
     except OSError:
         pass
-    return "0.11.0"
+    return "0.12.0"
 
 KERNEL_VERSION = _read_kernel_version()
 

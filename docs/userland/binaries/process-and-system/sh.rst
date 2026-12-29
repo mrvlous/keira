@@ -284,8 +284,8 @@ Users can invoke ``sh`` directly from the supervisor prompt to enter ``/bin/sh``
 .. code-block:: bash
 
    # Direct binary execution with arguments:
-   ring0@keira:/# run /bin/sh -c 'echo "Keira Standalone Userspace Shell (sh v0.11.0)"'
-   Keira Standalone Userspace Shell (sh v0.11.0)
+   ring0@keira:/# run /bin/sh -c 'echo "Keira Standalone Userspace Shell (sh v0.12.0)"'
+   Keira Standalone Userspace Shell (sh v0.12.0)
 
    # Direct shebang script execution:
    keira:/# /etc/init.sh
