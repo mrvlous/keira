@@ -24,8 +24,8 @@ The Multiboot2 header is defined in ``arch/x86/common/boot/multiboot2_header.asm
        dw 5                         ; Type: Framebuffer
        dw 0                         ; Flags
        dd 20                        ; Size
-       dd 1024                      ; Preferred Width
-       dd 768                       ; Preferred Height
+       dd 0                         ; Preferred Width (bootloader default)
+       dd 0                         ; Preferred Height (bootloader default)
        dd 32                        ; Preferred Depth (bpp)
 
        ; Tag: End of tags
@@ -48,15 +48,12 @@ Upon transferring control to ``_start``, the bootloader guarantees:
 3. Parsing Multiboot2 Tags
 ==========================
 
-The kernel parses the MBI sequentially in ``crates/kernel/src/boot/multiboot.rs``. Each tag begins with:
+The kernel parses the MBI sequentially in ``crates/kernel/src/boot/multiboot.rs``. Each 8-byte aligned tag header is read as two ``u32`` fields:
 
 .. code-block:: rust
 
-   #[repr(C)]
-   pub struct MultibootTagHeader {
-       pub tag_type: u32,
-       pub size: u32,
-   }
+   let tag_type = *(addr as *const u32);
+   let tag_size = *((addr + 4) as *const u32);
 
 Critical Tag Types Handled:
 ---------------------------

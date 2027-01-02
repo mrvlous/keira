@@ -87,3 +87,5 @@ Critical Tag Types Parsed:
    * - ``15``
      - ACPI New RSDP
      - ACPI 2.0+ Extended System Description Pointer address
+
+See :doc:`../arch/boot-protocol` for the complete tag table, framebuffer validation rules and MBI bounds-checking behavior.
