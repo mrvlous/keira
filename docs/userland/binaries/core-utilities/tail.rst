@@ -12,7 +12,7 @@ As part of Keira Milestone 37 (Text Processing Pipeline Suite), ``tail`` provide
 
 1. **Ring 3 Privilege Isolation**: Executes entirely in unprivileged userspace, reading input via ``sys_read`` and emitting stream data to stdout.
 2. **Circular Buffer Architecture**: Utilizes an in-memory circular line pointer ring buffer to capture the terminal lines of streaming pipelines without requiring unbounded heap allocation.
-3. **Log & Stream Diagnostics**: Ideal for monitoring the most recent events in system logs (``/var/log/boot.log``, ``/var/log/system.log``) or truncating pipeline tails.
+3. **Log & Stream Diagnostics**: Ideal for monitoring the most recent events in kernel system logs (for example ``dmesg | tail -n 5``), optional legacy ``/var/log`` files or truncating pipeline tails.
 
 2. Command-Line Options
 =======================
@@ -49,9 +49,9 @@ Log Inspection
 
 .. code-block:: bash
 
-   # Viewing the most recent boot entries:
-   keira:/# tail -n 1 /var/log/boot.log
-   [    0.000010] Root filesystem mounted at / (FAT16)
+   # Viewing the most recent kernel ring buffer entry:
+   keira:/# dmesg | tail -n 1
+   [     0.158230 ] ext4: mounted secondary EXT4 read-write volume on /mnt/ext4 (/dev/sdb)
 
 4. Technical Specifications
 ===========================

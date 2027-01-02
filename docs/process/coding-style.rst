@@ -256,7 +256,7 @@ All runtime and VFS paths must adhere to the 100% Standard UNIX Filesystem Hiera
 * ``/include``: Freestanding C standard library headers (``/include/math.h``, ``/include/sys/stat.h``).
 * ``/lib``: Static C runtime library archives (``/lib/libc.a``).
 * ``/tmp``: Temporary scratch files and build staging buffers (``/tmp/main.c``, ``/tmp/mmap_abi.txt``).
-* ``/var/log``: System logs, boot telemetry and persistent crash dumps (``/var/log/boot.log``, ``/var/log/system.log``, ``/var/log/core_<PID>.dmp``).
+* ``/var/log``: Persistent crash dumps (``/var/log/core_<PID>.dmp``) plus optional legacy log files (``/var/log/boot.log``, ``/var/log/system.log``) consulted only by ``dmesg`` when the live kernel ring buffer has no records.
 
 .. important::
 
