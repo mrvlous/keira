@@ -35,6 +35,7 @@ System.map*
 *.d
 *.dmp
 *.ppm
+*.png
 *.pcap
 *.sock
 *.pid
