@@ -150,6 +150,8 @@ guards:
    #define CONFIG_NET_E1000 1
    #define CONFIG_NET_SOCKETS 1
    #define CONFIG_NET_STACK 1
+   #define CONFIG_NET_TLS 1
+   #define CONFIG_NET_WIFI 1
    #define CONFIG_QEMU_CPUS 2
    #define CONFIG_QEMU_MEM "128M"
    #define CONFIG_RLIMIT 1
@@ -158,10 +160,9 @@ guards:
    #define CONFIG_USERLAND 1
    #define CONFIG_USERLAND_COMPILER_KCC 1
    #define CONFIG_USERLAND_TESTS 1
-   #define CONFIG_VERBOSE 0
-   #define CONFIG_W_XOR_X 1
    #define CONFIG_WAIT_QUEUES 1
    #define CONFIG_WORK_QUEUES 1
+   #define CONFIG_W_XOR_X 1
 
    #endif /* _KEIRA_AUTOCONF_H */
 
@@ -183,7 +184,7 @@ The configuration system maintains strict dual-architecture parity across
   and ``initramfs.img`` disabled (``CONFIG_USERLAND=n``), producing standalone
   ``keira-<version>-bare-<arch>.iso`` images propagated into Rust via ``crates/kernel/build.rs``.
 
-All baseline defconfig profiles (``x86_64_defconfig``, ``i686_defconfig`` and ``pure_defconfig``) share identical section comment banners structured to match the root Kconfig menu layout.
+The three architecture baseline defconfigs (``x86_64_defconfig``, ``i686_defconfig`` and ``pure_defconfig``) share identical section comment banners structured to match the root Kconfig menu layout; ``.example.config`` keeps the same menu sections with an abbreviated file header.
 
 Helper Scripts & Code Quality Tools
 -----------------------------------
