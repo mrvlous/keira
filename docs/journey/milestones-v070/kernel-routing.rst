@@ -27,7 +27,7 @@ Milestone 26 achieves four primary engineering milestones:
    - ``/proc/net/tcp``: Exposes active TCP socket connection tables, displaying local and remote endpoints, TCP connection states, queue depths and timer statistics.
 
 3. **Freestanding Core Network Utilities (``/bin``)**:
-   Two standard UNIX network utilities have been implemented from first principles in ``userland/bin/`` as freestanding Ring 3 C executables:
+   Two standard UNIX network utilities have been implemented from first principles in ``userland/netutils/`` as freestanding Ring 3 C executables:
 
    - ``/bin/route`` (``/bin/route``): Queries ``/proc/net/route``, parses hexadecimal address fields into canonical decimal dotted-quad notation, maps kernel flags (``U``, ``UG``, ``H``) and displays the kernel IP routing table.
    - ``/bin/arp`` (``/bin/arp``): Queries ``/proc/net/arp`` and renders the Layer 2 hardware address cache in tabular format.

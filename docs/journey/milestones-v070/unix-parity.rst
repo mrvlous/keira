@@ -159,7 +159,7 @@ D. Navigation Aliases
 4. Freestanding Core Utilities
 ------------------------------
 
-Two native C utilities were implemented in ``userland/bin/`` and integrated into the build pipeline:
+Two native C utilities were implemented in ``userland/coreutils/`` and integrated into the build pipeline:
 
 /bin/cat (userland/coreutils/cat.c)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

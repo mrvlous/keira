@@ -66,7 +66,7 @@ Architectural Interaction & Build Pipeline
        subgraph Autonomous Userland [userland/Makefile]
            UserCrt["userland/libc/arch/x86/<arch>/crt0.asm"] --> UserCrtObj["crt0.o"]
            UserLibc["userland/libc/src/*.c"] --> UserLibcObj["libc.a"]
-           UserBins["userland/bin/*/*.c (30 Utilities)"] --> UserBinElfs["30 Core Utility Binaries"]
+           UserBins["userland/{coreutils,procutils,sysutils,netutils}/*.c (30 Utilities)"] --> UserBinElfs["30 Core Utility Binaries"]
            UserCrtObj --> UserBinElfs
            UserLibcObj --> UserBinElfs
            UserBinElfs --> UserInstall["make install DESTDIR=..."]
@@ -132,7 +132,7 @@ Generic Autonomous Userland Engine
 
    $(foreach b,$(BINS),$(eval $(call BIN_RULE,$(b))))
 
-This architecture makes adding new utilities or userland libraries completely zero-overhead: creating a directory under ``userland/bin/<name>`` and adding ``<name>`` to ``BINS`` immediately compiles and installs the binary without editing the root ``Makefile``.
+The milestone's recursive delegation removed per-utility rules from the root ``Makefile``. In the current tree, adding a utility means placing its source under ``userland/<category>/<name>.c`` and registering it in ``userland/Kbuild``, which compiles and installs the binary without editing the root ``Makefile``.
 
 Verification & Validation Results
 =================================

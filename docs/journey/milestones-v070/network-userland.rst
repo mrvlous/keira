@@ -17,7 +17,7 @@ Milestone 25 achieves four key engineering milestones:
    The bare-metal networking crate (``keira-net``) has been upgraded from static loopback validation to dynamic IP target resolution and ICMP echo dispatch. System call vector 89 (``SYS_PING``) bridges Ring 3 userspace to the kernel ICMP engine with pointer validation and timeout handling, enabling unprivileged applications to perform round-trip network latency testing.
 
 3. **Freestanding Network & System Identity Core Utilities (``/bin``)**:
-   Three standard system utilities have been implemented from first principles in ``userland/bin/`` as freestanding Ring 3 C executables:
+   Three standard system utilities have been implemented from first principles in ``userland/netutils/`` and ``userland/sysutils/`` as freestanding Ring 3 C executables:
 
    - ``/bin/ping`` (``/bin/ping``): ICMP echo request utility featuring configurable probe counts (``-c``), sequence tracking, round-trip time (RTT) calculation and packet loss statistics.
    - ``/bin/ifconfig`` (``/bin/ifconfig``): Network interface enumeration and configuration inspection utility parsing ``/proc/net/dev``, displaying interface flags (``UP``, ``LOOPBACK``, ``RUNNING``, ``BROADCAST``, ``MULTICAST``), IPv4 addresses, netmasks, MAC hardware addresses, MTU and RX/TX traffic counters.

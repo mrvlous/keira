@@ -12,8 +12,8 @@ Building on Milestone 36's anonymous pipe subsystem (``PIPE_TABLE`` and ``SYS_PI
 
 Key accomplishments of Milestone 37 include:
 
-1. **Freestanding Text Processing Pipeline Suite (``userland/bin/``)**:
-   Six fundamental UNIX text utilities have been engineered from first principles as unprivileged Ring 3 C executables in ``userland/bin/``:
+1. **Freestanding Text Processing Pipeline Suite (``userland/coreutils/``, ``userland/sysutils/``)**:
+   Six fundamental UNIX text utilities have been engineered from first principles as unprivileged Ring 3 C executables in ``userland/coreutils/`` and ``userland/sysutils/``:
 
    - ``/bin/grep`` (``/bin/grep``): Regular pattern matching utility supporting case-insensitive searching (``-i``), line numbering (``-n``), inverted match selection (``-v``) and match count aggregation (``-c``).
    - ``/bin/wc`` (``/bin/wc``): Stream metric counter measuring newline counts (``-l``), whitespace-delimited word counts (``-w``), byte sizes (``-c``) and character lengths (``-m``).
