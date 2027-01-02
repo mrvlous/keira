@@ -13,8 +13,10 @@
 
 """Host-side unit tests for scripts/selftests/e2e_suite.py and e2e modules."""
 
+import os
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 import urllib.error
@@ -23,7 +25,13 @@ from unittest.mock import Mock, patch
 
 import e2e_suite
 from e2e.http_server import LocalApiServer
-from e2e.monitor import QemuMonitor, SerialDrain, load_vga_font, wait_for_serial
+from e2e.monitor import (
+    QemuMonitor,
+    SerialDrain,
+    decode_ppm_text,
+    load_vga_font,
+    wait_for_serial,
+)
 from e2e.suites import _test_failed
 from e2e.supervisor import verify_all_supervisor_cmds
 
@@ -82,6 +90,30 @@ class TestVgaFontLoader(unittest.TestCase):
         self.assertIn("A", full_map.values())
         self.assertIn("0", full_map.values())
         self.assertGreater(len(top14_map), 50)
+
+class TestPpmDecode(unittest.TestCase):
+    """Tests VGA screendump decoding against truncated PPM dumps."""
+
+    def _write(self, data):
+        fd, path = tempfile.mkstemp(suffix=".ppm")
+        os.write(fd, data)
+        os.close(fd)
+        self.addCleanup(os.remove, path)
+        return path
+
+    def test_truncated_pixels_rejected(self):
+        path = self._write(b"P6\n8 16\n255\n" + b"\x00" * 10)
+        with self.assertRaises(ValueError):
+            decode_ppm_text(path, ({}, {}))
+
+    def test_truncated_header_rejected(self):
+        path = self._write(b"P6\n8 16")
+        with self.assertRaises(ValueError):
+            decode_ppm_text(path, ({}, {}))
+
+    def test_blank_screen_decodes(self):
+        path = self._write(b"P6\n8 16\n255\n" + b"\x00" * (8 * 16 * 3))
+        self.assertEqual(decode_ppm_text(path, ({}, {})), "")
 
 class TestSerialWait(unittest.TestCase):
     """Tests serial boot detection and timeout handling."""

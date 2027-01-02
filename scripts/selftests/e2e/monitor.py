@@ -38,13 +38,32 @@ def decode_ppm_text(ppm_path, font_maps):
     """Decodes an 8x16 VGA text-mode PPM screendump into ASCII lines."""
     full_map, top14_map = font_maps
     with open(ppm_path, "rb") as f:
-        tokens = []
-        while len(tokens) < 4:
-            line = f.readline().decode("ascii").strip()
-            if line and not line.startswith("#"):
-                tokens.extend(line.split())
-        width, height = int(tokens[1]), int(tokens[2])
-        rgb = f.read()
+        data = f.read()
+
+    tokens = []
+    idx = 0
+    while len(tokens) < 4 and idx < len(data):
+        ch = data[idx : idx + 1]
+        if ch.isspace():
+            idx += 1
+            continue
+        if ch == b"#":
+            while idx < len(data) and data[idx : idx + 1] not in (b"\n", b"\r"):
+                idx += 1
+            continue
+        start = idx
+        while idx < len(data) and not data[idx : idx + 1].isspace():
+            idx += 1
+        tokens.append(data[start:idx].decode("ascii", errors="replace"))
+    if len(tokens) < 4:
+        raise ValueError("incomplete PPM header")
+    width, height = int(tokens[1]), int(tokens[2])
+    expected = width * height * 3
+    sep = 2 if data[idx : idx + 2] == b"\r\n" else 1
+    rgb = data[idx + sep :]
+    if len(rgb) < expected:
+        raise ValueError("incomplete PPM pixel data")
+    rgb = rgb[:expected]
 
     cols, rows = width // 8, height // 16
     out = []
@@ -198,12 +217,15 @@ class QemuMonitor:
             self._sock.recv(4096)
         except OSError:
             pass
-        if not os.path.exists(raw_ppm):
-            return ""
-        try:
-            return decode_ppm_text(raw_ppm, self.font_maps)
-        except OSError:
-            return ""
+        for _ in range(6):
+            if not os.path.exists(raw_ppm):
+                time.sleep(0.12)
+                continue
+            try:
+                return decode_ppm_text(raw_ppm, self.font_maps)
+            except (OSError, ValueError):
+                time.sleep(0.12)
+        return ""
 
     def send_cmd_wait(self, proc, cmd, marker=None, timeout=8.0, delay=0.25, prompt_prefix=None):
         """Sends a shell command and waits for `marker` or a fresh `prompt_prefix`."""
