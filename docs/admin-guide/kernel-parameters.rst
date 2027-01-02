@@ -17,7 +17,7 @@ Keira accepts kernel boot parameters supplied through the Multiboot2 command-lin
      - Kernel Behavior and Parsing Location
    * - ``console=tty0``
      - Active when ``CONFIG_USERLAND=y``
-     - Allows automatic transition from Ring 0 bootstrap into Ring 3 userspace (``init`` followed by ``/bin/sh``) in ``crates/kernel/src/runtime/main_loop.rs``.
+     - Allows automatic transition from Ring 0 bootstrap into Ring 3 userspace (``init`` followed by ``/bin/sh``) on ``x86_64`` in ``crates/kernel/src/runtime/main_loop.rs``.
    * - ``console=ring0``
      - Active when ``CONFIG_USERLAND=n``
      - Skips userspace ``init`` and ``sh`` startup even if binaries are attached, landing directly into the Ring 0 supervisor console (``ring0@keira:/#``).

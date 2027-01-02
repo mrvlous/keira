@@ -107,4 +107,4 @@ Milestone 16 refactors the entire VFS router, pseudo-filesystems (ProcFS and Dev
 Milestone 16 is verified across both supported bare-metal targets:
 
 1. **x86_64 Long Mode**: Boots directly into ``keira:/#`` , executes 64-bit Ring 3 ELFs, handles multi-core APIC interrupts and passes 100% of syscall ABI stress vectors.
-2. **i686 Protected Mode**: Boots directly into ``keira:/#`` , maintains full VFS FHS path parity, executes 32-bit Ring 3 ELFs and validates fault containment without kernel panic.
+2. **i686 Protected Mode**: Boots into the Ring 0 supervisor console (``ring0@keira:/#``), maintains full VFS FHS path parity, executes 32-bit Ring 3 ELFs on demand via ``run`` and validates fault containment without kernel panic.

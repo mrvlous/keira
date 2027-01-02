@@ -18,7 +18,7 @@ Keira is designed as a freestanding monolithic kernel. Under this architecture, 
 2. Invocation & Shell Integration
 =================================
 
-While automatically executed at boot time as PID 1, ``init`` can also be inspected and re-executed dynamically:
+While automatically executed at boot time as PID 1 on ``x86_64``, ``init`` can also be inspected and re-executed dynamically:
 
 .. code-block:: bash
 
