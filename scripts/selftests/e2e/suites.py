@@ -102,6 +102,12 @@ def verify_bare_iso(arch, screenshots_dir):
         return False
     time.sleep(0.7)
     mon = QemuMonitor(sock_path, screenshots_dir)
+    ok_prompt, vga_prompt = mon.wait_for_vga_text("ring0@keira:", timeout=30.0)
+    if not ok_prompt:
+        print(f"[FAIL] Pure Ring 0 prompt timeout ({arch}):\n{vga_prompt}")
+        proc.kill()
+        mon.close()
+        return False
     ok_sys, vga_sys = mon.send_cmd_wait(
         proc, "system -v", marker=f"Keira Kernel {KERNEL_VERSION}", timeout=6.0, delay=0.4
     )
@@ -123,6 +129,12 @@ def verify_bare_iso(arch, screenshots_dir):
     ok_rst, log_rst = wait_for_serial(proc, "init: pure Ring 0 kernel profile active", 25.0)
     if not ok_rst:
         print(f"[FAIL] Pure Ring 0 {reboot_cmd} reboot timeout ({arch}):\n{log_rst}")
+        proc.kill()
+        mon.close()
+        return False
+    ok_rst_prompt, vga_rst = mon.wait_for_vga_text("ring0@keira:", timeout=30.0)
+    if not ok_rst_prompt:
+        print(f"[FAIL] Pure Ring 0 reboot prompt timeout ({arch}):\n{vga_rst}")
         proc.kill()
         mon.close()
         return False
@@ -396,13 +408,19 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
     sock = os.path.join(tempfile.gettempdir(), "e2e_mon_full_x86_64.sock")
     proc = _launch_qemu("qemu-system-x86_64", isos[-1], sock, disk, ext4_disk, swap_disk)
 
-    ok, log = wait_for_serial(proc, "keira:/#", 30.0)
+    ok, log = wait_for_serial(proc, "init: userspace execution interface ready", 30.0)
     if not ok:
         print(f"[FAIL] x86_64 boot timeout:\n{log}")
         proc.kill()
         return False
     time.sleep(1.2)
     mon = QemuMonitor(sock, screenshots_dir)
+    ok_prompt, vga_prompt = mon.wait_for_vga_text("keira:/#", timeout=30.0)
+    if not ok_prompt:
+        print(f"[FAIL] x86_64 prompt timeout:\n{vga_prompt}")
+        proc.kill()
+        mon.close()
+        return False
     mon.capture_screenshot("boot_sh", "x86_64")
 
     if not _verify_x86_64_coreutils(proc, mon):
@@ -596,6 +614,12 @@ def verify_i686_full(api_server, screenshots_dir, online=True):
         return False
     time.sleep(1.0)
     mon = QemuMonitor(sock, screenshots_dir)
+    ok_prompt, vga_prompt = mon.wait_for_vga_text("ring0@keira:", timeout=30.0)
+    if not ok_prompt:
+        print(f"[FAIL] i686 prompt timeout:\n{vga_prompt}")
+        proc.kill()
+        mon.close()
+        return False
     mon.capture_screenshot("boot_ring0", "i686")
 
     if not verify_all_supervisor_cmds(proc, mon, "i686"):

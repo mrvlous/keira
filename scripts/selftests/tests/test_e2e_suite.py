@@ -195,6 +195,23 @@ class TestFailureMarkers(unittest.TestCase):
 class TestCommandWait(unittest.TestCase):
     """Tests command completion detection."""
 
+    @patch("e2e.monitor.time.sleep")
+    def test_wait_for_vga_text(self, _sleep):
+        mon = Mock()
+        mon.get_vga_text.side_effect = ["booting", "keira:/#"]
+        ok, text = QemuMonitor.wait_for_vga_text(mon, "keira:/#", timeout=5)
+        self.assertTrue(ok)
+        self.assertIn("keira:/#", text)
+
+    @patch("e2e.monitor.time.sleep")
+    def test_wait_for_vga_text_timeout(self, _sleep):
+        mon = Mock()
+        mon.get_vga_text.return_value = "booting"
+        with patch("e2e.monitor.time.monotonic", side_effect=[0, 0, 2]):
+            ok, text = QemuMonitor.wait_for_vga_text(mon, "keira:/#", timeout=1)
+        self.assertFalse(ok)
+        self.assertEqual(text, "booting")
+
     @patch("e2e.monitor.write_serial_paced")
     @patch("e2e.monitor.time.sleep")
     def test_stale_prompt_does_not_pass(self, _sleep, _write):

@@ -227,6 +227,17 @@ class QemuMonitor:
                 time.sleep(0.12)
         return ""
 
+    def wait_for_vga_text(self, needle, timeout=30.0, interval=0.75):
+        """Polls the VGA OCR text until `needle` appears or `timeout` expires."""
+        deadline = time.monotonic() + timeout
+        last_txt = ""
+        while time.monotonic() < deadline:
+            last_txt = self.get_vga_text()
+            if needle in last_txt:
+                return True, last_txt
+            time.sleep(interval)
+        return False, last_txt
+
     def send_cmd_wait(self, proc, cmd, marker=None, timeout=8.0, delay=0.25, prompt_prefix=None):
         """Sends a shell command and waits for `marker` or a fresh `prompt_prefix`."""
         prev_txt = self.get_vga_text() if prompt_prefix else ""
