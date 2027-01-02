@@ -29,7 +29,7 @@ The 32-bit entry sequence is implemented in ``arch/x86/i686/boot/entry.asm``:
        PMMBoot --> CoreSubsystems["GDT, TSS, IDT, APIC & Timers"]
        CoreSubsystems --> DriversInit["PCI, Storage & Network Drivers"]
        DriversInit --> VFSInit["VFS Mount (/, /dev, /proc, /sys)"]
-       VFSInit --> ShellTask["Supervisor Shell or Userland /sbin/init"]
+       VFSInit --> ShellTask["Supervisor Shell or Userland /bin/init"]
 
 3. Low-Level Subsystem Initialization Checklist
 ===============================================

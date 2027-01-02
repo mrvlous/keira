@@ -29,7 +29,7 @@ Keira accepts kernel boot parameters supplied through the Multiboot2 command-lin
      - Identifies the root block device passed from GRUB ``grub.cfg`` when attaching the FAT16 root filesystem disk image.
    * - ``quiet``
      - Enabled
-     - Suppresses non-critical verbose startup chatter on early console output.
+     - Reserved compatibility flag parsed by ``has_boot_cmdline_flag()``; currently it does not suppress early console output.
 
 2. Bootloader Configuration Examples
 ====================================
