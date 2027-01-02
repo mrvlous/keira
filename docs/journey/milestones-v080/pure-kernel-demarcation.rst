@@ -64,7 +64,7 @@ Milestone 51 completely purges ``crates/net/src/tls/http/`` from ``keira-net``:
 2.2 Rootfs Canonical FHS Hardening
 ----------------------------------
 
-During disk image creation (``make fs-image``), early development stages duplicated the compiler test file into both ``/tmp/main.c`` and ``/etc/main.c``. This violated the canonical Filesystem Hierarchy Standard, wherein ``/etc`` must be reserved strictly for static configuration data.
+During disk image creation (``make disk``), early development stages duplicated the compiler test file into both ``/tmp/main.c`` and ``/etc/main.c``. This violated the canonical Filesystem Hierarchy Standard, wherein ``/etc`` must be reserved strictly for static configuration data.
 
 Milestone 51 eliminates the ``/etc/main.c`` duplication in ``Makefile``:
 

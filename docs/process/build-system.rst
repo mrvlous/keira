@@ -156,7 +156,7 @@ The ``Makefile`` defines a complete developer interface for compilation, emulati
      - Symmetrically builds complete kernel releases, disk images and ISOs for both ``x86_64`` and ``i686``.
      - ``preflight``
    * - ``make preflight``
-     - Validates presence of core build utilities (``nasm``, ``gcc``, ``ld``, ``cargo``, ``rustc``, ``grub-mkrescue``, ``xorriso``, ``mkfs.fat``, ``mkfs.ext4``, ``mkswap``, ``mmd``, ``mcopy``, ``tar``, ``dd``). Halts with copy-paste host commands on failure.
+     - Validates presence of 15 core build utilities (``nasm``, ``gcc``, ``ld``, ``cargo``, ``rustc``, ``grub-mkrescue``, ``xorriso``, ``mkfs.fat``, ``mkfs.ext4``, ``mkswap``, ``mmd``, ``mcopy``, ``tar``, ``dd``, ``python3``). Halts with copy-paste host commands on failure.
      - None
    * - ``make preflight-qemu``
      - Validates presence of QEMU hypervisor binaries for current target architecture.
@@ -171,7 +171,7 @@ The ``Makefile`` defines a complete developer interface for compilation, emulati
      - Diagnostic checklist of all 19 build, emulation, formatting and linting tools with copy-paste installation commands on missing items.
      - None
    * - ``make run``
-     - Boots active architecture in QEMU with AHCI SATA, Intel e1000 networking, multi-core SMP (``-smp 2``) and serial redirection.
+     - Boots active architecture in QEMU with AHCI SATA, Intel e1000 networking, multi-core SMP (``-smp $(CONFIG_QEMU_CPUS)``, default 2) and serial redirection.
      - ``preflight-qemu``
    * - ``make run-32``
      - Boots pure 32-bit ``i686`` kernel in QEMU.
