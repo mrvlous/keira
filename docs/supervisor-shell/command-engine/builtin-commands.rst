@@ -94,8 +94,12 @@ Command Reference
      - ``-h, --help``
    * - ``power``
      - ``power [status|acpi|shutdown|reboot]``
-     - Query ACPI S0-S5 states, motherboard MADT topology or trigger power off/reboot (aliases: ``poweroff``, ``shutdown``)
-     - ``-h, --help``: Usage info (note: ``poweroff``/``shutdown`` take ``-h`` only and power down directly)
+     - Query ACPI S0-S5 states, motherboard MADT topology or trigger power off/reboot
+     - ``-h, --help``: Usage info
+   * - ``poweroff``
+     - ``poweroff [-h]``
+     - Power off the system via ACPI S5 Soft-Off (alias: ``shutdown``)
+     - ``-h, --help``: Usage info
    * - ``regs``
      - ``regs``
      - Display CPU control registers (CR0-CR4) and execution flags

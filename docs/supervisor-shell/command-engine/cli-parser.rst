@@ -6,7 +6,7 @@ Supervisor Shell Command Line Parser
 Command Processing Architecture
 -------------------------------
 
-The diagnostic supervisor console in ``crates/shell/src/args/parser.rs`` and ``crates/shell/src/executor/`` parses raw terminal input into tokenized commands and argument iterators for all 41 built-in supervisor commands (61 invocations with aliases).
+The diagnostic supervisor console in ``crates/shell/src/args/parser.rs`` and ``crates/shell/src/executor/`` parses raw terminal input into tokenized commands and argument iterators for all 42 built-in supervisor commands (61 invocations with aliases).
 
 Parsing & Quoting Rules
 -----------------------

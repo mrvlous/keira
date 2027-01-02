@@ -18,5 +18,5 @@ Command Reference
      - Flags / Options
    * - ``help``
      - ``help``
-     - Display interactive supervisor command index across all 41 built-in commands
+     - Display interactive supervisor command index across all 42 built-in commands
      - ``-h, --help``
