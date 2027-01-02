@@ -75,7 +75,7 @@ pub use self::usb::storage::{
 pub use self::vga::color::Color as VgaColor;
 pub use self::vga::console::{
     backspace as vga_backspace, begin_batch as vga_begin_batch,
-    clear_line_from as vga_clear_line_from, end_batch as vga_end_batch,
+    clear_line_from as vga_clear_line_from, disable_kernel_log_console, end_batch as vga_end_batch,
     get_cursor_col as vga_get_cursor_col, get_cursor_row as vga_get_cursor_row,
     handle_timer_tick as vga_handle_timer_tick, init as vga_init_screen, init_logging_sink,
     kernel_log_sink, print as vga_print, print_boot_log, print_hex as vga_print_hex,

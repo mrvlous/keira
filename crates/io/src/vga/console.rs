@@ -968,6 +968,12 @@ pub mod print {
     use crate::vga::color::{Color, PALETTE_RGB};
     use crate::vga::cursor::{CURSOR_BLINK_STATE, CURSOR_X, CURSOR_Y};
 
+    /// Controls whether kernel log records are rendered to VGA and mirrored to COM1.
+    ///
+    /// Enabled during early boot, then cleared when the interactive console takes over so
+    /// run-time informational records stay in the system log ring buffer only.
+    static mut KERNEL_LOG_CONSOLE: bool = true;
+
     /// RAII batch guard deferring console VRAM/MMIO flushes until dropped.
     pub struct BatchGuard;
 
@@ -1424,7 +1430,31 @@ pub mod print {
         }
     }
 
+    /// Returns whether a kernel record of `level` should be rendered to the console.
+    #[inline(always)]
+    pub(super) const fn console_log_visible(console_enabled: bool, level: u8) -> bool {
+        console_enabled || level <= keira_core::KERN_WARNING
+    }
+
+    /// Stops rendering informational kernel log records to VGA and COM1.
+    ///
+    /// Warning and higher-severity records stay visible on the console. Every record,
+    /// including suppressed informational ones, remains in the kernel system log ring buffer.
+    pub fn disable_kernel_log_console() {
+        // SAFETY: Writes the scalar console log policy during boot handoff before the
+        // interactive shell processes input or other cores emit kernel log records.
+        unsafe {
+            KERNEL_LOG_CONSOLE = false;
+        }
+    }
+
     pub fn kernel_log_sink(level: u8, _tag: &str, formatted: &str) {
+        // SAFETY: Reads the scalar console log policy; the only write happens once at boot
+        // handoff before interactive input or concurrent log records are processed.
+        if !console_log_visible(unsafe { KERNEL_LOG_CONSOLE }, level) {
+            return;
+        }
+
         // 1. Output to COM1 Serial (converting \n to \r\n for terminal formatting)
         for &b in formatted.as_bytes() {
             if b == b'\n' {
@@ -1577,6 +1607,26 @@ mod tests {
         }
         super::print::set_color(Color::White, Color::Black);
         super::print::init();
+    }
+
+    #[test]
+    fn test_console_log_visibility_policy() {
+        assert!(super::print::console_log_visible(
+            true,
+            keira_core::KERN_INFO
+        ));
+        assert!(!super::print::console_log_visible(
+            false,
+            keira_core::KERN_INFO
+        ));
+        assert!(super::print::console_log_visible(
+            false,
+            keira_core::KERN_WARNING
+        ));
+        assert!(super::print::console_log_visible(
+            false,
+            keira_core::KERN_ERR
+        ));
     }
 
     #[test]

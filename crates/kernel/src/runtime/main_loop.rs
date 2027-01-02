@@ -28,6 +28,8 @@ pub fn enter_main_loop() -> ! {
     #[cfg(target_arch = "x86")]
     vga::print_str(" (i686)\n\n");
 
+    vga::disable_kernel_log_console();
+
     #[cfg(target_os = "none")]
     // SAFETY: Drain stale i8042 scancodes from bootloader and enable maskable IRQs.
     unsafe {
