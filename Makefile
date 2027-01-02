@@ -192,7 +192,7 @@ SHELL_CMDS      := system cpu smp memory buddyinfo slabinfo devices drivers \
                    icache mount pipes daemons sync syslog unwind watchpoint \
                    wipe pidinfo secinfo aslrinfo rnginfo rlimit unixsock vmainfo \
                    waitqueue workqueue pollinfo selectinfo run sh reset power \
-                   help
+                   poweroff help
 
 # Phony targets declaration
 .PHONY: all full fll run run-64 run-32 run-x86_64 run-i686 run-bare debug clean mrproper distclean rust kernel kernel-iso iso dirs \

@@ -122,5 +122,5 @@ The entire test battery passed with 100% success rate:
   * ``/bin/dmesg`` live ring buffer query: **Verified**.
   * Native KCC compilation & execution (``/etc/main.c`` -> ``/tmp/app``): **Verified**.
   * Network fetch & download (``fetch`` from host HTTP API): **Verified**.
-  * ABI fuzzing & syscall validation (``/bin/test_abi`` 54/54 tests across 6 suites): **Verified**.
+  * ABI fuzzing & syscall validation (``/bin/test_abi`` 55/55 tests across 6 suites): **Verified**.
   * Supervisor ``syslog`` and ``wipe`` commands: **Verified**.

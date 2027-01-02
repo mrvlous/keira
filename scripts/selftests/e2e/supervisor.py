@@ -11,11 +11,11 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 # GNU General Public License for more details.
 
-"""Verifies all 41 Ring 0 supervisor diagnostic commands and aliases."""
+"""Verifies all 42 Ring 0 supervisor diagnostic commands and aliases."""
 
 def verify_all_supervisor_cmds(proc, mon, arch):
-    """Executes all 41 Ring 0 supervisor commands and captures screenshots."""
-    print(f"  [SUPERVISOR] Testing all 41 Ring 0 commands + aliases ({arch})...")
+    """Executes all 42 Ring 0 supervisor commands and captures screenshots."""
+    print(f"  [SUPERVISOR] Testing all 42 Ring 0 commands + aliases ({arch})...")
     ok_help, vga_help = mon.send_cmd_wait(proc, "help", marker="rnginfo, entropy", timeout=4.0)
     if not ok_help or "insmod" not in vga_help:
         print(f"  [FAIL] Updated help output check failed ({arch}):\n{vga_help}")
