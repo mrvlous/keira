@@ -13,7 +13,7 @@ Line Discipline Modes
 
 1. **Canonical Mode (``ICANON``)**: Input characters are buffered internally until a newline (``\n``) or carriage return (``\r``) is received, enabling line editing, backspace handling (``\b``) and word erasure before returning data to ``sys_read``.
 2. **Raw Mode**: Characters are returned immediately without line buffering or escape interpretation, suitable for interactive applications, text editors and curses-based interfaces.
-3. **Echo Control (``ECHO``)**: Automatically reflects typed characters to the active video display and serial UART output.
+3. **Echo Control (``ECHO``)**: Automatically reflects typed characters to the active VGA console.
 
 Signal Generation
 -----------------

@@ -6,7 +6,7 @@ Terminal Color Palette & UI Styling
 Visual Hierarchy & Palette
 --------------------------
 
-The supervisor console styling in ``crates/shell/src/terminal/prompt.rs`` and ``crates/shell/src/cmds/`` uses ``keira_io::vga::set_color()`` to enforce the **Standard 3 Monochrome Linux Console Palette** across VGA text mode and serial output.
+The supervisor console styling in ``crates/shell/src/terminal/prompt.rs`` and ``crates/shell/src/cmds/`` uses ``keira_io::vga::set_color()`` to enforce the **Standard 3 Monochrome Linux Console Palette** across VGA text mode.
 
 Console Color Encoding
 ----------------------
@@ -24,4 +24,4 @@ Console Color Encoding
 Serial & Plain-Text Output
 --------------------------
 
-Output directed to serial COM1 (``115200 8N1``) and build logs remains clean plain text without recreational color clutter, preserving readability across terminal emulators and CI log pipelines.
+Kernel log output directed to serial COM1 (``115200 8N1``) and build logs remains clean plain text without recreational color clutter, preserving readability across terminal emulators and CI log pipelines.
