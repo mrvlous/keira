@@ -44,8 +44,19 @@ int main(int argc, char **argv) {
     /* Primary: query live kernel ring buffer via Syscall 44 (SYS_SYSLOG) */
     long n = sys_syslog(SYSLOG_ACTION_READ_ALL, klog_buffer, (int)sizeof(klog_buffer));
     if (n > 0) {
-        write(STDOUT_FILENO, klog_buffer, (size_t)n);
-        return 0;
+        size_t total = 0;
+        while (total < (size_t)n) {
+            size_t chunk = (size_t)n - total;
+            if (chunk > 512) {
+                chunk = 512;
+            }
+            ssize_t written = write(STDOUT_FILENO, klog_buffer + total, chunk);
+            if (written <= 0) {
+                break;
+            }
+            total += (size_t)written;
+        }
+        return total == (size_t)n ? 0 : 1;
     }
 
     /* Fallback: inspect legacy log files if present */

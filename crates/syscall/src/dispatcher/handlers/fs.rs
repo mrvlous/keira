@@ -523,15 +523,35 @@ pub fn handle_write(arg1: u64, arg2: u64, arg3: u64) -> u64 {
 
                 if let Some(node_name) = path_str.strip_prefix("/dev/") {
                     let mut kernel_buf = [0u8; 512];
-                    let to_write = (len as usize).min(kernel_buf.len());
-                    if copy_from_user(&mut kernel_buf[..to_write], buf_ptr).is_ok() {
-                        if let Ok(bytes) =
-                            keira_fs::dev::write_dev_node(node_name, &kernel_buf[..to_write])
+                    let total_len = len as usize;
+                    let mut total_written = 0usize;
+                    while total_written < total_len {
+                        let to_write = (total_len - total_written).min(kernel_buf.len());
+                        if copy_from_user(
+                            &mut kernel_buf[..to_write],
+                            buf_ptr + total_written as u64,
+                        )
+                        .is_err()
                         {
-                            return bytes as u64;
+                            return if total_written > 0 {
+                                total_written as u64
+                            } else {
+                                errno_to_ret(EFAULT)
+                            };
+                        }
+                        match keira_fs::dev::write_dev_node(node_name, &kernel_buf[..to_write]) {
+                            Ok(0) => break,
+                            Ok(bytes) => total_written += bytes,
+                            Err(_) => {
+                                return if total_written > 0 {
+                                    total_written as u64
+                                } else {
+                                    errno_to_ret(EFAULT)
+                                };
+                            }
                         }
                     }
-                    return errno_to_ret(EFAULT);
+                    return total_written as u64;
                 }
 
                 let frame = match pmm::alloc_frame() {
