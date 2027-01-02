@@ -396,7 +396,7 @@ def verify_x86_64_full(api_server, screenshots_dir, online=True):
     sock = os.path.join(tempfile.gettempdir(), "e2e_mon_full_x86_64.sock")
     proc = _launch_qemu("qemu-system-x86_64", isos[-1], sock, disk, ext4_disk, swap_disk)
 
-    ok, log = wait_for_serial(proc, "init: executing userspace init binary:", 30.0)
+    ok, log = wait_for_serial(proc, "keira:/#", 30.0)
     if not ok:
         print(f"[FAIL] x86_64 boot timeout:\n{log}")
         proc.kill()
