@@ -13,7 +13,7 @@ Through this milestone, Keira introduces:
 1. **Linux-Grade Diagnostic Macros (``printk!``, ``pr_info!``, ``pr_warn!``, ``pr_err!``, ``pr_debug!``, ``pr_emerg!``)** formatting records without dynamic memory allocation (``#![no_std]``).
 2. **32 KiB Statically Allocated Circular Ring Buffer (``KLOG_RING_BUFFER``)** storing live chronological diagnostic telemetry from early cold boot through long-running execution.
 3. **Microsecond-Precision Monotonic Timestamps (``[ %5d.%06d ]``)** derived directly from HPET hardware counters and PIT timers.
-4. **Dual-Sink Multiplexing** broadcasting structured logs simultaneously to 16550A Serial UART COM1 (``/dev/ttyS0``) and VGA text console (``/dev/tty1``).
+4. **Dual-Sink Multiplexing** broadcasting early-boot and warning-or-higher structured logs to 16550A Serial UART COM1 (``/dev/ttyS0``) and VGA text console (``/dev/tty1``), while post-boot informational records stay in the system log ring buffer.
 5. **Live Syscall 44 (``SYS_SYSLOG``) Telemetry** enabling userspace ``/bin/dmesg`` and supervisor ``syslog`` to stream live kernel event records directly from kernel memory.
 6. **Linux Kernel Oops Panic Dump** replacing legacy blue-screen formats with dark-console register and source location diagnostics.
 
@@ -28,9 +28,9 @@ Through this milestone, Keira introduces:
            KLOG --> STAMP["Uptime Provider (HPET / PIT)"]
            KLOG --> RING["KLOG_RING_BUFFER (32 KiB Static Circular Buffer)"]
            KLOG --> SINK["Dual-Sink Multiplexer"]
-
-           SINK --> UART["Serial COM1 (115200 Baud)"]
-           SINK --> VGA["VGA Text Console (80x25)"]
+           SINK --> GATE{"console_log_visible()"}
+           GATE -->|"early boot or KERN_WARNING+"| UART["Serial COM1 (115200 Baud)"]
+           GATE -->|"early boot or KERN_WARNING+"| VGA["VGA Text Console (80x25)"]
 
            SYS44["Syscall 44 (SYS_SYSLOG)"] --> RING
            SUP_SYSLOG["Supervisor syslog Command"] --> RING
@@ -49,7 +49,7 @@ Every record written to the kernel log conforms strictly to the canonical format
 
    [ %5d.%06d ] <subsystem>: <message>
 
-Example cold boot sequence captured from COM1 serial output:
+Example cold boot sequence captured from COM1 serial output before the kernel banner:
 
 .. code-block:: text
 
@@ -86,8 +86,13 @@ Example cold boot sequence captured from COM1 serial output:
    [     0.175573 ] tss: Task State Segment CPU context loaded
    [     0.175770 ] msr: CPU Ring 3 user-mode syscall interface MSRs enabled
    [     0.175997 ] mac: Mandatory Access Control security subsystem active
-   [     0.176219 ] init: executing canonical userspace init process (PID 1)
-   [     0.176440 ] init: system initialization complete; spawning interactive shell
+   [     0.176219 ] init: userspace execution interface ready
+
+After the kernel banner is printed, ``enter_main_loop()`` disables the console
+log sink. Informational records such as
+``[     0.177440 ] init: executing userspace init binary: /bin/init`` are still
+recorded in ``KLOG_RING_BUFFER`` and can be inspected with ``dmesg`` or the
+supervisor ``syslog`` command.
 
 2.2 Live Telemetry via Syscall 44 (SYS_SYSLOG)
 ----------------------------------------------
@@ -96,7 +101,7 @@ Syscall 44 translates userland ``klogctl`` / ``syslog`` requests:
 
 * ``action == 3`` (``SYSLOG_ACTION_READ_ALL``): Copies the entire active chronological log from ``KLOG_RING_BUFFER`` into user memory after validating user pointers via ``validate_user_ptr``.
 * ``action == 10`` (``SYSLOG_ACTION_SIZE_BUFFER``): Returns the capacity of the kernel log buffer (``32768`` bytes).
-* ``userland/sysutils/dmesg.c`` invokes Syscall 44 to display live boot and runtime messages.
+* ``userland/sysutils/dmesg.c`` invokes Syscall 44 to display live boot and runtime messages, falling back to ``/var/log/boot.log`` and ``/var/log/system.log`` only when no live ring buffer records exist.
 * ``crates/shell/src/cmds/sys.rs`` directly streams ring buffer records to the VGA console in Ring 0 supervisor mode.
 
 3. Verification & Test Battery
@@ -117,5 +122,5 @@ The entire test battery passed with 100% success rate:
   * ``/bin/dmesg`` live ring buffer query: **Verified**.
   * Native KCC compilation & execution (``/etc/main.c`` -> ``/tmp/app``): **Verified**.
   * Network fetch & download (``fetch`` from host HTTP API): **Verified**.
-  * ABI fuzzing & syscall validation (``/bin/test_abi`` 36/36 tests): **Verified**.
+  * ABI fuzzing & syscall validation (``/bin/test_abi`` 54/54 tests across 6 suites): **Verified**.
   * Supervisor ``syslog`` and ``wipe`` commands: **Verified**.

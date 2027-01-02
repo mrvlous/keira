@@ -29,6 +29,14 @@ Shadow Scrolling & Batched Updates
 * Text-mode output shares the unified in-RAM shadow text-cell grid with dirty-row tracking so scrolling avoids reading ``0x000B8000`` MMIO memory.
 * Hardware CRTC cursor updates and modified cell writes flush once per ``print()`` or ``with_batch()`` region under ``CONSOLE_LOCK``.
 
+Kernel Log Console Gating
+--------------------------
+
+``kernel_log_sink()`` renders each structured kernel log record to VGA and COM1 while ``KERNEL_LOG_CONSOLE`` is enabled:
+
+* ``KERNEL_LOG_CONSOLE`` is enabled during early boot so boot progress is rendered on both sinks. After printing the kernel banner, ``enter_main_loop()`` calls ``disable_kernel_log_console()``; post-boot ``KERN_NOTICE``, ``KERN_INFO`` and ``KERN_DEBUG`` records are then written only to the 32 KiB system log ring buffer (readable through ``dmesg`` and supervisor ``syslog``), while ``KERN_WARNING`` and higher-severity records stay visible on VGA and COM1.
+* COM1 receives only structured kernel log records; VGA remains the interactive console for the supervisor shell and Ring 3 ``stdout``/``stderr`` output.
+
 Text-Mode Mouse Pointer
 -----------------------
 

@@ -10,9 +10,9 @@ The ``dmesg`` executable (``/bin/dmesg``) is a freestanding Ring 3 core utility 
 
 Kernel event logs and boot traces are queried through live kernel memory:
 
-1. **Live Kernel Ring Buffer Telemetry**: Invokes Syscall 44 (``SYS_SYSLOG``) with action ``SYSLOG_ACTION_READ_ALL`` (3) to retrieve live, ordered telemetry directly from the kernel's in-memory 32 KiB circular ring buffer.
-2. **Chunked Streaming**: Emits log data to standard output, integrating cleanly with shell pipes (e.g. ``dmesg | cat``).
-3. **Purity**: Uses verified user-space system call interfaces without depending on static dummy log files.
+1. **Live Kernel Ring Buffer Telemetry**: Invokes Syscall 44 (``SYS_SYSLOG``) with action ``SYSLOG_ACTION_READ_ALL`` (3) to retrieve live, ordered telemetry directly from the kernel's in-memory 32 KiB circular ring buffer, including post-boot informational records that the console sink suppresses after the kernel banner.
+2. **Chunked Streaming**: Emits log data to standard output in 512-byte writes until the full record is transferred, integrating cleanly with shell pipes (e.g. ``dmesg | cat``).
+3. **Purity**: Uses verified user-space system call interfaces; legacy ``/var/log/boot.log`` and ``/var/log/system.log`` files are inspected only when the live ring buffer has no records.
 
 2. Command-Line Options
 =======================

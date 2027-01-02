@@ -44,8 +44,9 @@ Inside GDB:
 
 Keira configures UART 16550 COM1 (``0x3F8``) as early diagnostic output:
 
-* Launch with ``make run`` or pass ``-serial stdio`` to view all kernel printk logs directly in host terminal.
-* High-volume tracing: Pass ``-serial file:serial.log`` to capture boot logs to disk.
+* Launch with ``make run`` or pass ``-serial stdio`` to view early-boot kernel logs and runtime warnings or errors directly in the host terminal.
+* Post-boot informational printk records stay in the kernel system log ring buffer; query them with ``dmesg`` or the supervisor ``syslog`` command.
+* High-volume tracing: Pass ``-serial file:serial.log`` to capture serial boot logs to disk.
 
 3. Kernel Panic Analysis & Registers
 ====================================
