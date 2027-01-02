@@ -122,14 +122,38 @@ The ``Makefile`` defines a complete developer interface for compilation, emulati
    * - ``make all``
      - Builds assembly, kernel binary, userland binaries, initrd and bootable ISO for active ``ARCH``.
      - ``preflight``
+   * - ``make kernel``
+     - Compiles only the Ring 0 ELF kernel binary (``vmkeira``) and ``System.map`` without packaging.
+     - ``preflight``
+   * - ``make kernel-iso``
+     - Builds pure kernel bootable ISO without compiling userland binaries (``USERLAND=0``).
+     - ``preflight``
+   * - ``make iso``
+     - Packages the GRUB Multiboot2 bootable ISO image for active ``ARCH``.
+     - ``preflight``
+   * - ``make disk``
+     - Creates and populates the FAT16 root (``disk.img``), EXT4 (``ext4.img``) and swap (``swap.img``) disk images.
+     - ``preflight``
+   * - ``make initrd``
+     - Builds the USTAR ``initramfs.img`` archive from the staged root filesystem (aliases: ``initramfs``).
+     - ``preflight``
+   * - ``make user``
+     - Delegates to ``userland/Makefile`` to build all userland runtime libraries and binaries.
+     - ``preflight``
+   * - ``make libc``
+     - Builds the freestanding userland C standard library archive (``libc.a``).
+     - ``preflight``
+   * - ``make full``
+     - Symmetrically builds complete kernel releases, disk images and ISOs for both ``x86_64`` and ``i686`` (alias: ``fll``).
+     - ``preflight``
    * - ``make menuconfig``
      - Launches interactive curses-based visual configuration editor (``mconf.py``) and updates ``include/generated/autoconf.h``.
      - None
    * - ``make defconfig``
-     - Generates baseline configuration (``.config``) from ``arch/x86/configs/$(ARCH)_defconfig`` and updates ``include/generated/autoconf.h``.
+     - Generates baseline configuration (``.config``) from ``arch/x86/configs/$(ARCH)_defconfig`` and updates ``include/generated/autoconf.h`` (alias: ``full_defconfig``).
      - None
    * - ``make pure_defconfig``
-     - Generates pure freestanding Ring 0 configuration (``.config``) from ``arch/x86/configs/pure_defconfig`` without userland (``CONFIG_USERLAND=n``).
+     - Generates pure freestanding Ring 0 configuration (``.config``) from ``arch/x86/configs/pure_defconfig`` without userland (``CONFIG_USERLAND=n``, alias: ``kernel_defconfig``).
      - None
    * - ``make savedefconfig``
      - Generates minimal configuration diff against default symbols to ``defconfig``.
@@ -140,21 +164,6 @@ The ``Makefile`` defines a complete developer interface for compilation, emulati
    * - ``make headers_install``
      - Exports Ring 3 system call and POSIX headers to ``include/uapi/``.
      - None
-   * - ``make kernel``
-     - Compiles only the Ring 0 ELF kernel binary (``vmkeira``) and ``System.map`` without packaging.
-     - ``preflight``
-   * - ``make kernel-iso``
-     - Builds pure kernel bootable ISO without compiling userland binaries (``USERLAND=0``).
-     - ``preflight``
-   * - ``make user``
-     - Delegates to ``userland/Makefile`` to build all userland runtime libraries and binaries.
-     - ``preflight``
-   * - ``make run-bare``
-     - Launches pure Ring 0 kernel in QEMU without userland disk, directly entering supervisor console.
-     - ``preflight-qemu``
-   * - ``make full``
-     - Symmetrically builds complete kernel releases, disk images and ISOs for both ``x86_64`` and ``i686``.
-     - ``preflight``
    * - ``make preflight``
      - Validates presence of 15 core build utilities (``nasm``, ``gcc``, ``ld``, ``cargo``, ``rustc``, ``grub-mkrescue``, ``xorriso``, ``mkfs.fat``, ``mkfs.ext4``, ``mkswap``, ``mmd``, ``mcopy``, ``tar``, ``dd``, ``python3``). Halts with copy-paste host commands on failure.
      - None
@@ -171,37 +180,70 @@ The ``Makefile`` defines a complete developer interface for compilation, emulati
      - Diagnostic checklist of all 19 build, emulation, formatting and linting tools with copy-paste installation commands on missing items.
      - None
    * - ``make run``
-     - Boots active architecture in QEMU with AHCI SATA, Intel e1000 networking, multi-core SMP (``-smp $(CONFIG_QEMU_CPUS)``, default 2) and serial redirection.
+     - Boots active architecture in QEMU with AHCI SATA, Intel e1000 networking, multi-core SMP (``-smp $(CONFIG_QEMU_CPUS)``, default 2) and serial redirection (aliases: ``run-64``, ``run-x86_64``).
      - ``preflight-qemu``
    * - ``make run-32``
-     - Boots pure 32-bit ``i686`` kernel in QEMU.
+     - Boots pure 32-bit ``i686`` kernel in QEMU (alias: ``run-i686``).
      - ``preflight-qemu``
    * - ``make run SMP=4``
      - Boots active architecture in QEMU with 4-core Symmetric Multiprocessing enabled.
      - ``preflight-qemu``
+   * - ``make run-bare``
+     - Launches pure Ring 0 kernel in QEMU without userland disk, directly entering supervisor console.
+     - ``preflight-qemu``
+   * - ``make debug``
+     - Launches Keira in QEMU debug mode waiting for a GDB server on ``:1234``.
+     - ``preflight-qemu``
+   * - ``make qemu-net``
+     - Launches Keira in QEMU with Intel e1000 NIC emulation.
+     - ``preflight-qemu``
    * - ``make test``
      - Executes automated headless QEMU smoke test (``scripts/selftests/qemu_smoke.py``) for current architecture.
      - ``preflight-qemu``
+   * - ``make test-all``
+     - Executes headless automated test harness across both ``x86_64`` and ``i686`` architectures sequentially.
+     - ``preflight-qemu``
+   * - ``make test-kbuild``
+     - Runs unit tests for the Kconfig engine and Kbuild primitives (``scripts/kconfig/tests/runner.py``).
+     - None
    * - ``make test-smoke``
-     - Executes host-side unit tests for the QEMU smoke-test runner (``scripts/selftests/tests/runner.py``).
+     - Executes host-side unit tests for the QEMU smoke-test and E2E harnesses (``scripts/selftests/tests/runner.py``).
      - None
    * - ``make test-unit``
      - Executes Kconfig tests, QEMU smoke-runner tests and workspace Rust unit tests.
      - ``test-kbuild``, ``test-smoke``
-   * - ``make test-all``
-     - Executes headless automated test harness across both ``x86_64`` and ``i686`` architectures sequentially.
+   * - ``make test-e2e``
+     - Runs the full dual-architecture QEMU E2E verification suite (``scripts/selftests/e2e_suite.py``).
      - ``preflight-qemu``
    * - ``make format``
      - Formats all Rust crates (``cargo fmt``) and all userland C code (``clang-format``).
      - ``preflight-format``
    * - ``make lint``
-     - Runs ``clang-tidy`` across all userland C sources.
+     - Runs ``clang-tidy`` across all userland C sources and lints the documentation tree.
      - ``preflight-lint``
+   * - ``make user-format``
+     - Formats all userland C source and header files (``clang-format``).
+     - ``preflight-format``
+   * - ``make user-lint``
+     - Runs static analysis on userland C code using ``clang-tidy``.
+     - ``preflight-lint``
+   * - ``make user-size``
+     - Displays sizes of the userland library and compiled executables.
+     - None
+   * - ``make user-test``
+     - Verifies userland diagnostic and ABI test binaries.
+     - None
+   * - ``make user-info``
+     - Displays userland architecture and toolchain configuration.
+     - None
    * - ``make docs``
-     - Compiles complete HTML technical documentation via Sphinx into ``docs/_build/html/``.
+     - Compiles complete HTML technical documentation via Sphinx into ``docs/_build/html/`` (alias: ``htmldocs``).
      - None
    * - ``make docs-lint``
-     - Runs documentation style guide and SPDX linter across all ReST files.
+     - Runs documentation style guide and SPDX linter across all ReST files (alias: ``docs-check``).
+     - None
+   * - ``make docs-clean``
+     - Removes generated Sphinx documentation build artifacts.
      - None
    * - ``make docs-info``
      - Displays Sphinx toolchain environment and documentation metrics.
@@ -212,11 +254,29 @@ The ``Makefile`` defines a complete developer interface for compilation, emulati
    * - ``make pdfdocs``
      - Compiles PDF technical documentation via LaTeX builder.
      - None
+   * - ``make size``
+     - Displays kernel binary size and section breakdown.
+     - None
+   * - ``make objdump``
+     - Dumps kernel ELF section headers and layout.
+     - None
+   * - ``make bloat``
+     - Compares kernel binary symbol sizes (``PREV=<old_bin> CURR=<new_bin>``).
+     - None
+   * - ``make faddr2line``
+     - Translates a fault address to a source location (``ADDR=<addr|sym+offset>``).
+     - None
+   * - ``make info``
+     - Displays build configuration and toolchain versions.
+     - None
+   * - ``make help``
+     - Lists all available Makefile targets and supported variables.
+     - None
    * - ``make clean``
      - Removes all build output directories (``build/``), compiled objects, disk images and cargo build artifacts.
      - None
    * - ``make mrproper``
-     - Cleans repository to pristine state, removing build artifacts, ``.config`` and exported UAPI headers.
+     - Cleans repository to pristine state, removing build artifacts, ``.config`` and exported UAPI headers (alias: ``distclean``).
      - None
 
 Build Output Hierarchy
@@ -237,7 +297,7 @@ Compilation artifacts are strictly isolated in ``build/`` by architecture:
        │   └── userland/          # libc.a, crt0.o and 58 userland ELF binaries
        └── x86_64/
            ├── bin/               # vmkeira kernel ELF binary
-           ├── disk/              # initramfs.img, ext4.img and disk.img
+           ├── disk/              # initramfs.img, ext4.img, swap.img and disk.img
            ├── iso/               # keira-<version>-x86_64.iso and keira-<version>-bare-x86_64.iso
            ├── obj/               # compiled *.asm.o object files
            ├── System.map         # kernel symbol address map
