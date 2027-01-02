@@ -54,10 +54,4 @@ config QEMU_CPUS
 	help
 	  Number of virtual CPUs passed to QEMU via the -smp parameter.
 
-config VERBOSE
-	int "Kernel Diagnostic Log Verbosity"
-	default 0
-	help
-	  Initial log level verbosity for kernel serial output and console diagnostics.
-
 endmenu

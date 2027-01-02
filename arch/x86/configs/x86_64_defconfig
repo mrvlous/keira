@@ -90,6 +90,3 @@ CONFIG_DISK_SIZE=32
 # Virtual RAM allocation and CPU topology for QEMU emulation.
 CONFIG_QEMU_MEM="128M"
 CONFIG_QEMU_CPUS=2
-
-# Kernel log verbosity: set to 1 for verbose serial/console diagnostics, 0 for default.
-CONFIG_VERBOSE=0

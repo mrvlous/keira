@@ -58,7 +58,6 @@ class TestKconfigGrammarParsing(unittest.TestCase):
             "DISK_SIZE",
             "QEMU_MEM",
             "QEMU_CPUS",
-            "VERBOSE",
         ]
         for sym_name in required_symbols:
             self.assertIn(sym_name, self.kconf.symbols, f"Symbol {sym_name} missing from Kconfig")
