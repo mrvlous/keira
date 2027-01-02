@@ -140,12 +140,12 @@ Verification & Validation Results
 1. **Dual-Architecture Parity**:
 
    - ``make full`` cleanly builds both ``x86_64`` and ``i686`` targets with zero warnings and zero errors.
-   - Autonomous userland standalone tests (``make -C userland all ARCH=x86_64`` and ``make -C userland all ARCH=i686``) compile and link all 30 binaries flawlessly.
+   - Autonomous userland standalone tests (``make -C userland all ARCH=x86_64`` and ``make -C userland all ARCH=i686``) compile and link all 30 binaries of this milestone flawlessly (58 binaries in the current ``v0.12.0`` tree).
 
 2. **Configuration Mode Verification**:
 
    - ``make pure_defconfig && make iso``: Generates minimal pure freestanding Ring 0 ISO from ``.example.config`` in ~3 seconds.
-   - ``make defconfig && make all``: Generates complete multi-user kernel runtime with 30 utilities and 32MB FAT16 storage from ``.example.config``.
+   - ``make defconfig && make all``: Generates complete multi-user kernel runtime with 30 utilities of this milestone and 32MB FAT16 storage from ``.example.config``.
 
 3. **UAPI Export Verification**:
 
