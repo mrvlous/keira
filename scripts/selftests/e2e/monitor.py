@@ -18,6 +18,7 @@ import selectors
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 
 def load_vga_font(path="crates/io/src/vga/vga_font.bin"):
@@ -78,8 +79,54 @@ def write_serial_paced(proc, text):
         proc.stdin.flush()
         time.sleep(0.004)
 
+class SerialDrain:
+    """Continuously drains a QEMU COM1 pipe so output never stalls the guest."""
+
+    def __init__(self, stream):
+        self._stream = stream
+        self._cond = threading.Condition()
+        self._buf = bytearray()
+        self._eof = False
+        self._thread = threading.Thread(target=self._drain, daemon=True)
+        self._thread.start()
+
+    def _drain(self):
+        try:
+            fd = self._stream.fileno()
+            while True:
+                chunk = os.read(fd, 4096)
+                if not chunk:
+                    break
+                with self._cond:
+                    self._buf.extend(chunk)
+                    self._cond.notify_all()
+        except (OSError, ValueError):
+            pass
+        finally:
+            with self._cond:
+                self._eof = True
+                self._cond.notify_all()
+
+    def wait_for(self, needle, timeout=30.0):
+        """Waits for `needle` in buffered serial output, consuming it on return."""
+        deadline = time.monotonic() + timeout
+        with self._cond:
+            while True:
+                text = bytes(self._buf).decode(errors="replace")
+                if needle in text:
+                    self._buf.clear()
+                    return True, text
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or self._eof:
+                    self._buf.clear()
+                    return False, text
+                self._cond.wait(remaining)
+
 def wait_for_serial(proc, needle, timeout=30.0):
     """Reads QEMU serial output until `needle` appears or `timeout` expires."""
+    drain = getattr(proc, "serial_drain", None)
+    if drain is not None:
+        return drain.wait_for(needle, timeout)
     deadline = time.monotonic() + timeout
     buf = b""
     with selectors.DefaultSelector() as selector:

@@ -23,7 +23,7 @@ from unittest.mock import Mock, patch
 
 import e2e_suite
 from e2e.http_server import LocalApiServer
-from e2e.monitor import QemuMonitor, load_vga_font, wait_for_serial
+from e2e.monitor import QemuMonitor, SerialDrain, load_vga_font, wait_for_serial
 from e2e.suites import _test_failed
 from e2e.supervisor import verify_all_supervisor_cmds
 
@@ -109,6 +109,30 @@ class TestSerialWait(unittest.TestCase):
             self.assertEqual(wait_for_serial(proc, "ready", timeout=2), (True, "ready"))
         finally:
             proc.communicate()
+
+class TestSerialDrain(unittest.TestCase):
+    """Tests background draining of QEMU serial output."""
+
+    def test_drain_prevents_pipe_stall(self):
+        script = (
+            "import sys; "
+            "sys.stdout.write('a' * 200000 + 'READY'); "
+            "sys.stdout.flush()"
+        )
+        proc = subprocess.Popen(
+            [sys.executable, "-u", "-c", script],
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        proc.serial_drain = SerialDrain(proc.stdout)
+        try:
+            ok, output = wait_for_serial(proc, "READY", timeout=5)
+            self.assertTrue(ok)
+            self.assertEqual(output.count("a"), 200000)
+        finally:
+            proc.kill()
+            proc.wait(timeout=5)
+            proc.stdout.close()
 
 class TestSupervisorCommands(unittest.TestCase):
     """Tests that command failures cannot be hidden by later output."""

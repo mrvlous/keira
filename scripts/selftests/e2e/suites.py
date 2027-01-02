@@ -21,7 +21,7 @@ import tempfile
 import time
 
 from .http_server import KERNEL_VERSION
-from .monitor import QemuMonitor, wait_for_serial
+from .monitor import QemuMonitor, SerialDrain, wait_for_serial
 from .supervisor import verify_all_supervisor_cmds
 
 def _verify_ext4_image(ext4_disk, arch):
@@ -73,7 +73,7 @@ def _launch_qemu(qbin, iso_path, sock_path, disk=None, ext4_disk=None, swap_disk
             "-serial", "stdio", "-display", "none", "-no-shutdown", "-m", "128M",
         ]
     )
-    return subprocess.Popen(
+    proc = subprocess.Popen(
         cmd,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
@@ -81,6 +81,8 @@ def _launch_qemu(qbin, iso_path, sock_path, disk=None, ext4_disk=None, swap_disk
         text=True,
         bufsize=1,
     )
+    proc.serial_drain = SerialDrain(proc.stdout)
+    return proc
 
 def verify_bare_iso(arch, screenshots_dir):
     """Verifies a pure Ring 0 bare ISO profile on the requested architecture."""
