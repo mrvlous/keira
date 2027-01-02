@@ -13,8 +13,9 @@ Suite Architecture
 - ``scripts/selftests/e2e/http_server.py``: Thread-safe local HTTP server
   (``10.0.2.2:8091``) serving JSON and binary test payloads.
 - ``scripts/selftests/e2e/monitor.py``: QEMU HMP UNIX socket client,
-  deterministic 8x16 VGA font OCR and PNG screendump capture into
-  ``build/e2e_screenshots/``.
+  deterministic 8x16 VGA font OCR, PNG screendump capture into
+  ``build/e2e_screenshots/`` and a background COM1 drain that keeps the
+  serial pipe from stalling the guest.
 - ``scripts/selftests/e2e/supervisor.py``: Verifies the supervisor base
   diagnostic command dispatch including all alias invocations, while
   ``suites.py`` also exercises ``run`` and ``sh`` transitions.
