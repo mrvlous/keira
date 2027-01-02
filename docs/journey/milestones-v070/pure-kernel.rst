@@ -22,7 +22,7 @@ Milestone 19 resolves these architectural boundaries:
        Boot["Multiboot2 / Hardware Bringup"] --> VFS["Mount Root Filesystem (/)"]
        VFS --> CheckInit{"Exists /bin/init?"}
        CheckInit -- Yes --> SpawnRing3["Spawn PID 1 in Ring 3<br/><i>run_user_program('/bin/init')</i>"]
-       CheckInit -- No --> Console["Kernel Supervisor Console (keira:/# )"]
+       CheckInit -- No --> Console["Kernel Supervisor Console (ring0@keira:/# )"]
        SpawnRing3 --> InitDone["PID 1 Init Sequence Complete (sys_exit 0)"]
        InitDone --> Console
 
@@ -83,7 +83,7 @@ Before launching the interactive console loop, the kernel inspects the root file
 
 .. code-block:: rust
 
-   let init_candidates = ["/bin/init", "/bin/init"];
+   let init_candidates = ["/bin/init"];
    for init_path in init_candidates {
        if keira_fs::exists(init_path) {
            log::info!("INIT: Spawning canonical userspace init process (PID 1) at {}", init_path);
@@ -99,7 +99,7 @@ The shell provides direct invocation of ``/bin/init`` for inspecting userspace i
 
 .. code-block:: text
 
-   keira:/# /bin/init -h
+   ring0@keira:/# /bin/init -h
    Usage: init [OPTIONS]
 
    Description:
@@ -109,7 +109,7 @@ The shell provides direct invocation of ``/bin/init`` for inspecting userspace i
      -v, --verbose  Display detailed initialization status
      -h, --help     Display this help reference and exit
 
-   keira:/# /bin/init -v
+   ring0@keira:/# /bin/init -v
    [INIT] Keira Canonical Userspace Init (PID 1) started in Ring 3
    [INIT] Pure freestanding kernel environment certified
    [INIT] System initialization complete. Entering supervisor control plane
@@ -120,4 +120,4 @@ The shell provides direct invocation of ``/bin/init`` for inspecting userspace i
 Milestone 19 was verified across both bare-metal architectures:
 
 1. **x86_64 Long Mode**: Boots hardware, executes ``/bin/init`` in 64-bit Ring 3, passes all 57 interactive shell commands and executes live network requests without warnings or errors.
-2. **i686 Protected Mode**: Boots hardware, executes ``/bin/init`` in 32-bit Ring 3, validates 10,000 syscall fuzzing injections without panic and passes all test suites cleanly.
+2. **i686 Protected Mode**: Boots hardware into the Ring 0 supervisor console, validates 10,000 syscall fuzzing injections without panic and passes all test suites cleanly (in the current ``v0.12.0`` tree ``/bin/init`` and ``/bin/sh`` auto-launch is ``x86_64``-only; i686 runs Ring 3 ELFs on demand via ``run``).

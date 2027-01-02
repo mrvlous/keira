@@ -122,5 +122,5 @@ The verification battery (``scratch/verify_m49_cow.py``) validated complete end-
 1. **Host Unit Tests**: All 82 unit tests in ``keira-mem`` passed with 0 errors, validating hash collisions, cluster compaction, multi-process refcounts and capacity boundaries.
 2. **KCC Compiler**: Native userland C compilation (``/bin/kcc /etc/main.c -o /tmp/hello``) compiled and executed cleanly in Ring 3 userspace.
 3. **Network Download**: HTTP fetch (``/bin/fetch``) retrieved synthetic API payload via loopback network stack.
-4. **ABI Stress & CoW Churn**: Full execution of ``/bin/test_abi`` (36/36 tests passed) generated 91 CoW faults, 276 peak shared frames (1,104 KiB), 46 replications and 45 zero-allocation in-place promotions, returning to 0 active shared frames with zero memory leaks.
+4. **ABI Stress & CoW Churn**: Full execution of ``/bin/test_abi`` (36/36 tests passed at this milestone; 55 tests in the current ``v0.12.0`` tree) generated 91 CoW faults, 276 peak shared frames (1,104 KiB), 46 replications and 45 zero-allocation in-place promotions, returning to 0 active shared frames with zero memory leaks.
 5. **Dual Architecture**: ``make full`` cleanly built kernel and ISO boot artifacts for both ``x86_64`` and ``i686``.

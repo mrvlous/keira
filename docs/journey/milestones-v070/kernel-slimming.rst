@@ -14,7 +14,7 @@ Milestone 23 introduces four pivotal advancements:
 
 1. **In-Kernel Compiler Elimination**: The embedded Ring 0 C compiler (``kcc``) was decommissioned from the supervisor command router. Invocations of ``kcc`` now route dynamically to the freestanding Ring 3 compiler binary ``/bin/kcc`` via the kernel binary execution fallback path.
 2. **Freestanding Ring 3 HTTP Fetch Utility (``/bin/fetch``)**: High-level web clients (``download``, ``fetch`` and ``https``) were removed from Ring 0 supervisor mode. In their place, a freestanding Ring 3 network utility was engineered at ``userland/netutils/fetch.c``, providing a lightweight curl and wget equivalent supporting URL retrieval, ``-o <file>`` disk streaming, ``-I``/``--head`` response inspections and verbose telemetry.
-3. **Supervisor Console Modernization (Hardware & Kernel Diagnostic Monitor)**: Redundant job control (``jobs``, ``fg``, ``bg``) and filesystem inspection (``list``, ``fileinfo``, ``search``) commands were pruned from Ring 0. The supervisor console is now standardized to 51 primary diagnostic commands (58 including canonical aliases) covering CPU, SMP, memory, tasks, eBPF, TPM, block devices, VFS mounts, network link diagnostics, filesystem sync and machine reset.
+3. **Supervisor Console Modernization (Hardware & Kernel Diagnostic Monitor)**: Redundant job control (``jobs``, ``fg``, ``bg``) and filesystem inspection (``list``, ``fileinfo``, ``search``) commands were pruned from Ring 0. The supervisor console was standardized to a focused set of primary diagnostic commands (51 primary commands at this milestone, 42 primary commands or 61 invocations with aliases in the current ``v0.12.0`` tree) covering CPU, SMP, memory, tasks, eBPF, TPM, block devices, VFS mounts, network link diagnostics, filesystem sync and machine reset.
 4. **Kernel TTY Line Discipline & FAT16 Path Resolution Fixes**:
 
    - Resolved the 3x userland shell execution bug by flushing the TTY cooked line discipline queue (``flush_tty``) and PS/2 keyboard queue (``flush_input_queue``) prior to unprivileged ring transitions.
@@ -33,7 +33,7 @@ Architectural Motivation: Separation of Kernel & Userspace
            VFS["Virtual Filesystem (FAT16/EXT4/Initrd)"]
            NetCore["TCP/IP Stack, Socket Layer & Network Link Diagnostics"]
            SyscallTable["System Call Dispatcher (Vectors 0..87)"]
-           Supervisor["Diagnostic Monitor & Hardware Console (keira:/#)"]
+           Supervisor["Diagnostic Monitor & Hardware Console (ring0@keira:/#)"]
        end
 
        subgraph Ring3["Ring 3: Freestanding Unprivileged Userspace"]
@@ -126,7 +126,7 @@ Resolution
 Command Reference: Ring 0 Diagnostic Monitor
 ============================================
 
-With high-level utilities moved to Ring 3, the supervisor console exposes 51 primary diagnostic commands (58 with aliases):
+With high-level utilities moved to Ring 3, the Milestone 23 supervisor console exposed the following primary diagnostic commands and canonical aliases (the current ``v0.12.0`` tree exposes 42 primary commands or 61 invocations with aliases):
 
 .. list-table::
    :header-rows: 1

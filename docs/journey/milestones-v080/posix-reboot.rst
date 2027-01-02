@@ -100,7 +100,7 @@ Through Milestone 56, Keira delivers:
    * - **Kernel Units**
      - ``keira-syscall``
      - Syscall 109 routing, magic validation and commands
-     - **36/36 Passed**
+     - **36/36 Passed** (at this milestone)
    * - **Userland Utilities**
      - ``/bin/reboot``, ``/bin/poweroff``
      - Direct invocation (``-h``, ``--help``)
@@ -108,7 +108,7 @@ Through Milestone 56, Keira delivers:
    * - **ABI Compliance**
      - ``/bin/test_abi``
      - Test 41 (sys_reboot boundary containment)
-     - **41/41 Passed**
+     - **41/41 Passed** (at this milestone)
    * - **Compiler Test**
      - ``/bin/kcc``
      - Native C compilation and execution

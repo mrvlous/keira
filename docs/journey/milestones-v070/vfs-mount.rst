@@ -152,7 +152,7 @@ The Milestone 35 implementation underwent exhaustive verification across both su
 1. **Workspace Unit Tests**:
 
    - ``keira-fs``: All 46 tests passing (100% pass, 0 warnings).
-   - ``keira-syscall``: All 29 tests passing (100% pass, 0 warnings).
+   - ``keira-syscall``: All 29 tests passing at this milestone (100% pass, 0 warnings; 40 tests in the current ``v0.12.0`` tree).
    - ``keira-shell``: All 44 tests passing (100% pass, 0 warnings).
    - Complete workspace: 100% test pass rate across all 12 crates.
 
